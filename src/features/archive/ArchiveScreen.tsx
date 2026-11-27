@@ -126,31 +126,70 @@ export function ArchiveScreen() {
     setFolderToDelete(null);
   }, [deleteFolder, folderToDelete, show]);
 
-  // 웹은 늘 복사(시안). 이미 아는 토큰은 기다리지 않고 쓴다 — 사파리는 요청을 기다린 뒤의
-  // 클립보드 쓰기를 막는다. 켜는 요청은 같은 토큰을 돌려주므로 결과는 같다.
+  // 웹은 늘 복사(시안). 사파리 26 이하는 요청 응답 뒤의 클립보드 쓰기를 막아, 토큰을 모르면
+  // 누르는 순간 쓰기를 예약하고(ClipboardItem) 링크는 공유 요청이 끝나면 채운다.
+  // 이 경로에서 write() 앞에 await 를 두면 다시 막힌다.
   const handleShareFolder = useCallback(
     async (folder: ArchiveFolder, currentShareToken: string | null) => {
-      try {
-        const shareToken =
-          currentShareToken ?? (await shareFolder(folder.id)).shareToken;
-        const url = sharedFolderUrl(shareToken);
-        if (isWeb) {
-          if (!(await Clipboard.setStringAsync(url))) {
-            throw new Error("클립보드에 복사하지 못했어요");
-          }
-          show(snackbarPresets.success("공유 링크를 복사했어요"));
-          return;
-        }
-        if ((await shareUrl(url, folder.name)) === "copied") {
-          show(snackbarPresets.success("공유 링크를 복사했어요"));
-        }
-      } catch {
+      const showCopied = () =>
+        show(snackbarPresets.success("공유 링크를 복사했어요"));
+      const showShareFailed = () =>
         show(
           snackbarPresets.failed(
             "폴더를 공유하지 못했어요. 다시 시도해주세요.",
           ),
         );
+      // 공유는 이미 켜졌으니 공유 실패와 구분한다. 다시 시도는 새 클릭이라 바로 복사된다.
+      const showCopyFailed = (shareToken: string) =>
+        show(
+          snackbarPresets.failed(
+            "링크를 복사하지 못했어요. 다시 시도해주세요.",
+            () => void copyUrl(shareToken),
+          ),
+        );
+      // expo-clipboard 의 대체 복사는 실패해도 true 라, 클릭 안에서 부를 때만 믿을 수 있다.
+      const copyUrl = async (shareToken: string) => {
+        const isCopied = await Clipboard.setStringAsync(
+          sharedFolderUrl(shareToken),
+        ).catch(() => false);
+        if (isCopied) showCopied();
+        else showCopyFailed(shareToken);
+      };
+
+      if (!isWeb) {
+        try {
+          const shareToken =
+            currentShareToken ?? (await shareFolder(folder.id)).shareToken;
+          const result = await shareUrl(
+            sharedFolderUrl(shareToken),
+            folder.name,
+          );
+          if (result === "copied") showCopied();
+        } catch {
+          showShareFailed();
+        }
+        return;
       }
+
+      if (currentShareToken) return copyUrl(currentShareToken);
+      const sharing = shareFolder(folder.id);
+      if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+        const shared = await sharing.catch(() => null);
+        return shared ? copyUrl(shared.shareToken) : showShareFailed();
+      }
+      const writing = navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": sharing.then(
+            ({ shareToken }) =>
+              new Blob([sharedFolderUrl(shareToken)], { type: "text/plain" }),
+          ),
+        }),
+      ]);
+      const [shared, written] = await Promise.allSettled([sharing, writing]);
+      if (shared.status === "rejected") showShareFailed();
+      else if (written.status === "rejected")
+        showCopyFailed(shared.value.shareToken);
+      else showCopied();
     },
     [shareFolder, show],
   );

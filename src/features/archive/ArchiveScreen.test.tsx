@@ -382,14 +382,104 @@ describe("ArchiveScreen", () => {
       expect(mockShareUrl).not.toHaveBeenCalled();
     });
 
-    test("웹에서 복사하지 못하면 실패 안내를 띄운다", async () => {
+    // 공유는 이미 켜졌으니 "공유하지 못했다"고 하면 공개된 폴더를 모르고 지나친다.
+    test("웹에서 복사하지 못하면 복사 실패 안내를 띄운다", async () => {
       mockSetString.mockResolvedValue(false);
       await openWebMenu();
       await selectMenuItem("폴더 공유");
 
       expect(
-        await screen.findByText("폴더를 공유하지 못했어요. 다시 시도해주세요."),
+        await screen.findByText("링크를 복사하지 못했어요. 다시 시도해주세요."),
       ).toBeOnTheScreen();
+    });
+
+    // 사파리 26 이하는 요청 응답 뒤의 클립보드 쓰기를 막는다 — 누르는 순간 쓰기를 예약하고 값만 나중에 채운다.
+    describe("웹 · ClipboardItem 지원", () => {
+      const mockWrite = jest.fn();
+      let copiedBlob: Blob | undefined;
+
+      beforeEach(() => {
+        copiedBlob = undefined;
+        mockWrite.mockReset().mockImplementation(async ([item]) => {
+          copiedBlob = await item.data["text/plain"];
+        });
+        Object.defineProperty(globalThis.navigator, "clipboard", {
+          configurable: true,
+          value: { write: mockWrite },
+        });
+        Object.assign(globalThis, {
+          ClipboardItem: class {
+            constructor(readonly data: Record<string, Promise<Blob>>) {}
+          },
+          Blob: jest.requireActual("buffer").Blob,
+        });
+      });
+
+      afterEach(() => {
+        Reflect.deleteProperty(globalThis.navigator, "clipboard");
+        Reflect.deleteProperty(globalThis, "ClipboardItem");
+      });
+
+      test("공유 요청 응답 전에 클립보드 쓰기를 시작하고 공유 링크로 채운다", async () => {
+        let resolvePut: (value: unknown) => void = () => {};
+        mockPut.mockReturnValue(
+          new Promise((resolve) => {
+            resolvePut = resolve;
+          }),
+        );
+        await openWebMenu();
+        await selectMenuItem("폴더 공유");
+
+        expect(mockWrite).toHaveBeenCalledTimes(1);
+        await act(async () =>
+          resolvePut({
+            data: {
+              success: true,
+              data: {
+                shareToken: "token-1",
+                sharedAt: "2026-11-09T00:00:00.000Z",
+              },
+            },
+          }),
+        );
+
+        expect(
+          await screen.findByText("공유 링크를 복사했어요"),
+        ).toBeOnTheScreen();
+        expect(await copiedBlob?.text()).toBe(SHARED_URL);
+        expect(mockSetString).not.toHaveBeenCalled();
+      });
+
+      test("공유를 켜지 못하면 공유 실패 안내를 띄운다", async () => {
+        mockPut.mockRejectedValue(new Error("network"));
+        await openWebMenu();
+        await selectMenuItem("폴더 공유");
+
+        expect(
+          await screen.findByText(
+            "폴더를 공유하지 못했어요. 다시 시도해주세요.",
+          ),
+        ).toBeOnTheScreen();
+      });
+
+      test("공유는 켰는데 복사가 막히면 복사 실패 안내를 띄우고, 다시 시도는 요청 없이 복사한다", async () => {
+        mockWrite.mockRejectedValue(new Error("NotAllowedError"));
+        await openWebMenu();
+        await selectMenuItem("폴더 공유");
+
+        expect(
+          await screen.findByText(
+            "링크를 복사하지 못했어요. 다시 시도해주세요.",
+          ),
+        ).toBeOnTheScreen();
+        mockPut.mockClear();
+        await userEvent.setup().press(screen.getByText("다시 시도"));
+
+        await waitFor(() =>
+          expect(mockSetString).toHaveBeenCalledWith(SHARED_URL),
+        );
+        expect(mockPut).not.toHaveBeenCalled();
+      });
     });
 
     describe("공유 끄기", () => {
