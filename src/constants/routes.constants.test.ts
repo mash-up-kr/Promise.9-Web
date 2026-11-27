@@ -6,6 +6,7 @@ import {
   linkDetailHref,
   moveLinksHref,
   ROUTES,
+  sharedFolderUrl,
   shareLoginHandoffPath,
 } from "./routes.constants";
 
@@ -97,5 +98,12 @@ describe("routes.constants", () => {
     ]) {
       expect(createLinkHandoffPath(text)).toBe("create-link");
     }
+  });
+
+  // 받는 쪽 웹 라우트 src/app/shared/[token].tsx 와 맞춘 주소.
+  test("sharedFolderUrl 은 웹 공유 폴더 주소를 만든다", () => {
+    expect(sharedFolderUrl("k3Jx9QmZ0rT7vB2n")).toBe(
+      "https://link-ding-dong.com/shared/k3Jx9QmZ0rT7vB2n",
+    );
   });
 });
