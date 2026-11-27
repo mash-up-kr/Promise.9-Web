@@ -63,7 +63,11 @@ export function setupNotifications(): void {
       console.error("[notifications] 리마인드 채널 생성 실패", error);
     });
   }
-  // 서버는 세션 만료만으로 푸시 토큰을 지우지 않는다 — 로그인이 끝난 기기로 알림이 가지 않게 직접 해제한다.
+  setupSessionRejectedLogout();
+}
+
+// 서버는 세션 만료만으로 푸시 토큰을 지우지 않는다 — 로그인이 끝난 기기로 알림이 가지 않게 직접 해제한다.
+export function setupSessionRejectedLogout(): void {
   setSessionRejectedHandler(async (refreshToken) => {
     const pushToken = await takePushToken();
     if (pushToken) await sendLogout({ refreshToken, pushToken });

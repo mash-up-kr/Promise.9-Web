@@ -37,6 +37,7 @@ import {
   requestNotificationPermission,
   requestNotificationPermissionOnce,
   setupNotifications,
+  setupSessionRejectedLogout,
   takePushToken,
   toDeviceNotificationPermission,
   useNotificationResponseNavigation,
@@ -221,6 +222,26 @@ describe("setupNotifications", () => {
     await waitFor(() => expect(AsyncStorage.getItem).toHaveBeenCalled());
     await act(async () => {});
     expect(sendLogout).not.toHaveBeenCalled();
+  });
+});
+
+describe("setupSessionRejectedLogout", () => {
+  test("알림 설정 없이도 세션 거절 처리기만 등록한다 — 라우터를 거치지 않는 공유 액티비티용", async () => {
+    await AsyncStorage.setItem(
+      PUSH_TOKEN_STORAGE_KEY,
+      "ExpoPushToken[device-1]",
+    );
+    setupSessionRejectedLogout();
+
+    expect(setNotificationHandler).not.toHaveBeenCalled();
+    jest.mocked(setSessionRejectedHandler).mock.calls[0]?.[0]?.("rtk-expired");
+
+    await waitFor(() =>
+      expect(sendLogout).toHaveBeenCalledWith({
+        refreshToken: "rtk-expired",
+        pushToken: "ExpoPushToken[device-1]",
+      }),
+    );
   });
 });
 
