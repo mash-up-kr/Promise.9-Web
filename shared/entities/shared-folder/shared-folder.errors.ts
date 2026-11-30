@@ -11,6 +11,6 @@ export const SHARED_FOLDER_ERROR_CODE = {
 export function isSharedFolderUnavailableError(error: unknown): boolean {
   return (
     isApiError(error) &&
-    error.payload?.error.errorCode === SHARED_FOLDER_ERROR_CODE.UNAVAILABLE
+    error.payload?.error?.errorCode === SHARED_FOLDER_ERROR_CODE.UNAVAILABLE
   );
 }

@@ -34,6 +34,14 @@ describe("isSharedFolderUnavailableError", () => {
     expect(isSharedFolderUnavailableError(apiError(404, 920001))).toBe(false);
   });
 
+  it.each([
+    "<html>Bad Gateway</html>",
+    "",
+  ])("JSON 이 아닌 오류 본문(%p)은 던지지 않고 판별하지 않는다", (data) => {
+    const error = new ApiError({ status: 502, data } as AxiosResponse);
+    expect(isSharedFolderUnavailableError(error)).toBe(false);
+  });
+
   it("API 에러가 아니면 판별하지 않는다", () => {
     expect(isSharedFolderUnavailableError(new Error("network"))).toBe(false);
   });
