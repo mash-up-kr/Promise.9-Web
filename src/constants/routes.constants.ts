@@ -1,6 +1,8 @@
 import { isWebUrl, normalizeLinkUrl } from "@shared/link/link.utils";
 import type { Href } from "expo-router";
 
+export const WEB_ORIGIN = "https://link-ding-dong.com";
+
 export const ROUTES = {
   HOME: "/",
   LOGIN: "/login",
@@ -47,6 +49,10 @@ export function sharedFolderHref(token: string) {
     pathname: "/shared/[token]",
     params: { token },
   } as const satisfies Href;
+}
+
+export function sharedFolderUrl(shareToken: string) {
+  return `${WEB_ORIGIN}/shared/${encodeURIComponent(shareToken)}`;
 }
 
 export function linkDetailHref(id: string) {

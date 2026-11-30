@@ -47,6 +47,20 @@ export const folderListResponseSchema = z.looseObject({
 
 export type FolderListResponse = z.infer<typeof folderListResponseSchema>;
 
+/** GET /folders/{folderId} 응답 스키마. shareToken 이 null 이면 공유 중이 아니다. */
+export const folderDetailResponseSchema = z.looseObject({
+  folderId: z.number(),
+  folderName: z.string(),
+  color: z.string(),
+  shareToken: z.string().nullable(),
+  sharedAt: z.string().nullable(),
+});
+
+const folderShareResponseSchema = z.looseObject({
+  shareToken: z.string(),
+  sharedAt: z.string(),
+});
+
 export const folderQueries = {
   keys: folderKeys,
   /**
@@ -65,6 +79,18 @@ export const folderQueries = {
         );
 
         return folderListResponseSchema.parse(data.data);
+      },
+    }),
+  detail: (folderId: string) =>
+    queryOptions({
+      queryKey: folderKeys.detail(folderId),
+      queryFn: async ({ signal }) => {
+        const { data } = await apiClient.get<SuccessResponse<unknown>>(
+          `/folders/${folderId}`,
+          { signal },
+        );
+
+        return folderDetailResponseSchema.parse(data.data);
       },
     }),
 };
@@ -187,5 +213,47 @@ export function useDeleteFolderMutation() {
       // 옮겨진 링크의 상세는 소속 폴더가 미분류(null)로 바뀐다.
       queryClient.invalidateQueries({ queryKey: linkKeys.details() });
     },
+  });
+}
+
+// 무효화가 아니라 캐시를 직접 고친다 — 메뉴가 다시 열릴 때 재조회가 끝나기 전에도
+// 끈 토큰을 공유하거나 [공유 끄기]를 잘못 보여주지 않게 한다.
+function useSetFolderShare() {
+  const queryClient = useQueryClient();
+  return (
+    folderId: string,
+    shareToken: string | null,
+    sharedAt: string | null,
+  ) =>
+    queryClient.setQueryData(
+      folderQueries.detail(folderId).queryKey,
+      (detail) => detail && { ...detail, shareToken, sharedAt },
+    );
+}
+
+// PUT /folders/{folderId}/share — 공유를 켜고 토큰을 돌려준다. 이미 켜져 있으면 같은 토큰이 온다.
+export function useShareFolderMutation() {
+  const setFolderShare = useSetFolderShare();
+  return useMutation({
+    mutationFn: async (folderId: string) => {
+      const { data } = await apiClient.put<SuccessResponse<unknown>>(
+        `/folders/${folderId}/share`,
+      );
+
+      return folderShareResponseSchema.parse(data.data);
+    },
+    onSuccess: ({ shareToken, sharedAt }, folderId) =>
+      setFolderShare(folderId, shareToken, sharedAt),
+  });
+}
+
+// DELETE /folders/{folderId}/share — 토큰을 지워 예전 링크를 바로 막는다.
+export function useUnshareFolderMutation() {
+  const setFolderShare = useSetFolderShare();
+  return useMutation({
+    mutationFn: async (folderId: string) => {
+      await apiClient.delete(`/folders/${folderId}/share`);
+    },
+    onSuccess: (_data, folderId) => setFolderShare(folderId, null, null),
   });
 }

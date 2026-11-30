@@ -39,6 +39,11 @@ describe("shareUrl (네이티브)", () => {
     expect(mockSetString).not.toHaveBeenCalled();
   });
 
+  it("본문을 주면 URL 앞 줄에 붙여 공유한다", async () => {
+    await shareUrl(url, "디자인");
+    expect(mockShare).toHaveBeenCalledWith({ message: `디자인\n${url}` });
+  });
+
   it("공유가 실패하면 클립보드에 복사한다", async () => {
     mockShare.mockRejectedValue(new Error("no activity"));
 
@@ -65,6 +70,11 @@ describe("shareUrl (웹)", () => {
   it("navigator.share 로 공유한다", async () => {
     await expect(shareUrl(url)).resolves.toBe("shared");
     expect(webShare).toHaveBeenCalledWith({ url });
+  });
+
+  it("본문을 주면 text 로 함께 넘긴다", async () => {
+    await shareUrl(url, "디자인");
+    expect(webShare).toHaveBeenCalledWith({ url, text: "디자인" });
   });
 
   it("navigator.share 가 없으면 클립보드에 복사한다", async () => {

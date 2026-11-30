@@ -3,4 +3,6 @@
 export const folderKeys = {
   root: () => ["folder"] as const,
   list: () => [...folderKeys.root(), "list"] as const,
+  detail: (folderId: string) =>
+    [...folderKeys.root(), "detail", folderId] as const,
 };
