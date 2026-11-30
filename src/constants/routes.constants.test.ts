@@ -6,6 +6,8 @@ import {
   linkDetailHref,
   moveLinksHref,
   ROUTES,
+  sharedFolderHref,
+  sharedFolderUrl,
   shareLoginHandoffPath,
 } from "./routes.constants";
 
@@ -17,6 +19,13 @@ describe("routes.constants", () => {
     expect(ROUTES.ARCHIVE).toBe("/archive");
     expect(ROUTES.SETTINGS).toBe("/settings");
     expect(ROUTES.LOGIN).toBe("/login");
+  });
+
+  test("sharedFolderHref 는 공유 토큰을 params 로 담은 Href 를 만든다", () => {
+    expect(sharedFolderHref("abc")).toEqual({
+      pathname: "/shared/[token]",
+      params: { token: "abc" },
+    });
   });
 
   test("archiveDetailHref 는 id 를 params 로 담은 Href 를 만든다", () => {
@@ -97,5 +106,12 @@ describe("routes.constants", () => {
     ]) {
       expect(createLinkHandoffPath(text)).toBe("create-link");
     }
+  });
+
+  // 받는 쪽 웹 라우트 src/app/shared/[token].tsx 와 맞춘 주소.
+  test("sharedFolderUrl 은 웹 공유 폴더 주소를 만든다", () => {
+    expect(sharedFolderUrl("k3Jx9QmZ0rT7vB2n")).toBe(
+      "https://link-ding-dong.com/shared/k3Jx9QmZ0rT7vB2n",
+    );
   });
 });

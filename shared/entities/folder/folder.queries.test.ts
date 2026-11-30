@@ -22,12 +22,15 @@ import { createElement, type ReactNode } from "react";
 
 import { FOLDER_ERROR_CODE } from "./folder.errors";
 import {
+  folderDetailResponseSchema,
   folderListResponseSchema,
   folderQueries,
   toReorderRequest,
   useCreateFolderMutation,
   useDeleteFolderMutation,
   useReorderFoldersMutation,
+  useShareFolderMutation,
+  useUnshareFolderMutation,
   useUpdateFolderMutation,
 } from "./folder.queries";
 
@@ -270,5 +273,126 @@ describe("폴더 생성·수정·삭제 캐시 무효화", () => {
         ]),
       ),
     );
+  });
+});
+
+describe("folderDetailResponseSchema", () => {
+  const detail = {
+    folderId: 3,
+    folderName: "디자인",
+    color: "#61a8ef",
+    viewCount: 24,
+    shareToken: null,
+    sharedAt: null,
+  };
+
+  it("공유 전 폴더(shareToken null)를 통과시킨다", () => {
+    expect(folderDetailResponseSchema.safeParse(detail).success).toBe(true);
+  });
+
+  it("공유 중 폴더를 통과시킨다", () => {
+    expect(
+      folderDetailResponseSchema.safeParse({
+        ...detail,
+        shareToken: "abc",
+        sharedAt: "2026-11-09T12:34:56.000Z",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("shareToken 이 빠지면 거부한다", () => {
+    const { shareToken: _omitted, ...partial } = detail;
+    expect(folderDetailResponseSchema.safeParse(partial).success).toBe(false);
+  });
+});
+
+describe("폴더 상세·공유", () => {
+  const mockGet = apiClient.get as jest.Mock;
+  const mockPut = apiClient.put as jest.Mock;
+  const mockDelete = apiClient.delete as jest.Mock;
+
+  const detail = {
+    folderId: 3,
+    folderName: "디자인",
+    color: "#61a8ef",
+    viewCount: 24,
+    shareToken: null,
+    sharedAt: null,
+  };
+
+  const createQueryClient = () =>
+    new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false, gcTime: 0 },
+      },
+    });
+
+  const renderMutation = async <T>(
+    useMutationHook: () => T,
+    queryClient: QueryClient,
+  ) => {
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result } = await renderHook(useMutationHook, { wrapper });
+    return result;
+  };
+
+  beforeEach(() => {
+    mockGet.mockReset().mockResolvedValue({
+      data: { success: true, data: detail },
+    });
+    mockPut.mockReset().mockResolvedValue({
+      data: {
+        success: true,
+        data: { shareToken: "new-token", sharedAt: "2026-11-09T00:00:00Z" },
+      },
+    });
+    mockDelete.mockReset().mockResolvedValue({ data: undefined });
+  });
+
+  it("상세는 GET /folders/{id} 응답을 검증해 돌려준다", async () => {
+    const queryClient = createQueryClient();
+
+    await expect(
+      queryClient.fetchQuery(folderQueries.detail("3")),
+    ).resolves.toEqual(detail);
+    expect(mockGet).toHaveBeenCalledWith(
+      "/folders/3",
+      expect.objectContaining({ signal: expect.anything() }),
+    );
+  });
+
+  it("공유를 켜면 PUT /folders/{id}/share 의 토큰을 돌려주고 상세 캐시에 반영한다", async () => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(folderQueries.detail("3").queryKey, detail);
+    const result = await renderMutation(useShareFolderMutation, queryClient);
+
+    await expect(result.current.mutateAsync("3")).resolves.toEqual({
+      shareToken: "new-token",
+      sharedAt: "2026-11-09T00:00:00Z",
+    });
+    expect(mockPut).toHaveBeenCalledWith("/folders/3/share");
+    expect(
+      queryClient.getQueryData(folderQueries.detail("3").queryKey)?.shareToken,
+    ).toBe("new-token");
+  });
+
+  // 끈 토큰이 캐시에 남으면 다음 [폴더 공유]가 이미 막힌 링크를 건넨다.
+  it("공유를 끄면 DELETE /folders/{id}/share 후 상세 캐시의 토큰을 지운다", async () => {
+    const queryClient = createQueryClient();
+    queryClient.setQueryData(folderQueries.detail("3").queryKey, {
+      ...detail,
+      shareToken: "old-token",
+      sharedAt: "2026-11-09T00:00:00Z",
+    });
+    const result = await renderMutation(useUnshareFolderMutation, queryClient);
+
+    await result.current.mutateAsync("3");
+
+    expect(mockDelete).toHaveBeenCalledWith("/folders/3/share");
+    expect(
+      queryClient.getQueryData(folderQueries.detail("3").queryKey)?.shareToken,
+    ).toBeNull();
   });
 });

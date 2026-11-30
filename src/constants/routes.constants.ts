@@ -1,6 +1,8 @@
 import { isWebUrl, normalizeLinkUrl } from "@shared/link/link.utils";
 import type { Href } from "expo-router";
 
+export const WEB_ORIGIN = "https://link-ding-dong.com";
+
 export const ROUTES = {
   HOME: "/",
   LOGIN: "/login",
@@ -39,6 +41,18 @@ export function moveLinksHref(
       ...(title && { title }),
     },
   } as const satisfies Href;
+}
+
+/** 공유받은 폴더 열람 — 로그인 없이 열리는 공개 라우트다. */
+export function sharedFolderHref(token: string) {
+  return {
+    pathname: "/shared/[token]",
+    params: { token },
+  } as const satisfies Href;
+}
+
+export function sharedFolderUrl(shareToken: string) {
+  return `${WEB_ORIGIN}/shared/${encodeURIComponent(shareToken)}`;
 }
 
 export function linkDetailHref(id: string) {

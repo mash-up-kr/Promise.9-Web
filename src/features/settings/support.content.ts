@@ -1,6 +1,6 @@
-import { SUPPORT_EMAIL } from "./settings.constants";
+import { WEB_ORIGIN } from "@/constants/routes.constants";
 
-const WEB_ORIGIN = "https://link-ding-dong.com";
+import { SUPPORT_EMAIL } from "./settings.constants";
 
 // 고객지원 문서. 스토어(App Store · Play) 의 지원 URL 이 이 페이지를 가리킨다.
 export const SUPPORT_MD = `- 문의: ${SUPPORT_EMAIL}
