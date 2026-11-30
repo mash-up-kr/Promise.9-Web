@@ -70,7 +70,8 @@ async function doRefresh(): Promise<string> {
     // (공유 익스텐션은 매 실행마다 refresh 를 거치므로 그 영향이 메인 앱까지 미친다).
     if (isTokenRejected(error)) {
       onSessionRejected?.(refreshToken);
-      await clearTokens();
+      // 응답을 기다리는 사이 새 로그인이 토큰을 바꿨다면 그 세션은 남긴다.
+      if ((await getRefreshToken()) === refreshToken) await clearTokens();
     }
     throw error;
   }

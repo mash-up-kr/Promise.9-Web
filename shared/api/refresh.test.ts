@@ -85,6 +85,21 @@ test("서버가 토큰을 거절하면 거절된 리프레시 토큰을 등록�
   expect(handler).toHaveBeenCalledWith("rtk-old");
 });
 
+// 거절 응답을 기다리는 사이 다른 로그인(예: 공유 익스텐션의 카카오 인계)이 새 토큰을 저장할 수 있다.
+test("거절을 기다리는 사이 새 로그인으로 토큰이 바뀌었으면 지우지 않는다", async () => {
+  const handler = jest.fn();
+  setSessionRejectedHandler(handler);
+  (getRefreshToken as jest.Mock)
+    .mockResolvedValueOnce("rtk-old")
+    .mockResolvedValue("rtk-login");
+  mockPost.mockRejectedValue(axiosStatusError(401));
+
+  await expect(refreshAccessToken()).rejects.toThrow();
+
+  expect(clearTokens).not.toHaveBeenCalled();
+  expect(handler).toHaveBeenCalledWith("rtk-old");
+});
+
 test("일시 장애면 세션 거절 처리기를 부르지 않는다", async () => {
   const handler = jest.fn();
   setSessionRejectedHandler(handler);
