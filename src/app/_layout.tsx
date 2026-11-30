@@ -22,6 +22,11 @@ import { SplashOverlay } from "@/features/splash/components/SplashOverlay";
 import { useAppFonts } from "@/features/splash/hooks/useAppFonts";
 import { useSplashPhase } from "@/features/splash/hooks/useSplashPhase";
 import { setupFocusManager } from "@/lib/focus-manager";
+import {
+  setupNotifications,
+  useNotificationResponseNavigation,
+  usePushTokenSync,
+} from "@/lib/notifications";
 import { setupOnlineManager } from "@/lib/online-manager";
 import { queryClient } from "@/lib/queryClient";
 import { tokenPersistence } from "@/lib/tokenStorage";
@@ -34,6 +39,7 @@ SplashScreen.preventAutoHideAsync();
 setTokenPersistence(tokenPersistence);
 setupOnlineManager();
 setupFocusManager();
+setupNotifications();
 
 const transparentBackgroundTheme = {
   ...DefaultTheme,
@@ -77,6 +83,12 @@ export default function RootLayout() {
   // 실제 초기화가 짧아 최소 노출을 빼면 마스코트가 깜빡이는 플리커만 남는다.
   const isSplashEnabled = !isWeb;
   const authStatus = useAuthGate();
+  // 아래 Stack 이 뜬 뒤에만 이동할 수 있다(폰트·인증 확인 전엔 스플래시만 그린다).
+  useNotificationResponseNavigation({
+    isReady: isFontsReady && authStatus === "authenticated",
+    isSignedOut: authStatus === "unauthenticated",
+  });
+  usePushTokenSync(authStatus === "authenticated");
   const splashPhase = useSplashPhase(isFontsReady && authStatus !== "checking");
 
   if (!isFontsReady || authStatus === "checking") {
@@ -148,6 +160,8 @@ export default function RootLayout() {
                           {/* 약관·개인정보처리방침은 로그인 화면에서도 연다. */}
                           <Stack.Screen name="settings/terms" />
                           <Stack.Screen name="settings/privacy" />
+                          {/* 공유받은 폴더는 로그인 없이 열람한다. */}
+                          <Stack.Screen name="shared/[token]" />
                           {/* QR·짧은 주소로 들어오는 앱 설치 주소 — 아직 계정이 없는 사람도 연다. */}
                           <Stack.Screen
                             name="app"

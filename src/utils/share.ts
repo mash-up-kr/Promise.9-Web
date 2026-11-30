@@ -7,18 +7,21 @@ import { isWeb } from "@/constants/platform.constants";
 export type ShareResult = "shared" | "copied";
 
 /**
- * URL 을 OS 공유 시트로 공유한다.
+ * URL 을 OS 공유 시트로 공유한다. `text` 는 URL 과 함께 보낼 본문이다(예: 폴더 이름).
  *
  * 웹은 Web Share API 가 있는 브라우저(모바일 사파리·크롬)에서만 시트가 뜨고 데스크톱에는 없어서,
  * 없거나 실패하면 클립보드 복사로 폴백한다. 사용자가 시트를 닫은 것(AbortError)은 실패가 아니다.
  */
-export async function shareUrl(url: string): Promise<ShareResult> {
+export async function shareUrl(
+  url: string,
+  text?: string,
+): Promise<ShareResult> {
   if (isWeb) {
-    return shareOnWeb(url);
+    return shareOnWeb(url, text);
   }
 
   try {
-    await Share.share({ message: url });
+    await Share.share({ message: text ? `${text}\n${url}` : url });
 
     return "shared";
   } catch {
@@ -26,14 +29,14 @@ export async function shareUrl(url: string): Promise<ShareResult> {
   }
 }
 
-async function shareOnWeb(url: string): Promise<ShareResult> {
+async function shareOnWeb(url: string, text?: string): Promise<ShareResult> {
   const share = globalThis.navigator?.share;
   if (!share) {
     return copyToClipboard(url);
   }
 
   try {
-    await share.call(globalThis.navigator, { url });
+    await share.call(globalThis.navigator, { url, ...(text && { text }) });
 
     return "shared";
   } catch (error) {
