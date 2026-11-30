@@ -6,6 +6,7 @@ import {
   linkDetailHref,
   moveLinksHref,
   ROUTES,
+  sharedFolderHref,
   sharedFolderUrl,
   shareLoginHandoffPath,
 } from "./routes.constants";
@@ -18,6 +19,13 @@ describe("routes.constants", () => {
     expect(ROUTES.ARCHIVE).toBe("/archive");
     expect(ROUTES.SETTINGS).toBe("/settings");
     expect(ROUTES.LOGIN).toBe("/login");
+  });
+
+  test("sharedFolderHref 는 공유 토큰을 params 로 담은 Href 를 만든다", () => {
+    expect(sharedFolderHref("abc")).toEqual({
+      pathname: "/shared/[token]",
+      params: { token: "abc" },
+    });
   });
 
   test("archiveDetailHref 는 id 를 params 로 담은 Href 를 만든다", () => {

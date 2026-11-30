@@ -26,6 +26,15 @@ describe("Header", () => {
     expect(screen.getByText("오른쪽")).toBeOnTheScreen();
   });
 
+  // 긴 폴더명이 오른쪽 버튼을 밀어내지 않게 한 줄로 말줄임한다(공유 폴더 시안 ②).
+  test("문자열 타이틀은 한 줄로 말줄임한다", async () => {
+    await renderWithSafeArea(<Header title="아주 긴 폴더 이름" />);
+    expect(screen.getByText("아주 긴 폴더 이름")).toHaveProp(
+      "numberOfLines",
+      1,
+    );
+  });
+
   test("슬롯 없이도 정상 렌더된다", async () => {
     const { toJSON } = await renderWithSafeArea(<Header />);
     expect(toJSON()).toBeTruthy();

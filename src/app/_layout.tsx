@@ -160,6 +160,8 @@ export default function RootLayout() {
                           {/* 약관·개인정보처리방침은 로그인 화면에서도 연다. */}
                           <Stack.Screen name="settings/terms" />
                           <Stack.Screen name="settings/privacy" />
+                          {/* 공유받은 폴더는 로그인 없이 열람한다. */}
+                          <Stack.Screen name="shared/[token]" />
                           {/* QR·짧은 주소로 들어오는 앱 설치 주소 — 아직 계정이 없는 사람도 연다. */}
                           <Stack.Screen
                             name="app"

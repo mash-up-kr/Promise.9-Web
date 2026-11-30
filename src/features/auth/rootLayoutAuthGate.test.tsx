@@ -88,6 +88,7 @@ const routes = {
   "settings/terms": label("terms"),
   "settings/withdraw": label("withdraw"),
   support: label("support"),
+  "shared/[token]": label("shared-folder"),
   "+not-found": NotFoundRoute,
 };
 
@@ -143,6 +144,14 @@ describe("RootLayout — 보호 라우트", () => {
     mockUseAuthGate.mockReturnValue("unauthenticated");
     await renderRouter(routes, { initialUrl: "/app" });
     expect(await screen.findByText("app")).toBeOnTheScreen();
+  });
+
+  // 공유받은 폴더는 로그인 없이 열람한다.
+  test("공유 폴더 주소는 로그인 안 된 상태에서도 열린다", async () => {
+    mockUseAuthGate.mockReturnValue("unauthenticated");
+    await renderRouter(routes, { initialUrl: "/shared/abc" });
+    expect(await screen.findByText("shared-folder")).toBeOnTheScreen();
+    expect(screen.queryByText("login")).not.toBeOnTheScreen();
   });
 
   test("앱 설치 시트는 로그인한 사용자에게만 열린다", async () => {

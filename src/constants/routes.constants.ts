@@ -43,6 +43,14 @@ export function moveLinksHref(
   } as const satisfies Href;
 }
 
+/** 공유받은 폴더 열람 — 로그인 없이 열리는 공개 라우트다. */
+export function sharedFolderHref(token: string) {
+  return {
+    pathname: "/shared/[token]",
+    params: { token },
+  } as const satisfies Href;
+}
+
 export function sharedFolderUrl(shareToken: string) {
   return `${WEB_ORIGIN}/shared/${encodeURIComponent(shareToken)}`;
 }
