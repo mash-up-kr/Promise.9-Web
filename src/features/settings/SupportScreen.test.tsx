@@ -9,8 +9,8 @@ jest.mock("expo-router", () => ({
 
 import { render, screen } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SUPPORT_EMAIL } from "@/constants/app.constants";
 import { SupportScreen } from "./SupportScreen";
-import { SUPPORT_EMAIL } from "./settings.constants";
 
 const renderScreen = () =>
   render(

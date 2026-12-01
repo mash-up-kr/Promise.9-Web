@@ -1,5 +1,19 @@
 jest.mock("@shared/api", () => ({ apiClient: { get: jest.fn() } }));
 
+const mockPlatform = { isWeb: false };
+jest.mock("@/constants/platform.constants", () => ({
+  isShareExtension: jest.requireActual("@/constants/platform.constants")
+    .isShareExtension,
+  get isWeb() {
+    return mockPlatform.isWeb;
+  },
+  get isIOS() {
+    return !mockPlatform.isWeb;
+  },
+  isAndroid: false,
+  isServer: false,
+}));
+
 const mockOpenExternalUrl = jest.fn();
 jest.mock("@/utils/openExternalUrl", () => ({
   openExternalUrl: (...args: unknown[]) => mockOpenExternalUrl(...args),
@@ -45,6 +59,7 @@ import {
   userEvent,
 } from "@testing-library/react-native";
 import type { AxiosResponse } from "axios";
+import { Linking } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 
@@ -202,6 +217,41 @@ describe("SharedFolderScreen", () => {
       "/shared-folders/share-token",
       expect.objectContaining({ params: { limit: 30, cursor: "c2" } }),
     );
+  });
+
+  describe("신고 안내", () => {
+    afterEach(() => {
+      mockPlatform.isWeb = false;
+    });
+
+    test("웹은 목록 끝에 신고 메일 주소를 보여주고, 누르면 공유 링크와 폴더 이름을 채운 메일을 연다", async () => {
+      mockPlatform.isWeb = true;
+      const openURL = jest
+        .spyOn(Linking, "openURL")
+        .mockResolvedValue(undefined);
+      await renderScreen();
+      await screen.findByText(sampleLink.title);
+
+      await userEvent.press(screen.getByLabelText("신고 메일 보내기"));
+
+      const mailto = new URL(openURL.mock.calls[0][0]);
+      expect(mailto.protocol).toBe("mailto:");
+      expect(mailto.pathname).toBe("2026promise.9@gmail.com");
+      expect(mailto.searchParams.get("subject")).toBe("공유 폴더 신고");
+      expect(mailto.searchParams.get("body")).toContain(
+        "https://link-ding-dong.com/shared/share-token",
+      );
+      expect(mailto.searchParams.get("body")).toContain("개발 블로그");
+      expect(screen.getByText("2026promise.9@gmail.com")).toBeOnTheScreen();
+      openURL.mockRestore();
+    });
+
+    test("앱에서는 신고 안내를 보여주지 않는다", async () => {
+      await renderScreen();
+      await screen.findByText(sampleLink.title);
+
+      expect(screen.queryByLabelText("신고 메일 보내기")).not.toBeOnTheScreen();
+    });
   });
 
   test("링크가 없으면 빈 폴더 안내를 보여준다", async () => {

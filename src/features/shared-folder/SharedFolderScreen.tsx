@@ -13,7 +13,13 @@ import {
 import { type Href, Stack, useLocalSearchParams } from "expo-router";
 import type { PropsWithChildren } from "react";
 import type { ListRenderItemInfo } from "react-native";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import Animated from "react-native-reanimated";
 import { Header, useHeaderHeight } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
@@ -25,7 +31,9 @@ import {
 } from "@/components/ui/link-card/link-grid.utils";
 import { useLinkGridLayout } from "@/components/ui/link-card/useLinkGridLayout";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
-import { ROUTES } from "@/constants/routes.constants";
+import { SUPPORT_EMAIL } from "@/constants/app.constants";
+import { isWeb } from "@/constants/platform.constants";
+import { ROUTES, sharedFolderUrl } from "@/constants/routes.constants";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import { SharedFolderEmpty } from "./components/SharedFolderEmpty";
@@ -228,9 +236,12 @@ function SharedFolderContent({
         }}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
-          isFetchingNextPage ? (
-            <ActivityIndicator className="py-4" color="#a0a0a0" />
-          ) : null
+          <>
+            {isFetchingNextPage && (
+              <ActivityIndicator className="py-4" color="#a0a0a0" />
+            )}
+            <ReportNotice shareToken={shareToken} folderName={folderName} />
+          </>
         }
         columnWrapperStyle={styles.linkGridRow}
         contentContainerStyle={[
@@ -243,6 +254,39 @@ function SharedFolderContent({
         ]}
       />
     </>
+  );
+}
+
+interface ReportNoticeProps {
+  shareToken: string;
+  folderName: string;
+}
+
+// 공유 링크는 브라우저에서 열려(앱은 이 주소를 직접 열지 않는다) 웹에만 둔다.
+function ReportNotice({ shareToken, folderName }: ReportNoticeProps) {
+  if (!isWeb) return null;
+
+  const body = `공유 링크: ${sharedFolderUrl(shareToken)}\n폴더 이름: ${folderName}\n신고 사유: `;
+  const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("공유 폴더 신고")}&body=${encodeURIComponent(body)}`;
+
+  return (
+    <View className="items-center gap-1 pt-8">
+      <Text variant="body-2-normal" className="text-text-alternative">
+        부적절한 콘텐츠가 있다면 알려 주세요
+      </Text>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="신고 메일 보내기"
+        onPress={() => Linking.openURL(mailto)}
+      >
+        <Text
+          variant="body-2-normal"
+          className="text-text-alternative underline"
+        >
+          {SUPPORT_EMAIL}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 

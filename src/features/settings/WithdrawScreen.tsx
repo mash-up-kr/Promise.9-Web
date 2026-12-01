@@ -9,13 +9,12 @@ import {
 } from "@/components/ui/alert-dialog/AlertDialog";
 import { Header } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
+import { SUPPORT_EMAIL } from "@/constants/app.constants";
 import { ROUTES } from "@/constants/routes.constants";
 import { useAuthGate } from "@/features/auth/hooks/useAuthGate";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-
 import { WithdrawGraphic } from "./components/WithdrawGraphic";
 import { useWithdraw } from "./hooks/useWithdraw";
-import { SUPPORT_EMAIL } from "./settings.constants";
 
 export function WithdrawScreen() {
   const { withdraw, isPending } = useWithdraw();
