@@ -299,6 +299,8 @@ eas env:set production --name KEY --value V   # 추가·수정 (preview 도 같�
 - **필수:** Android 12 이하는 알림 권한이 설치 때부터 허용돼 있어, 로그인만으로 토큰이 등록된다. 사용자가 수집 여부를 미리 고를 수 없으므로 선택사항으로 답하지 않는다.
 - 추적(ATT) 대상이 아니다 — 토큰은 알림 발송에만 쓴다.
 
+제출 전에 Android 실기기에 스토어 빌드(Play 내부 테스트)를 새로 설치하고, 로그아웃 상태로 처음 실행했을 때 `firebaseinstallations.googleapis.com` · `fcmregistrations.googleapis.com` · `exp.host` 로 요청이 나가지 않는지 확인한다. 처리방침의 "로그인·알림 허용 뒤에만 보낸다"를 받치는 실측이다. 프록시(Charles·mitmproxy)로 접속 호스트만 보면 되고 복호화는 필요 없다. 로그인하고 알림을 허용한 뒤에는 세 곳이 모두 보여야 한다.
+
 ---
 
 ## 2. 빌드
