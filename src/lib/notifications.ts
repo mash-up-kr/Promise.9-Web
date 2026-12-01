@@ -201,7 +201,11 @@ async function registerPushTokenOnce(): Promise<void> {
     await deviceSetup;
     // 같은 계정으로 다시 로그인했을 때 늦게 보낸 이전 로그아웃이 이번 등록을 지우지 않게 먼저 보낸다.
     await flushPendingLogout();
-    const { data: token } = await getExpoPushTokenAsync();
+    // 기본값과 같은 주소라도 지정하면 Expo 가 자동 서버 등록을 켜지 않는다 — 켜지면 로그아웃·권한 없음 상태에서도 실행 때마다 토큰을 보낸다.
+    // ponytail: 문서에 없는 구현 분기(build/getExpoPushTokenAsync.js `options.baseUrl`)에 기댄다 — expo-notifications 올릴 때 확인.
+    const { data: token } = await getExpoPushTokenAsync({
+      baseUrl: "https://exp.host/--/api/v2/",
+    });
     await putPushToken({ token, platform: isAndroid ? "android" : "ios" });
     await AsyncStorage.setItem(PUSH_TOKEN_STORAGE_KEY, token);
   } catch (error) {

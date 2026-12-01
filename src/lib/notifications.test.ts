@@ -439,6 +439,14 @@ describe("registerPushToken", () => {
     });
   });
 
+  test("Expo 의 자동 서버 등록이 켜지지 않게 주소를 지정해 발급받는다", async () => {
+    await registerPushToken();
+
+    expect(getExpoPushTokenAsync).toHaveBeenCalledWith({
+      baseUrl: "https://exp.host/--/api/v2/",
+    });
+  });
+
   test("안드로이드는 리마인드 채널이 만들어진 뒤에 토큰을 발급받는다", async () => {
     mockPlatform.isAndroid = true;
     const channelCreation = deferred();
