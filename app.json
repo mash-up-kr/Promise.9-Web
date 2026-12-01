@@ -91,6 +91,7 @@
     },
     "android": {
       "package": "com.mashup.promise9",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#1a1a1a",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -214,7 +215,15 @@
           }
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#fffe66",
+          "defaultChannel": "reminder"
+        }
+      ],
+      "./plugins/withFcmAutoInitDisabled",
       "./plugins/withIosPodDeploymentTarget",
       "./plugins/withAndroidGradleJvmArgs"
     ],

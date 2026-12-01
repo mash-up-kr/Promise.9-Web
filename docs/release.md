@@ -122,7 +122,7 @@ EXPO_PUBLIC_APP_RELEASE_URL=http://localhost:8788/app-release.json
 **지금 방식 한 줄 요약**
 
 > 서버 API·Remote Config 없이, 웹 배포에 실어 보내는 **원격 정적 JSON 기반 클라이언트 버전 게이트**.
-> (대안이던 Firebase Remote Config 는 분석 SDK 를 하나도 안 쓰는 현 구성에 SDK 를 들이게 돼 뺐고,
+> (대안이던 Firebase Remote Config 는 Firebase 를 Android 푸시 전달(FCM)에만 쓰는 현 구성에 SDK 를 더 들이게 돼 뺐고,
 > 스토어 조회 API 방식은 Play 에 공식 API 가 없어 뺐다.)
 
 **나중에 서버로 옮길 때 — 서버에 이렇게 요청한다**
@@ -298,6 +298,8 @@ eas env:set production --name KEY --value V   # 추가·수정 (preview 도 같�
 - **공유 아님:** Expo · Apple · Google 은 발송을 대신하는 서비스 제공업체다. Play 는 서비스 제공업체로의 전송을 공유로 보지 않는다.
 - **필수:** Android 12 이하는 알림 권한이 설치 때부터 허용돼 있어, 로그인만으로 토큰이 등록된다. 사용자가 수집 여부를 미리 고를 수 없으므로 선택사항으로 답하지 않는다.
 - 추적(ATT) 대상이 아니다 — 토큰은 알림 발송에만 쓴다.
+
+제출 전에 Android 실기기에 스토어 빌드(Play 내부 테스트)를 새로 설치하고, 로그아웃 상태로 처음 실행했을 때 `firebaseinstallations.googleapis.com` · `fcmregistrations.googleapis.com` · `exp.host` 로 요청이 나가지 않는지 확인한다. 처리방침의 "로그인·알림 허용 뒤에만 보낸다"를 받치는 실측이다. 프록시(Charles·mitmproxy)로 접속 호스트만 보면 되고 복호화는 필요 없다. 로그인하고 알림을 허용한 뒤에는 세 곳이 모두 보여야 한다.
 
 ---
 
