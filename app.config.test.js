@@ -1,6 +1,8 @@
 /**
  * @jest-environment node
  */
+const fs = require("node:fs");
+const path = require("node:path");
 const appConfig = require("./app.json");
 const easConfig = require("./eas.json");
 
@@ -81,8 +83,23 @@ test("Gradle Metaspace 플러그인이 등록돼 있다", () => {
 
 // 푸시 수신은 앱 프로세스만 한다 — 메모리 한도가 빡빡한 iOS 공유 익스텐션에는 그 의존 모듈까지 싣지 않는다.
 test("알림 플러그인을 등록하고 iOS 공유 익스텐션에서는 그 의존 모듈과 함께 뺀다", () => {
-  expect(appConfig.expo.plugins).toContain("expo-notifications");
+  expect(appConfig.expo.plugins).toContainEqual([
+    "expo-notifications",
+    expect.objectContaining({ defaultChannel: "reminder" }),
+  ]);
   expect(shareExtensionOptions().excludedPackages).toEqual(
     expect.arrayContaining(["expo-notifications", "expo-application"]),
   );
+});
+
+// 처리방침은 로그인·알림 허용 뒤에만 토큰을 보낸다고 고지한다 — FCM 이 첫 실행 때 토큰을 만들지 않게 한다.
+test("FCM 자동 초기화를 끄는 플러그인이 등록돼 있다", () => {
+  expect(appConfig.expo.plugins).toContain("./plugins/withFcmAutoInitDisabled");
+});
+
+// FCM 은 이 파일이 있어야 토큰을 만든다 — 빠지면 Android 푸시 등록이 조용히 실패한다.
+test("Android 는 저장소의 google-services.json 을 쓴다", () => {
+  const file = appConfig.expo.android.googleServicesFile;
+  expect(file).toBe("./google-services.json");
+  expect(fs.existsSync(path.join(__dirname, file))).toBe(true);
 });

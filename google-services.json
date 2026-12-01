@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "514429012906",
+    "project_id": "linkdingdong-push",
+    "storage_bucket": "linkdingdong-push.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:514429012906:android:089255a39d4568e045b9d3",
+        "android_client_info": {
+          "package_name": "com.mashup.promise9"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAG_v0j9_ePh2aXgW0JTDEccoI_2_VvUrs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

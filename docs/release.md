@@ -122,7 +122,7 @@ EXPO_PUBLIC_APP_RELEASE_URL=http://localhost:8788/app-release.json
 **지금 방식 한 줄 요약**
 
 > 서버 API·Remote Config 없이, 웹 배포에 실어 보내는 **원격 정적 JSON 기반 클라이언트 버전 게이트**.
-> (대안이던 Firebase Remote Config 는 분석 SDK 를 하나도 안 쓰는 현 구성에 SDK 를 들이게 돼 뺐고,
+> (대안이던 Firebase Remote Config 는 Firebase 를 Android 푸시 전달(FCM)에만 쓰는 현 구성에 SDK 를 더 들이게 돼 뺐고,
 > 스토어 조회 API 방식은 Play 에 공식 API 가 없어 뺐다.)
 
 **나중에 서버로 옮길 때 — 서버에 이렇게 요청한다**
