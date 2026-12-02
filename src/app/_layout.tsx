@@ -150,16 +150,16 @@ export default function RootLayout() {
                             <Stack.Screen name="link/[id]" />
                             <Stack.Screen name="archive/[id]" />
                             <Stack.Screen name="search" />
-                            <Stack.Screen name="settings/withdraw" />
-                            <Stack.Screen name="support" />
                           </Stack.Protected>
                           <Stack.Screen
                             name="(auth)"
                             options={{ headerShown: false }}
                           />
-                          {/* 약관·개인정보처리방침은 로그인 화면에서도 연다. */}
+                          {/* 약관·개인정보처리방침은 로그인 화면에서도 연다. 지원·탈퇴 안내는 스토어에 등록한 공개 주소다. */}
                           <Stack.Screen name="settings/terms" />
                           <Stack.Screen name="settings/privacy" />
+                          <Stack.Screen name="support" />
+                          <Stack.Screen name="settings/withdraw" />
                           {/* 공유받은 폴더는 로그인 없이 열람한다. */}
                           <Stack.Screen name="shared/[token]" />
                           {/* QR·짧은 주소로 들어오는 앱 설치 주소 — 아직 계정이 없는 사람도 연다. */}
