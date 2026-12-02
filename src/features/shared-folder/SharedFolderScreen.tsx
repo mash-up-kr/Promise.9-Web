@@ -201,7 +201,9 @@ function SharedFolderContent({
     return (
       <>
         {header}
-        <SharedFolderEmpty />
+        <SharedFolderEmpty>
+          <ReportNotice shareToken={shareToken} folderName={folderName} />
+        </SharedFolderEmpty>
       </>
     );
   }

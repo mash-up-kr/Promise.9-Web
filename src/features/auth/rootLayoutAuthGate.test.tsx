@@ -154,6 +154,17 @@ describe("RootLayout — 보호 라우트", () => {
     expect(screen.queryByText("login")).not.toBeOnTheScreen();
   });
 
+  // 스토어에 등록한 지원 URL(App Store)과 계정 삭제 URL(Google Play)은 로그인 없이 열려야 한다.
+  test.each([
+    ["/support", "support"],
+    ["/settings/withdraw", "withdraw"],
+  ])("%s 는 로그인 안 된 상태에서도 열린다", async (initialUrl, name) => {
+    mockUseAuthGate.mockReturnValue("unauthenticated");
+    await renderRouter(routes, { initialUrl });
+    expect(await screen.findByText(name)).toBeOnTheScreen();
+    expect(screen.queryByText("login")).not.toBeOnTheScreen();
+  });
+
   test("앱 설치 시트는 로그인한 사용자에게만 열린다", async () => {
     mockUseAuthGate.mockReturnValue("unauthenticated");
     await renderRouter(routes, { initialUrl: "/app-install" });
