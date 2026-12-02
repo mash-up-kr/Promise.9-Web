@@ -246,6 +246,16 @@ describe("SharedFolderScreen", () => {
       openURL.mockRestore();
     });
 
+    // 빈 폴더도 폴더 이름은 다른 사람에게 보인다.
+    test("웹은 빈 폴더에도 신고 메일 주소를 보여준다", async () => {
+      mockPlatform.isWeb = true;
+      mockGet.mockResolvedValue(folderResponse([]));
+      await renderScreen();
+      await screen.findByText("아직 담긴 링크가 없어요");
+
+      expect(screen.getByLabelText("신고 메일 보내기")).toBeOnTheScreen();
+    });
+
     test("앱에서는 신고 안내를 보여주지 않는다", async () => {
       await renderScreen();
       await screen.findByText(sampleLink.title);

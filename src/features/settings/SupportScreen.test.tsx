@@ -1,18 +1,19 @@
+const mockReplace = jest.fn();
 jest.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useRouter: () => ({
-    canGoBack: () => true,
+    canGoBack: () => false,
     back: jest.fn(),
-    replace: jest.fn(),
+    replace: mockReplace,
   }),
 }));
 
-import { render, screen } from "@testing-library/react-native";
+import { render, screen, userEvent } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SUPPORT_EMAIL } from "@/constants/app.constants";
 import { SupportScreen } from "./SupportScreen";
 
-const renderScreen = () =>
+const renderScreen = (isSignedIn = true) =>
   render(
     <SafeAreaProvider
       initialMetrics={{
@@ -20,11 +21,25 @@ const renderScreen = () =>
         insets: { top: 47, left: 0, right: 0, bottom: 34 },
       }}
     >
-      <SupportScreen />
+      <SupportScreen isSignedIn={isSignedIn} />
     </SafeAreaProvider>,
   );
 
 describe("SupportScreen", () => {
+  beforeEach(() => mockReplace.mockClear());
+
+  // 홈은 보호 라우트라 로그인 안 된 방문자에게는 이동이 무시된다.
+  test.each([
+    [true, "/"],
+    [false, "/login"],
+  ])("로그인 %s 이면 돌아갈 화면이 없을 때 뒤로 가기는 %s 로 보낸다", async (isSignedIn, href) => {
+    await renderScreen(isSignedIn);
+
+    await userEvent.setup().press(screen.getByLabelText("뒤로 가기"));
+
+    expect(mockReplace).toHaveBeenCalledWith(href);
+  });
+
   test("제목과 문의 이메일을 보여준다", async () => {
     await renderScreen();
     expect(screen.getByText("고객지원")).toBeOnTheScreen();

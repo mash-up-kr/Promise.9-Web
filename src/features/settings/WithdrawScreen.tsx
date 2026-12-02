@@ -11,12 +11,15 @@ import { Header } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { SUPPORT_EMAIL } from "@/constants/app.constants";
 import { ROUTES } from "@/constants/routes.constants";
-import { useAuthGate } from "@/features/auth/hooks/useAuthGate";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { WithdrawGraphic } from "./components/WithdrawGraphic";
 import { useWithdraw } from "./hooks/useWithdraw";
 
-export function WithdrawScreen() {
+interface WithdrawScreenProps {
+  isSignedIn: boolean;
+}
+
+export function WithdrawScreen({ isSignedIn }: WithdrawScreenProps) {
   const { withdraw, isPending } = useWithdraw();
   const [isConfirmOpen, setConfirmOpen] = useState(false);
   const closeConfirm = () => setConfirmOpen(false);
@@ -24,13 +27,20 @@ export function WithdrawScreen() {
   const router = useRouter();
   // 스토어 정책상 앱 없이도 삭제를 요청할 수 있는 웹페이지가 필요하다 — 웹에서 이 주소로
   // 직접 들어온 비로그인 방문자에게는 탈퇴 버튼 대신 절차를 안내한다.
-  const isSignedOut = useAuthGate() === "unauthenticated";
+  const isSignedOut = !isSignedIn;
 
   return (
     <View className="flex-1 bg-background-base">
       {/* 화면이 자체 헤더를 렌더하므로 네이티브 스택 헤더는 숨긴다(다른 상세 화면 선례). */}
       <Stack.Screen options={{ headerShown: false }} />
-      <Header title="회원 탈퇴" left={<HeaderBackButton />} />
+      <Header
+        title="회원 탈퇴"
+        left={
+          <HeaderBackButton
+            fallbackHref={isSignedIn ? ROUTES.HOME : ROUTES.LOGIN}
+          />
+        }
+      />
 
       {isSignedOut ? (
         <WithdrawGuide />
