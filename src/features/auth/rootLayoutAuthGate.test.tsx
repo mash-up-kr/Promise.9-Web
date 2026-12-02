@@ -6,6 +6,7 @@ jest.mock("@/features/auth/hooks/useAuthGate", () => ({
 jest.mock("@shared/api", () => ({
   ...jest.requireActual("@shared/api/token"),
   apiClient: { get: jest.fn(), post: jest.fn() },
+  setSessionRejectedHandler: jest.fn(),
 }));
 // 루트 레이아웃이 불러오는 전역 CSS 는 jest 가 파싱하지 못한다.
 jest.mock("@/global.css", () => ({}));
@@ -43,8 +44,14 @@ jest.mock("@/features/app-notice/AppNoticeGate", () => {
 });
 
 import { userEvent } from "@testing-library/react-native";
+import {
+  clearLastNotificationResponse,
+  type NotificationResponse,
+  useLastNotificationResponse,
+} from "expo-notifications";
 import { Slot } from "expo-router";
 import { renderRouter, screen } from "expo-router/testing-library";
+import { useEffect, useState } from "react";
 import { Text } from "react-native";
 import RootLayout from "@/app/_layout";
 import NotFoundRoute from "@/app/+not-found";
@@ -69,6 +76,8 @@ const routes = {
   "(auth)/_layout": AuthLayout,
   "(auth)/login": label("login"),
   "create-link": label("create-link"),
+  app: label("app"),
+  "app-install": label("app-install"),
   "create-folder": label("create-folder"),
   "edit-folder": label("edit-folder"),
   "move-links": label("move-links"),
@@ -79,6 +88,7 @@ const routes = {
   "settings/terms": label("terms"),
   "settings/withdraw": label("withdraw"),
   support: label("support"),
+  "shared/[token]": label("shared-folder"),
   "+not-found": NotFoundRoute,
 };
 
@@ -127,6 +137,39 @@ describe("RootLayout — 보호 라우트", () => {
     mockUseAuthGate.mockReturnValue("unauthenticated");
     await renderRouter(routes, { initialUrl: "/settings/terms" });
     expect(await screen.findByText("terms")).toBeOnTheScreen();
+  });
+
+  // QR·짧은 주소로 들어오는 앱 설치 주소 — 아직 계정이 없는 사람도 연다.
+  test("앱 설치 주소(/app)는 로그인 안 된 상태에서도 열린다", async () => {
+    mockUseAuthGate.mockReturnValue("unauthenticated");
+    await renderRouter(routes, { initialUrl: "/app" });
+    expect(await screen.findByText("app")).toBeOnTheScreen();
+  });
+
+  // 공유받은 폴더는 로그인 없이 열람한다.
+  test("공유 폴더 주소는 로그인 안 된 상태에서도 열린다", async () => {
+    mockUseAuthGate.mockReturnValue("unauthenticated");
+    await renderRouter(routes, { initialUrl: "/shared/abc" });
+    expect(await screen.findByText("shared-folder")).toBeOnTheScreen();
+    expect(screen.queryByText("login")).not.toBeOnTheScreen();
+  });
+
+  // 스토어에 등록한 지원 URL(App Store)과 계정 삭제 URL(Google Play)은 로그인 없이 열려야 한다.
+  test.each([
+    ["/support", "support"],
+    ["/settings/withdraw", "withdraw"],
+  ])("%s 는 로그인 안 된 상태에서도 열린다", async (initialUrl, name) => {
+    mockUseAuthGate.mockReturnValue("unauthenticated");
+    await renderRouter(routes, { initialUrl });
+    expect(await screen.findByText(name)).toBeOnTheScreen();
+    expect(screen.queryByText("login")).not.toBeOnTheScreen();
+  });
+
+  test("앱 설치 시트는 로그인한 사용자에게만 열린다", async () => {
+    mockUseAuthGate.mockReturnValue("unauthenticated");
+    await renderRouter(routes, { initialUrl: "/app-install" });
+    expect(await screen.findByText("login")).toBeOnTheScreen();
+    expect(screen.queryByText("app-install")).not.toBeOnTheScreen();
   });
 
   // 공유 익스텐션 딥링크는 공유 URL 을 next 로 들고 로그인으로 가야 해서 보호 밖에 두고 라우트가 직접 가른다(create-link.tsx).
@@ -207,5 +250,66 @@ describe("RootLayout — 업데이트 안내", () => {
     mockUseAuthGate.mockReturnValue("authenticated");
     await renderRouter(routes, { initialUrl: "/" });
     expect(await screen.findByText("app-notice-gate")).toBeOnTheScreen();
+  });
+});
+
+// 종료 상태에서 알림을 눌러 앱을 열면 인증 확인이 끝나 내비게이터가 뜬 직후 이동해야 한다.
+describe("RootLayout — 리마인드 알림 탭", () => {
+  const reminderTap = {
+    actionIdentifier: "expo.modules.notifications.actions.DEFAULT",
+    notification: {
+      request: {
+        identifier: "n1",
+        content: { data: { type: "LINK_REMINDER", linkId: 7 } },
+      },
+    },
+  } as unknown as NotificationResponse;
+
+  afterEach(() => {
+    jest.mocked(useLastNotificationResponse).mockReturnValue(null);
+    mockUseFonts.mockReturnValue([true, null]);
+  });
+
+  test("로그인된 상태면 홈 위로 링크 상세가 열린다", async () => {
+    mockUseAuthGate.mockReturnValue("authenticated");
+    jest.mocked(useLastNotificationResponse).mockReturnValue(reminderTap);
+
+    const result = renderRouter(routes, { initialUrl: "/" });
+    await result;
+
+    expect(await screen.findByText("link")).toBeOnTheScreen();
+    expect(result.getPathname()).toBe("/link/7");
+  });
+
+  // 내비게이터는 폰트까지 준비돼야 뜬다 — 그 전에 이동하면 마운트 전 이동 오류가 난다.
+  test("폰트가 늦게 준비돼도 내비게이터가 뜬 뒤에 열린다", async () => {
+    mockUseAuthGate.mockReturnValue("authenticated");
+    jest.mocked(useLastNotificationResponse).mockReturnValue(reminderTap);
+    mockUseFonts.mockImplementation(() => {
+      const [isLoaded, setIsLoaded] = useState(false);
+      useEffect(() => {
+        const timer = setTimeout(() => setIsLoaded(true), 50);
+        return () => clearTimeout(timer);
+      }, []);
+      return [isLoaded, null];
+    });
+
+    const result = renderRouter(routes, { initialUrl: "/" });
+    await result;
+
+    expect(await screen.findByText("link")).toBeOnTheScreen();
+    expect(result.getPathname()).toBe("/link/7");
+  });
+
+  test("로그인 안 된 상태면 로그인 화면에 머물고 알림은 버린다", async () => {
+    mockUseAuthGate.mockReturnValue("unauthenticated");
+    jest.mocked(useLastNotificationResponse).mockReturnValue(reminderTap);
+    jest.mocked(clearLastNotificationResponse).mockClear();
+
+    await renderRouter(routes, { initialUrl: "/" });
+
+    expect(await screen.findByText("login")).toBeOnTheScreen();
+    expect(screen.queryByText("link")).not.toBeOnTheScreen();
+    expect(clearLastNotificationResponse).toHaveBeenCalled();
   });
 });

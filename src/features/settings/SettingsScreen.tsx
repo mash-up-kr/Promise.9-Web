@@ -8,6 +8,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
+import { useAnalyticsCollection } from "@/components/analytics/AnalyticsContext";
 import {
   AlertDialog,
   AlertDialogButton,
@@ -18,6 +19,7 @@ import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenB
 import { APP_VERSION } from "@/constants/app.constants";
 
 import { settingsQueries } from "./api/settings.queries";
+import { NotificationSection } from "./components/NotificationSection";
 import { useLogout } from "./hooks/useLogout";
 
 function ValueText({ children }: { children: string }) {
@@ -38,6 +40,7 @@ export function SettingsScreen() {
   const router = useRouter();
   const bottomPadding = useTabScreenBottomPadding();
 
+  const analyticsCollection = useAnalyticsCollection();
   const { logout, isPending: isLoggingOut } = useLogout();
   const [isLogoutOpen, setLogoutOpen] = useState(false);
   const closeLogout = () => setLogoutOpen(false);
@@ -57,9 +60,11 @@ export function SettingsScreen() {
       <ScrollView showsVerticalScrollIndicator={false}>
         <View
           testID="settings-scroll-content"
-          className="gap-8 pt-5"
+          className="gap-12 pt-5"
           style={{ paddingBottom: bottomPadding }}
         >
+          <NotificationSection />
+
           <ListSection title="계정">
             <ListGroup>
               <ListRow
@@ -105,6 +110,15 @@ export function SettingsScreen() {
                 chevron
                 onPress={() => router.push("/settings/privacy")}
               />
+              {analyticsCollection && (
+                <ListRow
+                  label="이용 통계 수집"
+                  toggle={{
+                    value: analyticsCollection.isCollecting,
+                    onChange: analyticsCollection.setCollecting,
+                  }}
+                />
+              )}
               <ListRow
                 label="버전 정보"
                 trailing={<ValueText>{`v${APP_VERSION}`}</ValueText>}

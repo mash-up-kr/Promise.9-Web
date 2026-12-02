@@ -28,6 +28,10 @@
         "appName": "링띵동",
         "language": "ko",
         "metadataPath": "./store.config.js"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
       }
     }
   }

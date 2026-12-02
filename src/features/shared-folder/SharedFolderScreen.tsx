@@ -1,0 +1,306 @@
+import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
+import { Text } from "@promise9/ui/text/Text";
+import { isSharedFolderUnavailableError } from "@shared/entities/shared-folder/shared-folder.errors";
+import {
+  type SharedFolderResponse,
+  sharedFolderQueries,
+} from "@shared/entities/shared-folder/shared-folder.queries";
+import type { Link } from "@shared/types/link.types";
+import {
+  type InfiniteData,
+  useSuspenseInfiniteQuery,
+} from "@tanstack/react-query";
+import { type Href, Stack, useLocalSearchParams } from "expo-router";
+import type { PropsWithChildren } from "react";
+import type { ListRenderItemInfo } from "react-native";
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import Animated from "react-native-reanimated";
+import { Header, useHeaderHeight } from "@/components/ui/header/Header";
+import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
+import { useHeaderAwareScrollHandler } from "@/components/ui/header/useHeaderAwareScrollHandler";
+import { LinkTile } from "@/components/ui/link-card/LinkTile";
+import {
+  LINK_GRID_COLUMN_GAP,
+  LINK_GRID_ROW_GAP,
+} from "@/components/ui/link-card/link-grid.utils";
+import { useLinkGridLayout } from "@/components/ui/link-card/useLinkGridLayout";
+import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import { SUPPORT_EMAIL } from "@/constants/app.constants";
+import { isWeb } from "@/constants/platform.constants";
+import { ROUTES, sharedFolderUrl } from "@/constants/routes.constants";
+import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { openExternalUrl } from "@/utils/openExternalUrl";
+import { SharedFolderEmpty } from "./components/SharedFolderEmpty";
+import { SharedFolderSkeleton } from "./components/SharedFolderSkeleton";
+import { SharedFolderUnavailable } from "./components/SharedFolderUnavailable";
+
+const SCROLL_SCOPE = "shared-folder";
+
+interface SharedLink extends Link {
+  url: string;
+}
+
+// 모듈 스코프에 둬야 호출마다 같은 참조라 react-query 가 데이터가 그대로일 때 재계산을 건너뛴다.
+const selectSharedFolder = ({ pages }: InfiniteData<SharedFolderResponse>) => ({
+  folderName: pages[0]?.folderName ?? "",
+  links: pages.flatMap(({ links }) =>
+    links.map(
+      (link): SharedLink => ({
+        linkId: link.linkId,
+        url: link.url,
+        title: link.title ?? "",
+        source: link.source ?? "",
+        thumbnailUrl: link.thumbnailUrl,
+        savedAt: link.savedAt,
+        representativeTag: null,
+      }),
+    ),
+  ),
+});
+
+interface SharedFolderScreenProps {
+  isSignedIn: boolean;
+}
+
+export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
+  const { token } = useLocalSearchParams<{ token: string }>();
+  // 홈은 보호 라우트라 로그인 안 된 사람에게는 이동이 무시된다 — 로그인으로 보낸다.
+  const homeHref: Href = isSignedIn ? ROUTES.HOME : ROUTES.LOGIN;
+
+  return (
+    <View className="flex-1">
+      <AsyncBoundary
+        resetKeys={[token]}
+        pending={
+          <>
+            <SharedFolderHeader homeHref={homeHref} />
+            <SharedFolderSkeleton />
+          </>
+        }
+        fallback={({ error, reset }) =>
+          isSharedFolderUnavailableError(error) ? (
+            <SharedFolderUnavailable homeHref={homeHref} />
+          ) : (
+            <SharedFolderLoadError homeHref={homeHref} onRetry={reset} />
+          )
+        }
+      >
+        <SharedFolderContent shareToken={token} homeHref={homeHref} />
+      </AsyncBoundary>
+    </View>
+  );
+}
+
+interface SharedFolderHeaderProps {
+  title?: string;
+  homeHref: Href;
+}
+
+function SharedFolderHeader({ title, homeHref }: SharedFolderHeaderProps) {
+  return (
+    <Stack.Screen
+      options={{
+        title,
+        headerShown: true,
+        headerTransparent: true,
+        // ArchiveDetailScreen 과 같은 이유 — Android 에서 씬 배경이 칠해지지 않아 흰 배경이 드러난다.
+        contentStyle: { backgroundColor: "#1a1a1a" },
+        header: () => (
+          <Header
+            scrollScope={SCROLL_SCOPE}
+            left={<HeaderBackButton fallbackHref={homeHref} />}
+            title={title}
+          />
+        ),
+      }}
+    />
+  );
+}
+
+function CenteredMessage({ children }: PropsWithChildren) {
+  const headerHeight = useHeaderHeight();
+
+  return (
+    <View
+      className="flex-1 items-center justify-center gap-3 bg-background-base px-5"
+      style={{ paddingTop: headerHeight }}
+    >
+      {children}
+    </View>
+  );
+}
+
+interface SharedFolderLoadErrorProps {
+  homeHref: Href;
+  onRetry: () => void;
+}
+
+function SharedFolderLoadError({
+  homeHref,
+  onRetry,
+}: SharedFolderLoadErrorProps) {
+  return (
+    <>
+      <SharedFolderHeader homeHref={homeHref} />
+      <CenteredMessage>
+        <Text variant="body-2-normal" className="text-text-alternative">
+          링크를 불러오지 못했어요.
+        </Text>
+        <Pressable accessibilityRole="button" onPress={onRetry}>
+          <Text variant="label-1" className="text-old-icon-accent">
+            다시 시도
+          </Text>
+        </Pressable>
+      </CenteredMessage>
+    </>
+  );
+}
+
+interface SharedFolderContentProps {
+  shareToken: string;
+  homeHref: Href;
+}
+
+function SharedFolderContent({
+  shareToken,
+  homeHref,
+}: SharedFolderContentProps) {
+  const { show } = useSnackbar();
+  const scrollHandler = useHeaderAwareScrollHandler(SCROLL_SCOPE);
+  const headerHeight = useHeaderHeight();
+  const bottomPadding = useScreenBottomPadding();
+  const {
+    data: { folderName, links },
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useSuspenseInfiniteQuery({
+    ...sharedFolderQueries.detail(shareToken),
+    select: selectSharedFolder,
+  });
+  const { columns, tileWidth, onLayout } = useLinkGridLayout({
+    horizontalPadding: GRID_HORIZONTAL_PADDING * 2,
+  });
+
+  const openLink = async (url: string) => {
+    const result = await openExternalUrl(url);
+    if (result === "blocked") show({ message: "보안상 열 수 없는 링크예요" });
+    if (result === "failed")
+      show({ message: "이 링크를 열 수 있는 앱이 없어요" });
+  };
+
+  const header = <SharedFolderHeader title={folderName} homeHref={homeHref} />;
+
+  if (links.length === 0) {
+    return (
+      <>
+        {header}
+        <SharedFolderEmpty>
+          <ReportNotice shareToken={shareToken} folderName={folderName} />
+        </SharedFolderEmpty>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {header}
+      <Animated.FlatList
+        // numColumns 는 마운트 뒤 바꿀 수 없어 열 수가 바뀌면 다시 그린다.
+        key={columns}
+        testID="shared-folder-link-grid"
+        className="flex-1 bg-background-base"
+        data={links}
+        keyExtractor={(link: SharedLink) => String(link.linkId)}
+        numColumns={columns}
+        onLayout={onLayout}
+        renderItem={({ item }: ListRenderItemInfo<SharedLink>) => (
+          <LinkTile
+            link={item}
+            width={tileWidth}
+            showMeta={false}
+            onPress={() => openLink(item.url)}
+          />
+        )}
+        showsVerticalScrollIndicator={false}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage) {
+            fetchNextPage();
+          }
+        }}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={
+          <>
+            {isFetchingNextPage && (
+              <ActivityIndicator className="py-4" color="#a0a0a0" />
+            )}
+            <ReportNotice shareToken={shareToken} folderName={folderName} />
+          </>
+        }
+        columnWrapperStyle={styles.linkGridRow}
+        contentContainerStyle={[
+          styles.linkGridContent,
+          // 마지막 줄에도 줄 간격(marginBottom)이 붙어 그만큼 뺀다.
+          {
+            paddingTop: headerHeight + GRID_TOP_PADDING,
+            paddingBottom: bottomPadding - LINK_GRID_ROW_GAP,
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+interface ReportNoticeProps {
+  shareToken: string;
+  folderName: string;
+}
+
+// 공유 링크는 브라우저에서 열려(앱은 이 주소를 직접 열지 않는다) 웹에만 둔다.
+function ReportNotice({ shareToken, folderName }: ReportNoticeProps) {
+  if (!isWeb) return null;
+
+  const body = `공유 링크: ${sharedFolderUrl(shareToken)}\n폴더 이름: ${folderName}\n신고 사유: `;
+  const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("공유 폴더 신고")}&body=${encodeURIComponent(body)}`;
+
+  return (
+    <View className="items-center gap-1 pt-8">
+      <Text variant="body-2-normal" className="text-text-alternative">
+        부적절한 콘텐츠가 있다면 알려 주세요
+      </Text>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="신고 메일 보내기"
+        onPress={() => Linking.openURL(mailto)}
+      >
+        <Text
+          variant="body-2-normal"
+          className="text-text-alternative underline"
+        >
+          {SUPPORT_EMAIL}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const GRID_HORIZONTAL_PADDING = 20;
+const GRID_TOP_PADDING = 8;
+
+const styles = StyleSheet.create({
+  linkGridRow: {
+    gap: LINK_GRID_COLUMN_GAP,
+    marginBottom: LINK_GRID_ROW_GAP,
+  },
+  linkGridContent: {
+    paddingHorizontal: GRID_HORIZONTAL_PADDING,
+  },
+});

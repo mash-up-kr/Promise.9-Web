@@ -3,7 +3,7 @@
 네이티브 앱(iOS · Android)은 **EAS Build** 로 클라우드에서 빌드하고 **EAS Submit** 으로 스토어에 올린다.
 웹은 별도 트랙이다 — Cloudflare Workers Builds 가 빌드한다(`main` → 프로덕션, 그 외 브랜치 → preview). 크롬 익스텐션은 `extension/README.md` 를 본다.
 
-> **웹 빌드 설정 (Cloudflare 대시보드).** 빌드 명령은 `pnpm build:web` 이다 — `EXPO_PUBLIC_*` 누락이나 마스터 토큰 포함을 먼저 검사해 빌드를 실패시킨다. `EXPO_PUBLIC_*` 는 번들에 인라인되므로 런타임 "Variables and Secrets" 가 아니라 **빌드 변수**로 넣고, preview 빌드에도 같은 값이 있어야 한다: `EXPO_PUBLIC_API_BASE_URL` · `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` · `EXPO_PUBLIC_KAKAO_REST_API_KEY` · `EXPO_PUBLIC_APPLE_SERVICES_ID` · `EXPO_PUBLIC_EXTENSION_ID`.
+> **웹 빌드 설정 (Cloudflare 대시보드).** 빌드 명령은 `pnpm build:web` 이다 — `EXPO_PUBLIC_*` 누락이나 마스터 토큰 포함을 먼저 검사해 빌드를 실패시킨다. `EXPO_PUBLIC_*` 는 번들에 인라인되므로 런타임 "Variables and Secrets" 가 아니라 **빌드 변수**로 넣고, preview 빌드에도 같은 값이 있어야 한다: `EXPO_PUBLIC_API_BASE_URL` · `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` · `EXPO_PUBLIC_KAKAO_REST_API_KEY` · `EXPO_PUBLIC_APPLE_SERVICES_ID` · `EXPO_PUBLIC_EXTENSION_ID`. 이용 통계 수집을 켤 때는 `EXPO_PUBLIC_ANALYTICS_*` 도 넣는다(아래 「이용 통계 수집 켜기」).
 
 > 로컬 시뮬레이터 실행 세팅은 `docs/ios-local-setup.md`. 이 문서는 **스토어에 올라가는 빌드**만 다룬다.
 
@@ -38,6 +38,8 @@ eas whoami                # 로그인 확인
 
 ### 앱 릴리즈
 
+**먼저 OTA 로 보낼 수 있는지 판단한다**(아래 "OTA 업데이트" 의 표). 내보낼 변경이 전부 OTA 가능하면 릴리즈를 자르지 않고 OTA 절차로 반영한다. 하나라도 스토어 빌드가 필요하면 아래 스토어 릴리즈로 낸다.
+
 1. `dev` 에서 `release/<version>` 을 자른다.
 2. 그 브랜치에서 `app.json` 의 `version` 을 올린다.
 3. EAS 빌드·제출한다(2장).
@@ -47,6 +49,7 @@ eas whoami                # 로그인 확인
 7. 자동 생성된 `chore: main 을 dev 로 동기화` PR 을 **"Create a merge commit" 으로** 머지한다. squash 로 머지하면 `main` 의 커밋이 `dev` 에서 도달 불가라 동기화 감지기가 이후 계속 오탐한다.
 
 심사 통과 전에 `main` 에 머지하지 않는다. 리젝되면 웹에만 새 버전이 나가 있는 상태가 된다.
+예외: 앱 기능이 운영 웹에 기대면(1.4.0 — 앱이 만든 공유 폴더 링크가 웹 `/shared/…` 로 열리고, 스토어의 처리방침 URL 이 새 방침을 보여야 했다) 심사 **제출 직전**에 `main` 에 머지해 웹을 먼저 낸다. 웹 기능은 앱과 따로 동작해야 하고 서버가 먼저 배포돼 있어야 한다. 리젝돼 고치면 같은 버전 그대로 `main` 에 다시 머지한다(태그는 처음 한 번만 생긴다).
 
 ### 업데이트 안내 기준 올리기 (`public/app-release.json`)
 
@@ -120,7 +123,7 @@ EXPO_PUBLIC_APP_RELEASE_URL=http://localhost:8788/app-release.json
 **지금 방식 한 줄 요약**
 
 > 서버 API·Remote Config 없이, 웹 배포에 실어 보내는 **원격 정적 JSON 기반 클라이언트 버전 게이트**.
-> (대안이던 Firebase Remote Config 는 분석 SDK 를 하나도 안 쓰는 현 구성에 SDK 를 들이게 돼 뺐고,
+> (대안이던 Firebase Remote Config 는 Firebase 를 Android 푸시 전달(FCM)에만 쓰는 현 구성에 SDK 를 더 들이게 돼 뺐고,
 > 스토어 조회 API 방식은 Play 에 공식 API 가 없어 뺐다.)
 
 **나중에 서버로 옮길 때 — 서버에 이렇게 요청한다**
@@ -152,6 +155,9 @@ JS 만 고치는 앱 핫픽스는 아래 OTA 로 보낸다 — 이때는 **버�
 
 스토어 심사 없이 이미 설치된 앱에 JS 번들을 내려보낸다. 호환 기준(`runtimeVersion`)은 **앱 버전**(`appVersion` 정책)이라
 1.3.1 설치본은 1.3.1 로 게시한 업데이트만 받는다. `expo-updates` 가 들어간 빌드(1.3.1)부터 받을 수 있다.
+
+**앱 변경은 OTA 가 기본 경로다.** 아래 표로 판단해 OTA 로 보낼 수 있으면 버전을 올리지 않고 테스트한 뒤 OTA 로 반영한다(스토어 릴리즈 없음).
+이미 `dev` 에 머지된 변경이면 핫픽스 브랜치로 cherry-pick 해서 보낸다. 1.3.1 미만 설치본은 OTA 를 받지 못하니, 그 사용자까지 고쳐야 하는 문제면 스토어 릴리즈도 함께 검토한다.
 
 **버전 규칙** — 앱 버전 정책은 "같은 버전이면 네이티브도 같다" 가 지켜질 때만 안전하다.
 
@@ -243,8 +249,62 @@ eas env:set production --name KEY --value V   # 추가·수정 (preview 도 같�
 ```
 
 - 카카오 REST 키 · 익스텐션 ID 는 웹 전용 코드에서만 읽으므로 네이티브 빌드엔 넣지 않는다.
+- 이용 통계 수집 변수(`EXPO_PUBLIC_ANALYTICS_*`)는 아래 「이용 통계 수집 켜기」를 따른다.
 - **`EXPO_PUBLIC_API_MASTER_TOKEN` 은 절대 올리지 않는다.** 올리면 pre-install 훅이 빌드를 중단시킨다.
 - 프로필별 환경은 자동 매핑된다: `distribution: store` → `production`, 그 외 → `preview`.
+
+### 이용 통계 수집 켜기
+
+수집은 `EXPO_PUBLIC_ANALYTICS_ENABLED=true` 로 빌드했을 때만 켜진다(꺼진 빌드는 수집 코드와 설정 토글이 모두 빠진다). 동작·필드는 `docs/analytics.md`, 고지 내용은 처리방침 제1조 3호·제3조·제6조·제9조.
+
+| 변수 | `production` | `preview` |
+| --- | --- | --- |
+| `EXPO_PUBLIC_ANALYTICS_ENABLED` | `true` | `true` |
+| `EXPO_PUBLIC_ANALYTICS_ENVIRONMENT` | `production` | `development` (운영 지표에서 빠진다) |
+| `EXPO_PUBLIC_ANALYTICS_REGION` · `_IDENTITY_POOL_ID` · `_STREAM_NAME` | AWS 값 | AWS 값 |
+
+- 앱은 EAS 환경변수, 웹은 Cloudflare 빌드 변수(프로덕션 · preview)에 같은 표대로 넣는다.
+- **익스텐션은 수집하지 않는다**(처리방침 제9조) — `VITE_ANALYTICS_ENABLED` 를 켜지 않는다.
+- 값은 번들에 인라인되므로 웹은 다음 배포로 반영된다. 앱은 **새 매니페스트가 든 스토어 빌드부터** 켠다 — 그 전 버전(1.3.1 이하)에는 OTA 로 켜지 않는다(신고하지 않은 바이너리에서 수집이 시작된다). EAS 운영 환경에 켜 두면 이후 게시하는 OTA 에도 실리므로, 켠 뒤에는 1.3.1 이하 런타임으로 OTA 를 게시하지 않는다. 처리방침 시행일 전에 운영에서 켜지 않는다.
+
+켜기 전에 스토어 신고를 먼저 고친다(심사·정책 위반 방지). iOS 매니페스트(`app.json` `ios.privacyManifests`)는 다음 스토어 빌드에 실리니 App Privacy 를 그 내용대로 맞춘다.
+
+| 스토어 | 항목 | 답 |
+| --- | --- | --- |
+| App Store Connect → 앱 개인정보 보호 | Usage Data → Product Interaction | 목적에 **Analytics** 추가(연결됨 유지) |
+| | Identifiers → Device ID | **신규** · 사용자에게 연결 안 됨 · 목적 Analytics · 추적 아니오 |
+| | Usage Data → Other Usage Data (UTM 유입 경로) | **신규** · 연결됨(로그인 시 계정에 저장) · 목적 Analytics · 추적 아니오 |
+| Play Console → 데이터 보안 | 앱 활동 → 앱 상호작용 | 수집 · 공유 안 함 · **필수** · 목적 앱 기능 + 분석 (Play 는 유형마다 필수/선택을 하나로 답하고, 저장·열람 이력은 통계를 꺼도 앱 기능으로 수집하므로 필수) |
+| | 앱 활동 → 기타 작업 (UTM 유입 경로) | **신규** · 수집 · 공유 안 함 · **선택사항**(통계를 끄면 저장·전송 안 함) · 목적 분석. 맞는 칸이 없어 처리방침의 "유입 경로"에 대응시킨 판단이다 |
+| | 기기 또는 기타 ID | 수집 · 공유 안 함 · 필수 · 목적 분석 (푸시 신고와 합치면 아래 표) |
+
+- 두 곳 모두 콘솔에서 직접 고친다(`eas metadata` 범위 밖). Play 는 작업자 계정에서 한다.
+- **Play 검토 전송은 새 처리방침이 운영 웹에 게시된 뒤에 한다.** 운영 웹은 main 판이라, 릴리즈를 main 에 머지하고 로그아웃 상태로 `/settings/privacy` · `/settings/withdraw` · `/support` 가 열리는지 확인한 다음 데이터 보안 · 콘텐츠 등급 · 새 출시를 한 번에 검토로 보낸다.
+- 추적(ATT) 대상이 아니다 — 광고 식별자를 쓰지 않고 제3자 데이터와 결합하지 않는다.
+
+### 푸시 알림 신고
+
+앱은 로그인 상태이고 알림 권한이 허용된 기기(Android 12 이하는 설치 때부터 허용)에서 로그인하거나 알림을 허용할 때, 그리고 로그인 상태로 앱을 실행할 때 Expo 에서 푸시 토큰을 받아(기기가 Expo 로 앱 설치 ID·기기 알림 토큰 등을 직접 보낸다) 플랫폼(ios·android)과 함께 서버에 등록하고, 서버가 리마인드 시각에 Expo 로 보낸다(Expo 가 APNs·FCM 으로 전달, Android 기기는 Firebase 설치 ID·FCM 토큰을 Google 로 직접 보낸다). 웹·익스텐션은 쓰지 않는다. 고지 내용은 처리방침 제1조 4호·제2조·제3조 2호·제6조·제7조 3호·4호.
+
+토큰 등록이 든 스토어 빌드를 제출하기 전에, 그리고 처리방침의 해당 판이 시행된 뒤에 아래를 고친다. App Privacy 는 `app.json` `ios.privacyManifests` 와 같아야 하므로 매니페스트도 같은 빌드에서 고친다.
+
+| 스토어 | 항목 | 답 |
+| --- | --- | --- |
+| App Store Connect → 앱 개인정보 보호 | Identifiers → Device ID | 목적에 **App Functionality** 추가 · **사용자에게 연결됨**으로 변경 · 추적 아니오 |
+| | User Content → Other User Content | 그대로(알림 내용인 링크 제목은 이미 신고한 저장 링크 정보) |
+| `app.json` `ios.privacyManifests` | `NSPrivacyCollectedDataTypeDeviceID` | `Linked` → `true`, 목적에 `AppFunctionality` 추가 |
+| Play Console → 데이터 보안 | 기기 또는 기타 ID | 목적에 **앱 기능** 추가 · 공유 안 함 · **필수**로 변경 (리마인드는 사용자가 정한 기능이라 "개발자 커뮤니케이션"이 아니라 앱 기능이다) |
+| 심사 노트 | `store.config.base.json` `notes` 5번 | "No push notifications…" 문장을 푸시 사용 설명으로 바꾸고 `eas metadata:push` |
+
+- **푸시 토큰을 기기 식별값으로 분류한 근거:** Apple 은 Device ID 를 "광고 식별자 또는 그 밖의 기기 수준 ID", Play 는 기기 또는 기타 ID 를 "개별 기기·브라우저·앱과 관련된 식별자(예: Firebase 설치 ID)"로 정의한다. 푸시 토큰은 앱 설치마다 발급되는 식별값이라 둘 다에 해당한다. 리마인드는 핵심 기능이라 Apple 의 선택적 공개 예외(주 기능이 아닌 드문 수집)에도 해당하지 않는다.
+- **연결됨:** 서버가 토큰을 회원 ID 와 함께 저장한다. App Store Connect 는 연결 여부를 데이터 유형마다 하나로 답하므로, 연결하지 않는 분석용 기기 식별값과 합쳐 연결됨으로 답한다.
+- **공유 아님:** Expo · Apple · Google 은 발송을 대신하는 서비스 제공업체다. Play 는 서비스 제공업체로의 전송을 공유로 보지 않는다.
+- **필수:** Android 12 이하는 알림 권한이 설치 때부터 허용돼 있어, 로그인만으로 토큰이 등록된다. 사용자가 수집 여부를 미리 고를 수 없으므로 선택사항으로 답하지 않는다.
+- 추적(ATT) 대상이 아니다 — 토큰은 알림 발송에만 쓴다.
+
+제출 전에 Android 실기기에 스토어 빌드(Play 내부 테스트)를 새로 설치하고, 로그아웃 상태로 처음 실행했을 때 `firebaseinstallations.googleapis.com` · `fcmregistrations.googleapis.com` · `exp.host` 로 요청이 나가지 않는지 확인한다. 처리방침의 "로그인·알림 허용 뒤에만 보낸다"를 받치는 실측이다. 프록시(Charles·mitmproxy)로 접속 호스트만 보면 되고 복호화는 필요 없다. 로그인하고 알림을 허용한 뒤에는 세 곳이 모두 보여야 한다.
+
+**발송 자격 증명:** Expo 가 APNs·FCM 으로 보내려면 EAS 프로젝트 자격 증명(expo.dev → 프로젝트 → Credentials)에 iOS Push Key 와 Android FCM V1 서비스 계정 키가 있어야 한다. Android 는 Firebase 프로젝트 `linkdingdong-push` 의 `google-services.json`(커밋됨, `android.googleServicesFile`)과 같은 프로젝트의 서비스 계정 키를 쓴다. 키가 없거나 폐기돼도 서버는 발송 실패를 알리지 않으니, 키를 다시 올리면(`eas credentials -p android` → Google Service Account → FCM V1) 테스트 발송으로 수신을 확인한다. 이 프로젝트는 Expo Enhanced push security 가 켜져 있어 테스트 발송에도 Expo 액세스 토큰이 필요하다.
 
 ---
 

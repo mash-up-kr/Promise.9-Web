@@ -1,3 +1,6 @@
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
 // client.ts 는 import 시 EXPO_PUBLIC_API_BASE_URL 를 요구하므로 @shared/api 를 mock 한다.
 jest.mock("@shared/api", () => ({
   apiClient: { get: jest.fn(), post: jest.fn() },
@@ -11,15 +14,26 @@ jest.mock("expo-constants", () => ({
   default: { expoConfig: { version: "1.0.0" } },
 }));
 
+// 알림 섹션은 자체 테스트가 있다 — 여기선 자리(순서)만 본다.
+jest.mock("./components/NotificationSection", () => {
+  const { createElement } = require("react");
+  const { Text } = require("react-native");
+  return { NotificationSection: () => createElement(Text, null, "알림") };
+});
+
+import type { AnalyticsRuntime } from "@shared/analytics/analytics.runtime";
 import { apiClient } from "@shared/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
+  userEvent,
   waitFor,
 } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AnalyticsContext } from "@/components/analytics/AnalyticsContext";
 
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -42,7 +56,7 @@ const profileResponse = {
   },
 };
 
-const renderScreen = () => {
+const renderScreen = (runtime: AnalyticsRuntime | null = null) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -54,7 +68,9 @@ const renderScreen = () => {
           insets: { top: 47, left: 0, right: 0, bottom: 34 },
         }}
       >
-        <SettingsScreen />
+        <AnalyticsContext value={{ runtime, screen: null, screenKey: "" }}>
+          <SettingsScreen />
+        </AnalyticsContext>
       </SafeAreaProvider>
     </QueryClientProvider>,
   );
@@ -78,6 +94,14 @@ describe("SettingsScreen", () => {
     expect(screen.getByText("서비스 이용약관")).toBeOnTheScreen();
     expect(screen.getByText("개인정보처리방침")).toBeOnTheScreen();
     expect(screen.getByText("버전 정보")).toBeOnTheScreen();
+  });
+
+  test("섹션은 알림 → 계정 → 서비스 순서다", async () => {
+    await renderScreen();
+    const titles = screen
+      .getAllByText(/^(알림|계정|서비스)$/)
+      .map((node) => node.props.children);
+    expect(titles).toEqual(["알림", "계정", "서비스"]);
   });
 
   test("스크롤 끝은 플로팅 탭바(safe-area 34 + 바 60) 위로 36 을 남긴다", async () => {
@@ -158,5 +182,57 @@ describe("SettingsScreen", () => {
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith("/(auth)/login"),
     );
+  });
+
+  describe("이용 통계 수집 토글", () => {
+    const fakeRuntime = (isCollecting: boolean) => {
+      const client = { isCollecting };
+      const listeners = new Set<() => void>();
+      const setCollecting = jest.fn((value: boolean) => {
+        client.isCollecting = value;
+      });
+      const runtime = {
+        ready: Promise.resolve(),
+        client,
+        setCollecting,
+        subscribeCollecting: (listener: () => void) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      } as unknown as AnalyticsRuntime;
+      const changeElsewhere = (value: boolean) => {
+        client.isCollecting = value;
+        for (const listener of listeners) listener();
+      };
+      return { runtime, setCollecting, changeElsewhere };
+    };
+
+    test("수집이 꺼진 빌드에서는 토글을 보여 주지 않는다", async () => {
+      await renderScreen(null);
+      expect(screen.queryByText("이용 통계 수집")).toBeNull();
+    });
+
+    test("저장된 상태를 보여 주고, 누르면 수집을 끈다", async () => {
+      const { runtime, setCollecting } = fakeRuntime(true);
+      await renderScreen(runtime);
+      const toggle = await screen.findByRole("switch", {
+        name: "이용 통계 수집",
+      });
+      expect(toggle).toBeChecked();
+      await userEvent.setup().press(toggle);
+      expect(setCollecting).toHaveBeenCalledWith(false);
+      expect(toggle).not.toBeChecked();
+    });
+
+    test("다른 탭에서 설정이 바뀌면 토글 표시도 따라 바뀐다", async () => {
+      const { runtime, changeElsewhere } = fakeRuntime(false);
+      await renderScreen(runtime);
+      const toggle = await screen.findByRole("switch", {
+        name: "이용 통계 수집",
+      });
+      expect(toggle).not.toBeChecked();
+      await act(() => changeElsewhere(true));
+      expect(toggle).toBeChecked();
+    });
   });
 });

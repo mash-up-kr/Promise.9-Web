@@ -3,16 +3,12 @@ jest.mock("./hooks/useWithdraw", () => ({
   useWithdraw: () => ({ withdraw: mockWithdraw, isPending: false }),
 }));
 
-let mockAuthStatus = "authenticated";
-jest.mock("@/features/auth/hooks/useAuthGate", () => ({
-  useAuthGate: () => mockAuthStatus,
-}));
-
 const mockReplace = jest.fn();
+let mockCanGoBack = true;
 jest.mock("expo-router", () => ({
   Stack: { Screen: () => null },
   useRouter: () => ({
-    canGoBack: () => true,
+    canGoBack: () => mockCanGoBack,
     back: jest.fn(),
     replace: mockReplace,
   }),
@@ -23,7 +19,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { WithdrawScreen } from "./WithdrawScreen";
 
-const renderScreen = () =>
+const renderScreen = (isSignedIn = true) =>
   render(
     <SafeAreaProvider
       initialMetrics={{
@@ -31,7 +27,7 @@ const renderScreen = () =>
         insets: { top: 47, left: 0, right: 0, bottom: 34 },
       }}
     >
-      <WithdrawScreen />
+      <WithdrawScreen isSignedIn={isSignedIn} />
     </SafeAreaProvider>,
   );
 
@@ -39,7 +35,7 @@ describe("WithdrawScreen", () => {
   beforeEach(() => {
     mockWithdraw.mockClear();
     mockReplace.mockClear();
-    mockAuthStatus = "authenticated";
+    mockCanGoBack = true;
   });
 
   test("경고 문구와 탈퇴 버튼을 렌더한다", async () => {
@@ -88,8 +84,7 @@ describe("WithdrawScreen", () => {
   // 스토어 정책: 앱을 다시 설치하지 않고도 삭제를 요청할 수 있는 웹페이지가 필요하다.
   // 웹에서 이 주소로 직접 들어온 비로그인 방문자에게 절차·보관 기간·문의처를 안내한다.
   test("로그아웃 상태면 탈퇴 버튼 대신 절차 안내와 로그인 버튼을 보여준다", async () => {
-    mockAuthStatus = "unauthenticated";
-    await renderScreen();
+    await renderScreen(false);
 
     expect(screen.getByText(/설정 → 회원 탈퇴/)).toBeOnTheScreen();
     expect(screen.getByText(/30일/)).toBeOnTheScreen();
@@ -100,5 +95,15 @@ describe("WithdrawScreen", () => {
 
     expect(mockReplace).toHaveBeenCalledWith("/login");
     expect(mockWithdraw).not.toHaveBeenCalled();
+  });
+
+  // 스토어 주소로 바로 들어오면 돌아갈 화면이 없고, 홈은 보호 라우트라 이동이 무시된다.
+  test("로그아웃 상태에서 돌아갈 화면이 없으면 뒤로 가기는 로그인으로 보낸다", async () => {
+    mockCanGoBack = false;
+    await renderScreen(false);
+
+    await userEvent.setup().press(screen.getByLabelText("뒤로 가기"));
+
+    expect(mockReplace).toHaveBeenCalledWith("/login");
   });
 });

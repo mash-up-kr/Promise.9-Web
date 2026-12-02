@@ -1,3 +1,28 @@
+// 폴더 공유가 웹(복사)·앱(OS 공유 시트)에서 다르게 동작해 플랫폼 판별을 갈아끼운다.
+const mockPlatform = { isWeb: false };
+jest.mock("@/constants/platform.constants", () => ({
+  isShareExtension: jest.requireActual("@/constants/platform.constants")
+    .isShareExtension,
+  get isWeb() {
+    return mockPlatform.isWeb;
+  },
+  get isIOS() {
+    return !mockPlatform.isWeb;
+  },
+  isAndroid: false,
+  isServer: false,
+}));
+
+const mockShareUrl = jest.fn();
+jest.mock("@/utils/share", () => ({
+  shareUrl: (...args: unknown[]) => mockShareUrl(...args),
+}));
+
+const mockSetString = jest.fn();
+jest.mock("expo-clipboard", () => ({
+  setStringAsync: (...args: unknown[]) => mockSetString(...args),
+}));
+
 // client.ts 는 import 시 EXPO_PUBLIC_API_BASE_URL 를 요구하므로 @shared/api 를 mock 한다.
 jest.mock("@shared/api", () => {
   const errors = jest.requireActual("@shared/api/errors");
@@ -19,6 +44,7 @@ import {
   fireEvent,
   render,
   screen,
+  userEvent,
   waitFor,
 } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -68,7 +94,8 @@ const folderResponse = {
 
 const renderScreen = () => {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    // gcTime 기본값(5분) 타이머가 남으면 jest worker 가 바로 종료되지 않는다.
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -88,6 +115,9 @@ const renderScreen = () => {
 
 describe("ArchiveScreen", () => {
   beforeEach(() => {
+    mockPlatform.isWeb = false;
+    mockShareUrl.mockReset().mockResolvedValue("shared");
+    mockSetString.mockReset().mockResolvedValue(true);
     mockPush.mockClear();
     mockNavigate.mockClear();
     mockGet.mockReset();
@@ -227,6 +257,277 @@ describe("ArchiveScreen", () => {
       await fireEvent.press(screen.getByText("취소"));
 
       expect(mockDelete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("폴더 공유", () => {
+    const SHARED_URL = "https://link-ding-dong.com/shared/token-1";
+
+    // 공유 여부는 메뉴를 열 때 GET /folders/{id} 로 확인한다.
+    const respondDetail = (shareToken: string | null) => {
+      mockGet.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === "/folders/1"
+            ? {
+                data: {
+                  success: true,
+                  data: {
+                    folderId: 1,
+                    folderName: "디자인",
+                    color: "#61a8ef",
+                    viewCount: 0,
+                    shareToken,
+                    sharedAt: shareToken && "2026-11-09T00:00:00.000Z",
+                  },
+                },
+              }
+            : folderResponse,
+        ),
+      );
+    };
+
+    const openMenu = async () => {
+      await renderScreen();
+      await fireEvent(await screen.findByLabelText("디자인"), "longPress");
+    };
+
+    const openWebMenu = async () => {
+      mockPlatform.isWeb = true;
+      await renderScreen();
+      await fireEvent(await screen.findByText("디자인"), "pointerEnter");
+      await userEvent.setup().press(screen.getByLabelText("폴더 메뉴 열기"));
+    };
+
+    // 메뉴 동작은 팝오버가 닫힌 뒤 실행된다(위 "폴더 컨텍스트 메뉴" 참고). iOS 가 아니면
+    // onDismiss 없이 닫는 즉시 실행된다.
+    const selectMenuItem = async (label: string) => {
+      const dismiss: (() => void) | undefined =
+        screen.getByTestId("popover-overlay").props.onDismiss;
+      await userEvent.setup().press(await screen.findByText(label));
+      await act(async () => dismiss?.());
+    };
+
+    beforeEach(() => {
+      respondDetail(null);
+      mockPut.mockImplementation((url: string) =>
+        Promise.resolve(
+          url === "/folders/1/share"
+            ? {
+                data: {
+                  success: true,
+                  data: {
+                    shareToken: "token-1",
+                    sharedAt: "2026-11-09T00:00:00.000Z",
+                  },
+                },
+              }
+            : { data: { success: true, data: null } },
+        ),
+      );
+    });
+
+    test("앱은 공유를 켜고 폴더 이름과 공유 링크로 OS 공유 시트를 연다", async () => {
+      await openMenu();
+      await selectMenuItem("폴더 공유");
+
+      await waitFor(() =>
+        expect(mockShareUrl).toHaveBeenCalledWith(SHARED_URL, "디자인"),
+      );
+      expect(mockPut).toHaveBeenCalledWith("/folders/1/share");
+    });
+
+    test("앱에서 공유 시트 대신 복사됐으면 복사 안내를 띄운다", async () => {
+      mockShareUrl.mockResolvedValue("copied");
+      await openMenu();
+      await selectMenuItem("폴더 공유");
+
+      expect(
+        await screen.findByText("공유 링크를 복사했어요"),
+      ).toBeOnTheScreen();
+    });
+
+    test("웹은 공유를 켜고 공유 링크를 복사한 뒤 안내를 띄운다", async () => {
+      await openWebMenu();
+      await selectMenuItem("폴더 공유");
+
+      expect(
+        await screen.findByText("공유 링크를 복사했어요"),
+      ).toBeOnTheScreen();
+      expect(mockSetString).toHaveBeenCalledWith(SHARED_URL);
+      expect(mockShareUrl).not.toHaveBeenCalled();
+    });
+
+    // 사파리는 요청을 기다린 뒤의 클립보드 쓰기를 막아, 이미 아는 토큰은 기다리지 않고 복사한다.
+    test("이미 공유 중이면 요청 없이 지금 링크를 복사한다", async () => {
+      respondDetail("token-1");
+      await openWebMenu();
+      await screen.findByText("공유 끄기");
+      await selectMenuItem("폴더 공유");
+
+      expect(
+        await screen.findByText("공유 링크를 복사했어요"),
+      ).toBeOnTheScreen();
+      expect(mockSetString).toHaveBeenCalledWith(SHARED_URL);
+      expect(mockPut).not.toHaveBeenCalled();
+    });
+
+    test("공유를 켜지 못하면 실패 안내를 띄운다", async () => {
+      mockPut.mockRejectedValue(new Error("network"));
+      await openMenu();
+      await selectMenuItem("폴더 공유");
+
+      expect(
+        await screen.findByText("폴더를 공유하지 못했어요. 다시 시도해주세요."),
+      ).toBeOnTheScreen();
+      expect(mockShareUrl).not.toHaveBeenCalled();
+    });
+
+    // 공유는 이미 켜졌으니 "공유하지 못했다"고 하면 공개된 폴더를 모르고 지나친다.
+    test("웹에서 복사하지 못하면 복사 실패 안내를 띄운다", async () => {
+      mockSetString.mockResolvedValue(false);
+      await openWebMenu();
+      await selectMenuItem("폴더 공유");
+
+      expect(
+        await screen.findByText("링크를 복사하지 못했어요. 다시 시도해주세요."),
+      ).toBeOnTheScreen();
+    });
+
+    // 사파리 26 이하는 요청 응답 뒤의 클립보드 쓰기를 막는다 — 누르는 순간 쓰기를 예약하고 값만 나중에 채운다.
+    describe("웹 · ClipboardItem 지원", () => {
+      const mockWrite = jest.fn();
+      let copiedBlob: Blob | undefined;
+
+      beforeEach(() => {
+        copiedBlob = undefined;
+        mockWrite.mockReset().mockImplementation(async ([item]) => {
+          copiedBlob = await item.data["text/plain"];
+        });
+        Object.defineProperty(globalThis.navigator, "clipboard", {
+          configurable: true,
+          value: { write: mockWrite },
+        });
+        Object.assign(globalThis, {
+          ClipboardItem: class {
+            constructor(readonly data: Record<string, Promise<Blob>>) {}
+          },
+          Blob: jest.requireActual("buffer").Blob,
+        });
+      });
+
+      afterEach(() => {
+        Reflect.deleteProperty(globalThis.navigator, "clipboard");
+        Reflect.deleteProperty(globalThis, "ClipboardItem");
+      });
+
+      test("공유 요청 응답 전에 클립보드 쓰기를 시작하고 공유 링크로 채운다", async () => {
+        let resolvePut: (value: unknown) => void = () => {};
+        mockPut.mockReturnValue(
+          new Promise((resolve) => {
+            resolvePut = resolve;
+          }),
+        );
+        await openWebMenu();
+        await selectMenuItem("폴더 공유");
+
+        expect(mockWrite).toHaveBeenCalledTimes(1);
+        await act(async () =>
+          resolvePut({
+            data: {
+              success: true,
+              data: {
+                shareToken: "token-1",
+                sharedAt: "2026-11-09T00:00:00.000Z",
+              },
+            },
+          }),
+        );
+
+        expect(
+          await screen.findByText("공유 링크를 복사했어요"),
+        ).toBeOnTheScreen();
+        expect(await copiedBlob?.text()).toBe(SHARED_URL);
+        expect(mockSetString).not.toHaveBeenCalled();
+      });
+
+      test("공유를 켜지 못하면 공유 실패 안내를 띄운다", async () => {
+        mockPut.mockRejectedValue(new Error("network"));
+        await openWebMenu();
+        await selectMenuItem("폴더 공유");
+
+        expect(
+          await screen.findByText(
+            "폴더를 공유하지 못했어요. 다시 시도해주세요.",
+          ),
+        ).toBeOnTheScreen();
+      });
+
+      test("공유는 켰는데 복사가 막히면 복사 실패 안내를 띄우고, 다시 시도는 요청 없이 복사한다", async () => {
+        mockWrite.mockRejectedValue(new Error("NotAllowedError"));
+        await openWebMenu();
+        await selectMenuItem("폴더 공유");
+
+        expect(
+          await screen.findByText(
+            "링크를 복사하지 못했어요. 다시 시도해주세요.",
+          ),
+        ).toBeOnTheScreen();
+        mockPut.mockClear();
+        await userEvent.setup().press(screen.getByText("다시 시도"));
+
+        await waitFor(() =>
+          expect(mockSetString).toHaveBeenCalledWith(SHARED_URL),
+        );
+        expect(mockPut).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("공유 끄기", () => {
+      beforeEach(() => respondDetail("token-1"));
+
+      test("확인 다이얼로그를 먼저 보여준다", async () => {
+        await openMenu();
+        await selectMenuItem("공유 끄기");
+
+        expect(screen.getByText("폴더 공유를 끌까요?")).toBeOnTheScreen();
+        expect(
+          screen.getByText(
+            "공유 링크로 더 이상 이 폴더를 볼 수 없어요. 이미 저장한 사람의 폴더는 그대로 남아있어요.",
+          ),
+        ).toBeOnTheScreen();
+        expect(mockDelete).not.toHaveBeenCalled();
+      });
+
+      test("확인하면 공유를 끄고 안내를 띄운다", async () => {
+        await openMenu();
+        await selectMenuItem("공유 끄기");
+        await userEvent.setup().press(screen.getByText("공유 끄기"));
+
+        expect(await screen.findByText("폴더 공유를 껐어요")).toBeOnTheScreen();
+        expect(mockDelete).toHaveBeenCalledWith("/folders/1/share");
+      });
+
+      test("취소하면 공유를 끄지 않는다", async () => {
+        await openMenu();
+        await selectMenuItem("공유 끄기");
+        await userEvent.setup().press(screen.getByText("취소"));
+
+        expect(screen.queryByText("폴더 공유를 끌까요?")).toBeNull();
+        expect(mockDelete).not.toHaveBeenCalled();
+      });
+
+      test("끄지 못하면 실패 안내를 띄운다", async () => {
+        mockDelete.mockRejectedValue(new Error("network"));
+        await openMenu();
+        await selectMenuItem("공유 끄기");
+        await userEvent.setup().press(screen.getByText("공유 끄기"));
+
+        expect(
+          await screen.findByText(
+            "폴더 공유를 끄지 못했어요. 다시 시도해주세요.",
+          ),
+        ).toBeOnTheScreen();
+      });
     });
   });
 

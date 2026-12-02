@@ -1,3 +1,7 @@
 # 폰트 조각은 버전 디렉터리에 있어 내용이 바뀌지 않는다. pretendard.css 는 버전 업 때 바뀌므로 기본 정책.
 /fonts/:dir/*
   Cache-Control: public, max-age=31536000, immutable
+
+# 공유 폴더는 링크를 받은 사람만 보는 페이지라 검색에 노출하지 않는다. robots.txt 로 막으면 크롤러가 이 헤더를 읽지 못한다.
+/shared/*
+  X-Robots-Tag: noindex

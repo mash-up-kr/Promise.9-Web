@@ -1,6 +1,8 @@
 import { Icon, type IconComponent } from "@promise9/ui/icon/Icon";
 import { Text } from "@promise9/ui/text/Text";
-import { Pencil, Trash2 } from "lucide-react-native";
+import { folderQueries } from "@shared/entities/folder/folder.queries";
+import { useQuery } from "@tanstack/react-query";
+import { Link2Off, Pencil, Share, Trash2 } from "lucide-react-native";
 import { useRef } from "react";
 import { Pressable, View } from "react-native";
 import { Popover } from "@/components/ui/popover/Popover";
@@ -21,14 +23,19 @@ export interface FolderContextMenuProps {
   folder: ArchiveFolder;
   onOpenFolder: () => void;
   onEdit: () => void;
+  /** 공유 중이면 지금 토큰, 아니거나 아직 모르면 null. */
+  onShare: (shareToken: string | null) => void;
+  onStopSharing: () => void;
   onDelete: () => void;
 }
 
-/** 내 폴더 행 + 롱프레스 컨텍스트 메뉴(폴더 편집 / 삭제). */
+/** 내 폴더 행 + 롱프레스 컨텍스트 메뉴(폴더 편집 / 폴더 공유 / 공유 끄기 / 삭제). */
 export function FolderContextMenu({
   folder,
   onOpenFolder,
   onEdit,
+  onShare,
+  onStopSharing,
   onDelete,
 }: FolderContextMenuProps) {
   // 편집 시트·삭제 다이얼로그는 또 다른 모달이라 메뉴가 사라지는 도중에 띄우면 나타나지 않는다.
@@ -65,21 +72,52 @@ export function FolderContextMenu({
       )}
     >
       {(close) => (
-        <View className="flex-col gap-4">
-          <MenuItem
-            icon={Pencil}
-            label="폴더 편집"
-            onPress={() => selectAction(close, onEdit)}
-          />
-          <MenuItem
-            icon={Trash2}
-            label="삭제"
-            destructive
-            onPress={() => selectAction(close, onDelete)}
-          />
-        </View>
+        <FolderMenuItems
+          folderId={folder.id}
+          onEdit={() => selectAction(close, onEdit)}
+          onShare={(shareToken) =>
+            selectAction(close, () => onShare(shareToken))
+          }
+          onStopSharing={() => selectAction(close, onStopSharing)}
+          onDelete={() => selectAction(close, onDelete)}
+        />
       )}
     </Popover>
+  );
+}
+
+interface FolderMenuItemsProps
+  extends Pick<
+    FolderContextMenuProps,
+    "onEdit" | "onShare" | "onStopSharing" | "onDelete"
+  > {
+  folderId: string;
+}
+
+// 목록 응답엔 공유 여부가 없어 메뉴가 열릴 때 상세를 조회한다. 응답 전·실패 시엔 공유 전 메뉴로 둔다.
+function FolderMenuItems({
+  folderId,
+  onEdit,
+  onShare,
+  onStopSharing,
+  onDelete,
+}: FolderMenuItemsProps) {
+  const { data } = useQuery(folderQueries.detail(folderId));
+  const shareToken = data?.shareToken ?? null;
+
+  return (
+    <View className="flex-col gap-4">
+      <MenuItem icon={Pencil} label="폴더 편집" onPress={onEdit} />
+      <MenuItem
+        icon={Share}
+        label="폴더 공유"
+        onPress={() => onShare(shareToken)}
+      />
+      {shareToken && (
+        <MenuItem icon={Link2Off} label="공유 끄기" onPress={onStopSharing} />
+      )}
+      <MenuItem icon={Trash2} label="삭제" destructive onPress={onDelete} />
+    </View>
   );
 }
 

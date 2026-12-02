@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from "@testing-library/react-native";
 
 import { HeaderBackButton } from "./HeaderBackButton";
 
@@ -37,5 +42,14 @@ describe("HeaderBackButton", () => {
     fireEvent.press(screen.getByRole("button", { name: "뒤로 가기" }));
     expect(mockBack).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith("/");
+  });
+
+  // 홈은 보호 라우트라 로그인 안 된 사용자는 그 이동이 무시된다 — 공개 화면은 대체 목적지를 넘긴다.
+  test("히스토리가 없으면 넘겨받은 대체 목적지로 이동한다", async () => {
+    mockCanGoBack.mockReturnValue(false);
+    const user = userEvent.setup();
+    await render(<HeaderBackButton fallbackHref="/login" />);
+    await user.press(screen.getByRole("button", { name: "뒤로 가기" }));
+    expect(mockReplace).toHaveBeenCalledWith("/login");
   });
 });

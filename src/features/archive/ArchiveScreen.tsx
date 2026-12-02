@@ -7,8 +7,11 @@ import {
   folderQueries,
   useDeleteFolderMutation,
   useReorderFoldersMutation,
+  useShareFolderMutation,
+  useUnshareFolderMutation,
 } from "@shared/entities/folder/folder.queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import * as Clipboard from "expo-clipboard";
 import { Tabs, useRouter } from "expo-router";
 import { Check, Search } from "lucide-react-native";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
@@ -26,7 +29,11 @@ import { Header, useHeaderHeight } from "@/components/ui/header/Header";
 import { useHeaderAwareScrollHandler } from "@/components/ui/header/useHeaderAwareScrollHandler";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
+import { isWeb } from "@/constants/platform.constants";
+import { sharedFolderUrl } from "@/constants/routes.constants";
+import { shareUrl } from "@/utils/share";
 import { SYSTEM_FOLDERS } from "./archive.constants";
 import type { ArchiveFolder, SystemFolderKey } from "./archive.types";
 import { applyFolderOrder, toArchiveFolderData } from "./archive.utils";
@@ -47,9 +54,14 @@ export function ArchiveScreen() {
   const { show } = useSnackbar();
   const { mutate: saveOrder } = useReorderFoldersMutation();
   const { mutate: deleteFolder } = useDeleteFolderMutation();
+  const { mutateAsync: shareFolder } = useShareFolderMutation();
+  const { mutate: unshareFolder } = useUnshareFolderMutation();
 
   // 삭제 확인 중인 폴더. null 이면 다이얼로그가 닫힌 상태다.
   const [folderToDelete, setFolderToDelete] = useState<ArchiveFolder | null>(
+    null,
+  );
+  const [folderToUnshare, setFolderToUnshare] = useState<ArchiveFolder | null>(
     null,
   );
 
@@ -113,6 +125,90 @@ export function ArchiveScreen() {
     });
     setFolderToDelete(null);
   }, [deleteFolder, folderToDelete, show]);
+
+  // 웹은 늘 복사(시안). 사파리 26 이하는 요청 응답 뒤의 클립보드 쓰기를 막아, 토큰을 모르면
+  // 누르는 순간 쓰기를 예약하고(ClipboardItem) 링크는 공유 요청이 끝나면 채운다.
+  // 이 경로에서 write() 앞에 await 를 두면 다시 막힌다.
+  const handleShareFolder = useCallback(
+    async (folder: ArchiveFolder, currentShareToken: string | null) => {
+      const showCopied = () =>
+        show(snackbarPresets.success("공유 링크를 복사했어요"));
+      const showShareFailed = () =>
+        show(
+          snackbarPresets.failed(
+            "폴더를 공유하지 못했어요. 다시 시도해주세요.",
+          ),
+        );
+      // 공유는 이미 켜졌으니 공유 실패와 구분한다. 다시 시도는 새 클릭이라 바로 복사된다.
+      const showCopyFailed = (shareToken: string) =>
+        show(
+          snackbarPresets.failed(
+            "링크를 복사하지 못했어요. 다시 시도해주세요.",
+            () => void copyUrl(shareToken),
+          ),
+        );
+      // expo-clipboard 의 대체 복사는 실패해도 true 라, 클릭 안에서 부를 때만 믿을 수 있다.
+      const copyUrl = async (shareToken: string) => {
+        const isCopied = await Clipboard.setStringAsync(
+          sharedFolderUrl(shareToken),
+        ).catch(() => false);
+        if (isCopied) showCopied();
+        else showCopyFailed(shareToken);
+      };
+
+      if (!isWeb) {
+        try {
+          const shareToken =
+            currentShareToken ?? (await shareFolder(folder.id)).shareToken;
+          const result = await shareUrl(
+            sharedFolderUrl(shareToken),
+            folder.name,
+          );
+          if (result === "copied") showCopied();
+        } catch {
+          showShareFailed();
+        }
+        return;
+      }
+
+      if (currentShareToken) return copyUrl(currentShareToken);
+      const sharing = shareFolder(folder.id);
+      if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+        const shared = await sharing.catch(() => null);
+        return shared ? copyUrl(shared.shareToken) : showShareFailed();
+      }
+      const writing = navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": sharing.then(
+            ({ shareToken }) =>
+              new Blob([sharedFolderUrl(shareToken)], { type: "text/plain" }),
+          ),
+        }),
+      ]);
+      const [shared, written] = await Promise.allSettled([sharing, writing]);
+      if (shared.status === "rejected") showShareFailed();
+      else if (written.status === "rejected")
+        showCopyFailed(shared.value.shareToken);
+      else showCopied();
+    },
+    [shareFolder, show],
+  );
+
+  const handleConfirmUnshare = useCallback(() => {
+    if (!folderToUnshare) {
+      return;
+    }
+    unshareFolder(folderToUnshare.id, {
+      onSuccess: () => show(snackbarPresets.success("폴더 공유를 껐어요")),
+      onError: () =>
+        show(
+          snackbarPresets.failed(
+            "폴더 공유를 끄지 못했어요. 다시 시도해주세요.",
+          ),
+        ),
+    });
+    setFolderToUnshare(null);
+  }, [folderToUnshare, show, unshareFolder]);
 
   const headerRight = isReordering ? (
     <IconButton
@@ -183,9 +279,32 @@ export function ArchiveScreen() {
           onOpenFolder={handleOpenFolder}
           onAddFolder={handleAddFolder}
           onEditFolder={handleEditFolder}
+          onShareFolder={handleShareFolder}
+          onStopSharingFolder={setFolderToUnshare}
           onDeleteFolder={setFolderToDelete}
         />
       </AsyncBoundary>
+
+      <AlertDialog
+        isOpen={folderToUnshare !== null}
+        onClose={() => setFolderToUnshare(null)}
+        title="폴더 공유를 끌까요?"
+        description="공유 링크로 더 이상 이 폴더를 볼 수 없어요. 이미 저장한 사람의 폴더는 그대로 남아있어요."
+        actions={
+          <>
+            <AlertDialogButton
+              label="취소"
+              variant="secondary"
+              onPress={() => setFolderToUnshare(null)}
+            />
+            <AlertDialogButton
+              label="공유 끄기"
+              variant="primary"
+              onPress={handleConfirmUnshare}
+            />
+          </>
+        }
+      />
 
       <AlertDialog
         isOpen={folderToDelete !== null}
@@ -220,6 +339,8 @@ interface ArchiveFoldersProps {
   onOpenFolder: OpenFolderHandler;
   onAddFolder: () => void;
   onEditFolder: (folder: ArchiveFolder) => void;
+  onShareFolder: (folder: ArchiveFolder, shareToken: string | null) => void;
+  onStopSharingFolder: (folder: ArchiveFolder) => void;
   onDeleteFolder: (folder: ArchiveFolder) => void;
 }
 
@@ -231,6 +352,8 @@ function ArchiveFolders({
   onOpenFolder,
   onAddFolder,
   onEditFolder,
+  onShareFolder,
+  onStopSharingFolder,
   onDeleteFolder,
 }: ArchiveFoldersProps) {
   const { data } = useSuspenseQuery({
@@ -326,6 +449,8 @@ function ArchiveFolders({
                 folder={folder}
                 onOpenFolder={() => onOpenFolder(folder.id, folder.name)}
                 onEdit={() => onEditFolder(folder)}
+                onShare={(shareToken) => onShareFolder(folder, shareToken)}
+                onStopSharing={() => onStopSharingFolder(folder)}
                 onDelete={() => onDeleteFolder(folder)}
               />
             ))}

@@ -67,7 +67,13 @@ export function Header({
       <View className={headerStyles({ class: className })}>
         <View className="flex-1 flex-row items-center gap-4">
           {left}
-          {typeof title === "string" ? <Heading>{title}</Heading> : title}
+          {typeof title === "string" ? (
+            <Heading numberOfLines={1} className="shrink">
+              {title}
+            </Heading>
+          ) : (
+            title
+          )}
         </View>
 
         <View className="flex-row items-center justify-end gap-2.5">

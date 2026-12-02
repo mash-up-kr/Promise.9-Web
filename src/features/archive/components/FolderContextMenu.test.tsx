@@ -14,7 +14,18 @@ jest.mock("@/constants/platform.constants", () => ({
   isServer: false,
 }));
 
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+// client.ts 는 import 시 EXPO_PUBLIC_API_BASE_URL 를 요구하므로 apiClient 만 mock 한다.
+jest.mock("@shared/api", () => ({ apiClient: { get: jest.fn() } }));
+
+import { apiClient } from "@shared/api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from "@testing-library/react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import type { ArchiveFolder } from "../archive.types";
@@ -32,19 +43,46 @@ const metrics: Metrics = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
+const mockGet = apiClient.get as jest.Mock;
+
+const folderDetail = (shareToken: string | null) => ({
+  data: {
+    success: true,
+    data: {
+      folderId: 1,
+      folderName: "디자인",
+      color: "#61a8ef",
+      viewCount: 0,
+      shareToken,
+      sharedAt: shareToken && "2026-11-09T00:00:00.000Z",
+    },
+  },
+});
+
 const renderMenu = (
   props?: Partial<React.ComponentProps<typeof FolderContextMenu>>,
 ) =>
   render(
-    <SafeAreaProvider initialMetrics={metrics}>
-      <FolderContextMenu
-        folder={folder}
-        onOpenFolder={() => {}}
-        onEdit={() => {}}
-        onDelete={() => {}}
-        {...props}
-      />
-    </SafeAreaProvider>,
+    <QueryClientProvider
+      client={
+        new QueryClient({
+          // gcTime 기본값(5분) 타이머가 남으면 jest worker 가 바로 종료되지 않는다.
+          defaultOptions: { queries: { retry: false, gcTime: 0 } },
+        })
+      }
+    >
+      <SafeAreaProvider initialMetrics={metrics}>
+        <FolderContextMenu
+          folder={folder}
+          onOpenFolder={() => {}}
+          onEdit={() => {}}
+          onShare={() => {}}
+          onStopSharing={() => {}}
+          onDelete={() => {}}
+          {...props}
+        />
+      </SafeAreaProvider>
+    </QueryClientProvider>,
   );
 
 // 팝오버는 iOS(테스트 환경 Platform.OS)에서 Modal 이 사라진 뒤에야 고른 동작을 실행한다.
@@ -56,6 +94,7 @@ const captureDismiss = (): (() => void) =>
 describe("FolderContextMenu", () => {
   beforeEach(() => {
     mockPlatform.isWeb = false;
+    mockGet.mockReset().mockResolvedValue(folderDetail(null));
   });
 
   test("기본은 폴더 행만 보이고 메뉴는 닫혀 있다", async () => {
@@ -89,6 +128,66 @@ describe("FolderContextMenu", () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  // 공유 여부는 목록에 없어 메뉴를 열 때 상세로 확인한다. 응답 전엔 공유 전 메뉴로 보여준다.
+  test("상세 응답 전에는 공유 끄기 없이 폴더 공유를 보여준다", async () => {
+    mockGet.mockReturnValue(new Promise(() => {}));
+    await renderMenu();
+    await fireEvent(screen.getByLabelText("디자인"), "longPress");
+
+    expect(mockGet).toHaveBeenCalledWith("/folders/1", expect.anything());
+    expect(screen.getByText("폴더 공유")).toBeOnTheScreen();
+    expect(screen.queryByText("공유 끄기")).toBeNull();
+  });
+
+  test("공유 중인 폴더는 공유 끄기를 함께 보여준다", async () => {
+    mockGet.mockResolvedValue(folderDetail("token-1"));
+    await renderMenu();
+    await fireEvent(screen.getByLabelText("디자인"), "longPress");
+
+    expect(await screen.findByText("공유 끄기")).toBeOnTheScreen();
+    expect(screen.getByText("폴더 편집")).toBeOnTheScreen();
+    expect(screen.getByText("폴더 공유")).toBeOnTheScreen();
+    expect(screen.getByText("삭제")).toBeOnTheScreen();
+  });
+
+  test("폴더 공유는 메뉴가 닫힌 뒤 지금 공유 토큰과 함께 실행한다", async () => {
+    mockGet.mockResolvedValue(folderDetail("token-1"));
+    const onShare = jest.fn();
+    await renderMenu({ onShare });
+    await fireEvent(screen.getByLabelText("디자인"), "longPress");
+    await screen.findByText("공유 끄기");
+    const dismiss = captureDismiss();
+    await userEvent.setup().press(screen.getByText("폴더 공유"));
+
+    expect(onShare).not.toHaveBeenCalled();
+    await act(async () => dismiss());
+    expect(onShare).toHaveBeenCalledWith("token-1");
+  });
+
+  test("공유 전 폴더의 폴더 공유는 토큰 없이 실행한다", async () => {
+    const onShare = jest.fn();
+    await renderMenu({ onShare });
+    await fireEvent(screen.getByLabelText("디자인"), "longPress");
+    const dismiss = captureDismiss();
+    await userEvent.setup().press(screen.getByText("폴더 공유"));
+    await act(async () => dismiss());
+
+    expect(onShare).toHaveBeenCalledWith(null);
+  });
+
+  test("공유 끄기는 메뉴가 닫힌 뒤에 실행한다", async () => {
+    mockGet.mockResolvedValue(folderDetail("token-1"));
+    const onStopSharing = jest.fn();
+    await renderMenu({ onStopSharing });
+    await fireEvent(screen.getByLabelText("디자인"), "longPress");
+    const dismiss = captureDismiss();
+    await userEvent.setup().press(await screen.findByText("공유 끄기"));
+
+    expect(onStopSharing).not.toHaveBeenCalled();
+    await act(async () => dismiss());
+    expect(onStopSharing).toHaveBeenCalledTimes(1);
+  });
+
   test("탭하면 메뉴 대신 폴더를 연다", async () => {
     const onOpenFolder = jest.fn();
     await renderMenu({ onOpenFolder });
@@ -103,6 +202,7 @@ describe("FolderContextMenu", () => {
 describe("FolderContextMenu (웹)", () => {
   beforeEach(() => {
     mockPlatform.isWeb = true;
+    mockGet.mockReset().mockResolvedValue(folderDetail(null));
   });
 
   test("hover 하기 전에는 더보기 버튼이 없다", async () => {
@@ -117,6 +217,7 @@ describe("FolderContextMenu (웹)", () => {
     await fireEvent.press(screen.getByLabelText("폴더 메뉴 열기"));
 
     expect(screen.getByText("폴더 편집")).toBeOnTheScreen();
+    expect(screen.getByText("폴더 공유")).toBeOnTheScreen();
     expect(screen.getByText("삭제")).toBeOnTheScreen();
   });
 
