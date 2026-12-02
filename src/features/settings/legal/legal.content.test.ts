@@ -141,4 +141,28 @@ describe("LEGAL_CONTENT", () => {
   test("약관은 회원에 대한 통지 방법 조항을 포함한다", () => {
     expect(LEGAL_CONTENT.terms.markdown).toContain("(회원에 대한 통지)");
   });
+
+  // 스토어 UGC 정책은 가입 때 동의하는 문서에 금지 콘텐츠와 신고 방법이 있기를 요구한다.
+  test("약관은 공유할 수 없는 콘텐츠와 신고 방법을 적는다", () => {
+    const terms = LEGAL_CONTENT.terms.markdown;
+    for (const item of [
+      "음란물",
+      "자해",
+      "혐오",
+      "개인정보를 동의 없이",
+      "도박",
+      "피싱",
+    ]) {
+      expect(terms).toContain(item);
+    }
+    expect(terms).toContain("신고 메일로");
+  });
+
+  test("약관은 개정 이력에 지금 시행일과 최초 시행일을 적는다", () => {
+    const terms = LEGAL_CONTENT.terms.markdown;
+    const effective = terms.match(/시행일: (\d{4}년 \d{1,2}월 \d{1,2}일)/)?.[1];
+    expect(terms).toContain("## 개정 이력");
+    expect(terms).toContain(`- ${effective} 시행`);
+    expect(terms).toContain("- 2026년 8월 29일 시행");
+  });
 });
