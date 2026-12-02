@@ -49,6 +49,7 @@ eas whoami                # 로그인 확인
 7. 자동 생성된 `chore: main 을 dev 로 동기화` PR 을 **"Create a merge commit" 으로** 머지한다. squash 로 머지하면 `main` 의 커밋이 `dev` 에서 도달 불가라 동기화 감지기가 이후 계속 오탐한다.
 
 심사 통과 전에 `main` 에 머지하지 않는다. 리젝되면 웹에만 새 버전이 나가 있는 상태가 된다.
+예외: 앱 기능이 운영 웹에 기대면(1.4.0 — 앱이 만든 공유 폴더 링크가 웹 `/shared/…` 로 열리고, 스토어의 처리방침 URL 이 새 방침을 보여야 했다) 심사 **제출 직전**에 `main` 에 머지해 웹을 먼저 낸다. 웹 기능은 앱과 따로 동작해야 하고 서버가 먼저 배포돼 있어야 한다. 리젝돼 고치면 같은 버전 그대로 `main` 에 다시 머지한다(태그는 처음 한 번만 생긴다).
 
 ### 업데이트 안내 기준 올리기 (`public/app-release.json`)
 
@@ -273,15 +274,17 @@ eas env:set production --name KEY --value V   # 추가·수정 (preview 도 같�
 | App Store Connect → 앱 개인정보 보호 | Usage Data → Product Interaction | 목적에 **Analytics** 추가(연결됨 유지) |
 | | Identifiers → Device ID | **신규** · 사용자에게 연결 안 됨 · 목적 Analytics · 추적 아니오 |
 | | Usage Data → Other Usage Data (UTM 유입 경로) | **신규** · 연결됨(로그인 시 계정에 저장) · 목적 Analytics · 추적 아니오 |
-| Play Console → 데이터 보안 | 앱 활동 → 앱 상호작용 | 수집 · 공유 안 함 · **선택사항**(설정에서 끌 수 있음) · 목적 분석 |
-| | 기기 또는 기타 ID | 수집 · 공유 안 함 · 선택사항 · 목적 분석 |
+| Play Console → 데이터 보안 | 앱 활동 → 앱 상호작용 | 수집 · 공유 안 함 · **필수** · 목적 앱 기능 + 분석 (Play 는 유형마다 필수/선택을 하나로 답하고, 저장·열람 이력은 통계를 꺼도 앱 기능으로 수집하므로 필수) |
+| | 앱 활동 → 기타 작업 (UTM 유입 경로) | **신규** · 수집 · 공유 안 함 · **선택사항**(통계를 끄면 저장·전송 안 함) · 목적 분석. 맞는 칸이 없어 처리방침의 "유입 경로"에 대응시킨 판단이다 |
+| | 기기 또는 기타 ID | 수집 · 공유 안 함 · 필수 · 목적 분석 (푸시 신고와 합치면 아래 표) |
 
 - 두 곳 모두 콘솔에서 직접 고친다(`eas metadata` 범위 밖). Play 는 작업자 계정에서 한다.
+- **Play 검토 전송은 새 처리방침이 운영 웹에 게시된 뒤에 한다.** 운영 웹은 main 판이라, 릴리즈를 main 에 머지하고 로그아웃 상태로 `/settings/privacy` · `/settings/withdraw` · `/support` 가 열리는지 확인한 다음 데이터 보안 · 콘텐츠 등급 · 새 출시를 한 번에 검토로 보낸다.
 - 추적(ATT) 대상이 아니다 — 광고 식별자를 쓰지 않고 제3자 데이터와 결합하지 않는다.
 
 ### 푸시 알림 신고
 
-앱은 로그인 상태이고 알림 권한이 허용된 기기(Android 12 이하는 설치 때부터 허용)에서 로그인하거나 알림을 허용할 때, 그리고 로그인 상태로 앱을 실행할 때 Expo 에서 푸시 토큰을 받아(기기가 Expo 로 앱 설치 ID·기기 알림 토큰 등을 직접 보낸다) 플랫폼(ios·android)과 함께 서버에 등록하고, 서버가 리마인드 시각에 Expo 로 보낸다(Expo 가 APNs·FCM 으로 전달). 웹·익스텐션은 쓰지 않는다. 고지 내용은 처리방침 제1조 4호·제2조·제3조 5호·제6조·제7조 3호.
+앱은 로그인 상태이고 알림 권한이 허용된 기기(Android 12 이하는 설치 때부터 허용)에서 로그인하거나 알림을 허용할 때, 그리고 로그인 상태로 앱을 실행할 때 Expo 에서 푸시 토큰을 받아(기기가 Expo 로 앱 설치 ID·기기 알림 토큰 등을 직접 보낸다) 플랫폼(ios·android)과 함께 서버에 등록하고, 서버가 리마인드 시각에 Expo 로 보낸다(Expo 가 APNs·FCM 으로 전달, Android 기기는 Firebase 설치 ID·FCM 토큰을 Google 로 직접 보낸다). 웹·익스텐션은 쓰지 않는다. 고지 내용은 처리방침 제1조 4호·제2조·제3조 2호·제6조·제7조 3호·4호.
 
 토큰 등록이 든 스토어 빌드를 제출하기 전에, 그리고 처리방침의 해당 판이 시행된 뒤에 아래를 고친다. App Privacy 는 `app.json` `ios.privacyManifests` 와 같아야 하므로 매니페스트도 같은 빌드에서 고친다.
 
@@ -290,7 +293,7 @@ eas env:set production --name KEY --value V   # 추가·수정 (preview 도 같�
 | App Store Connect → 앱 개인정보 보호 | Identifiers → Device ID | 목적에 **App Functionality** 추가 · **사용자에게 연결됨**으로 변경 · 추적 아니오 |
 | | User Content → Other User Content | 그대로(알림 내용인 링크 제목은 이미 신고한 저장 링크 정보) |
 | `app.json` `ios.privacyManifests` | `NSPrivacyCollectedDataTypeDeviceID` | `Linked` → `true`, 목적에 `AppFunctionality` 추가 |
-| Play Console → 데이터 보안 | 기기 또는 기타 ID | 목적에 **앱 기능** 추가 · 공유 안 함 · **필수**로 변경 |
+| Play Console → 데이터 보안 | 기기 또는 기타 ID | 목적에 **앱 기능** 추가 · 공유 안 함 · **필수**로 변경 (리마인드는 사용자가 정한 기능이라 "개발자 커뮤니케이션"이 아니라 앱 기능이다) |
 | 심사 노트 | `store.config.base.json` `notes` 5번 | "No push notifications…" 문장을 푸시 사용 설명으로 바꾸고 `eas metadata:push` |
 
 - **푸시 토큰을 기기 식별값으로 분류한 근거:** Apple 은 Device ID 를 "광고 식별자 또는 그 밖의 기기 수준 ID", Play 는 기기 또는 기타 ID 를 "개별 기기·브라우저·앱과 관련된 식별자(예: Firebase 설치 ID)"로 정의한다. 푸시 토큰은 앱 설치마다 발급되는 식별값이라 둘 다에 해당한다. 리마인드는 핵심 기능이라 Apple 의 선택적 공개 예외(주 기능이 아닌 드문 수집)에도 해당하지 않는다.
@@ -300,6 +303,8 @@ eas env:set production --name KEY --value V   # 추가·수정 (preview 도 같�
 - 추적(ATT) 대상이 아니다 — 토큰은 알림 발송에만 쓴다.
 
 제출 전에 Android 실기기에 스토어 빌드(Play 내부 테스트)를 새로 설치하고, 로그아웃 상태로 처음 실행했을 때 `firebaseinstallations.googleapis.com` · `fcmregistrations.googleapis.com` · `exp.host` 로 요청이 나가지 않는지 확인한다. 처리방침의 "로그인·알림 허용 뒤에만 보낸다"를 받치는 실측이다. 프록시(Charles·mitmproxy)로 접속 호스트만 보면 되고 복호화는 필요 없다. 로그인하고 알림을 허용한 뒤에는 세 곳이 모두 보여야 한다.
+
+**발송 자격 증명:** Expo 가 APNs·FCM 으로 보내려면 EAS 프로젝트 자격 증명(expo.dev → 프로젝트 → Credentials)에 iOS Push Key 와 Android FCM V1 서비스 계정 키가 있어야 한다. Android 는 Firebase 프로젝트 `linkdingdong-push` 의 `google-services.json`(커밋됨, `android.googleServicesFile`)과 같은 프로젝트의 서비스 계정 키를 쓴다. 키가 없거나 폐기돼도 서버는 발송 실패를 알리지 않으니, 키를 다시 올리면(`eas credentials -p android` → Google Service Account → FCM V1) 테스트 발송으로 수신을 확인한다. 이 프로젝트는 Expo Enhanced push security 가 켜져 있어 테스트 발송에도 Expo 액세스 토큰이 필요하다.
 
 ---
 
