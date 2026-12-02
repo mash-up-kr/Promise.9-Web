@@ -36,7 +36,7 @@
       "messagingAndChat": false,
       "parentalControls": false,
       "unrestrictedWebAccess": false,
-      "userGeneratedContent": false,
+      "userGeneratedContent": true,
       "kidsAgeBand": null,
       "ageRatingOverride": "NONE",
       "ageRatingOverrideV2": "NONE",
