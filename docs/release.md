@@ -274,10 +274,12 @@ eas env:set production --name KEY --value V   # 추가·수정 (preview 도 같�
 | App Store Connect → 앱 개인정보 보호 | Usage Data → Product Interaction | 목적에 **Analytics** 추가(연결됨 유지) |
 | | Identifiers → Device ID | **신규** · 사용자에게 연결 안 됨 · 목적 Analytics · 추적 아니오 |
 | | Usage Data → Other Usage Data (UTM 유입 경로) | **신규** · 연결됨(로그인 시 계정에 저장) · 목적 Analytics · 추적 아니오 |
-| Play Console → 데이터 보안 | 앱 활동 → 앱 상호작용 | 수집 · 공유 안 함 · **선택사항**(설정에서 끌 수 있음) · 목적 분석 |
-| | 기기 또는 기타 ID | 수집 · 공유 안 함 · 선택사항 · 목적 분석 |
+| Play Console → 데이터 보안 | 앱 활동 → 앱 상호작용 | 수집 · 공유 안 함 · **필수** · 목적 앱 기능 + 분석 (Play 는 유형마다 필수/선택을 하나로 답하고, 저장·열람 이력은 통계를 꺼도 앱 기능으로 수집하므로 필수) |
+| | 앱 활동 → 기타 작업 (UTM 유입 경로) | **신규** · 수집 · 공유 안 함 · **선택사항**(통계를 끄면 저장·전송 안 함) · 목적 분석. 맞는 칸이 없어 처리방침의 "유입 경로"에 대응시킨 판단이다 |
+| | 기기 또는 기타 ID | 수집 · 공유 안 함 · 필수 · 목적 분석 (푸시 신고와 합치면 아래 표) |
 
 - 두 곳 모두 콘솔에서 직접 고친다(`eas metadata` 범위 밖). Play 는 작업자 계정에서 한다.
+- **Play 검토 전송은 새 처리방침이 운영 웹에 게시된 뒤에 한다.** 운영 웹은 main 판이라, 릴리즈를 main 에 머지하고 로그아웃 상태로 `/settings/privacy` · `/settings/withdraw` · `/support` 가 열리는지 확인한 다음 데이터 보안 · 콘텐츠 등급 · 새 출시를 한 번에 검토로 보낸다.
 - 추적(ATT) 대상이 아니다 — 광고 식별자를 쓰지 않고 제3자 데이터와 결합하지 않는다.
 
 ### 푸시 알림 신고
@@ -291,7 +293,7 @@ eas env:set production --name KEY --value V   # 추가·수정 (preview 도 같�
 | App Store Connect → 앱 개인정보 보호 | Identifiers → Device ID | 목적에 **App Functionality** 추가 · **사용자에게 연결됨**으로 변경 · 추적 아니오 |
 | | User Content → Other User Content | 그대로(알림 내용인 링크 제목은 이미 신고한 저장 링크 정보) |
 | `app.json` `ios.privacyManifests` | `NSPrivacyCollectedDataTypeDeviceID` | `Linked` → `true`, 목적에 `AppFunctionality` 추가 |
-| Play Console → 데이터 보안 | 기기 또는 기타 ID | 목적에 **앱 기능** 추가 · 공유 안 함 · **필수**로 변경 |
+| Play Console → 데이터 보안 | 기기 또는 기타 ID | 목적에 **앱 기능** 추가 · 공유 안 함 · **필수**로 변경 (리마인드는 사용자가 정한 기능이라 "개발자 커뮤니케이션"이 아니라 앱 기능이다) |
 | 심사 노트 | `store.config.base.json` `notes` 5번 | "No push notifications…" 문장을 푸시 사용 설명으로 바꾸고 `eas metadata:push` |
 
 - **푸시 토큰을 기기 식별값으로 분류한 근거:** Apple 은 Device ID 를 "광고 식별자 또는 그 밖의 기기 수준 ID", Play 는 기기 또는 기타 ID 를 "개별 기기·브라우저·앱과 관련된 식별자(예: Firebase 설치 ID)"로 정의한다. 푸시 토큰은 앱 설치마다 발급되는 식별값이라 둘 다에 해당한다. 리마인드는 핵심 기능이라 Apple 의 선택적 공개 예외(주 기능이 아닌 드문 수집)에도 해당하지 않는다.
