@@ -302,6 +302,8 @@ eas env:set production --name KEY --value V   # 추가·수정 (preview 도 같�
 
 제출 전에 Android 실기기에 스토어 빌드(Play 내부 테스트)를 새로 설치하고, 로그아웃 상태로 처음 실행했을 때 `firebaseinstallations.googleapis.com` · `fcmregistrations.googleapis.com` · `exp.host` 로 요청이 나가지 않는지 확인한다. 처리방침의 "로그인·알림 허용 뒤에만 보낸다"를 받치는 실측이다. 프록시(Charles·mitmproxy)로 접속 호스트만 보면 되고 복호화는 필요 없다. 로그인하고 알림을 허용한 뒤에는 세 곳이 모두 보여야 한다.
 
+**발송 자격 증명:** Expo 가 APNs·FCM 으로 보내려면 EAS 프로젝트 자격 증명(expo.dev → 프로젝트 → Credentials)에 iOS Push Key 와 Android FCM V1 서비스 계정 키가 있어야 한다. Android 는 Firebase 프로젝트 `linkdingdong-push` 의 `google-services.json`(커밋됨, `android.googleServicesFile`)과 같은 프로젝트의 서비스 계정 키를 쓴다. 키가 없거나 폐기돼도 서버는 발송 실패를 알리지 않으니, 키를 다시 올리면(`eas credentials -p android` → Google Service Account → FCM V1) 테스트 발송으로 수신을 확인한다. 이 프로젝트는 Expo Enhanced push security 가 켜져 있어 테스트 발송에도 Expo 액세스 토큰이 필요하다.
+
 ---
 
 ## 2. 빌드
