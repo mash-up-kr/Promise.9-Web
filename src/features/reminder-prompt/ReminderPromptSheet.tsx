@@ -1,0 +1,86 @@
+import { ActionButton } from "@promise9/ui/action-button/ActionButton";
+import { Text } from "@promise9/ui/text/Text";
+import {
+  notificationSettingsQueries,
+  useUpdateNotificationSettingsMutation,
+} from "@shared/entities/user/user.notification.queries";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { SheetScreen } from "@/components/ui/sheet-screen/SheetScreen";
+import { useSheetRouteNavigation } from "@/components/ui/sheet-screen/useSheetRouteNavigation";
+import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
+import { isIOS } from "@/constants/platform.constants";
+import { appNoticeQueries } from "@/features/app-notice/api/appNotice.queries";
+import { SAVE_FAILED } from "@/features/settings/components/NotificationSection";
+import { requestNotificationPermission } from "@/lib/notifications";
+
+import { ReminderExampleCard } from "./components/ReminderExampleCard";
+import { REMINDER_PROMPT_COPY } from "./reminderPrompt.constants";
+import { markReminderPromptShown } from "./reminderPromptStorage";
+
+/** 리마인드를 처음 켠 뒤 푸시 알림을 권하는 시트 — OS 권한 팝업 앞에 이유를 먼저 보여 준다. */
+export function ReminderPromptSheet() {
+  const { closeSheet } = useSheetRouteNavigation();
+  const queryClient = useQueryClient();
+  const { show } = useSnackbar();
+  const { mutateAsync: updateSettings } =
+    useUpdateNotificationSettingsMutation();
+  const [isBusy, setIsBusy] = useState(false);
+  const hasRespondedRef = useRef(false);
+
+  const isSingleButton =
+    isIOS &&
+    queryClient.getQueryData(appNoticeQueries.release().queryKey)
+      ?.notificationPrompt?.iosSingleButton === true;
+
+  // 버튼·밀어서 닫기·배경 탭이 어느 경로로든 한 번만 닫고 기록한다.
+  const finish = () => {
+    if (hasRespondedRef.current) return;
+    hasRespondedRef.current = true;
+    closeSheet();
+    void markReminderPromptShown();
+  };
+
+  const enablePush = async () => {
+    if (isBusy) return;
+    setIsBusy(true);
+    try {
+      if ((await requestNotificationPermission()) === "granted") {
+        const settings = await queryClient.ensureQueryData(
+          notificationSettingsQueries.detail(),
+        );
+        if (!settings.push) await updateSettings({ push: true });
+      }
+    } catch (error) {
+      console.error("[reminder-prompt] 푸시 알림 켜기 실패", error);
+      show(snackbarPresets.failed(SAVE_FAILED));
+    }
+    finish();
+  };
+
+  return (
+    <SheetScreen onClose={finish}>
+      <ReminderExampleCard />
+      <Text variant="heading-1" className="text-center">
+        {REMINDER_PROMPT_COPY.title}
+      </Text>
+      <Text
+        variant="body-2-normal"
+        className="text-center text-text-alternative"
+      >
+        {REMINDER_PROMPT_COPY.description}
+      </Text>
+      <ActionButton onPress={enablePush} isLoading={isBusy}>
+        {isSingleButton
+          ? REMINDER_PROMPT_COPY.singleButton
+          : REMINDER_PROMPT_COPY.primary}
+      </ActionButton>
+      {!isSingleButton && (
+        <ActionButton variant="assistive" onPress={finish} disabled={isBusy}>
+          {REMINDER_PROMPT_COPY.secondary}
+        </ActionButton>
+      )}
+    </SheetScreen>
+  );
+}

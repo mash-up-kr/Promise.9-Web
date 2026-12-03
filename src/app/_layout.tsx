@@ -46,8 +46,8 @@ const transparentBackgroundTheme = {
   colors: { ...DefaultTheme.colors, background: "transparent" },
 };
 
-// 오버레이 라우트(create-link · create-folder · edit-folder · move-links · app-install) 공통 옵션 —
-// 전 OS 투명 모달로 연다. 그 위에 무엇을 그릴지는 화면이 정한다: create-link·move-links·app-install 은
+// 오버레이 라우트(create-link · create-folder · edit-folder · move-links · app-install · notification-prompt) 공통 옵션 —
+// 전 OS 투명 모달로 연다. 그 위에 무엇을 그릴지는 화면이 정한다: create-link·move-links·app-install·notification-prompt 는
 // gorhom 바텀시트(backdrop·그래버·detent·키보드까지 그린다), 폴더 생성·편집은 화면 중앙 카드.
 const sheetScreenOptions = {
   presentation: "transparentModal" as const,
@@ -145,6 +145,10 @@ export default function RootLayout() {
                             />
                             <Stack.Screen
                               name="app-install"
+                              options={sheetScreenOptions}
+                            />
+                            <Stack.Screen
+                              name="notification-prompt"
                               options={sheetScreenOptions}
                             />
                             <Stack.Screen name="link/[id]" />
