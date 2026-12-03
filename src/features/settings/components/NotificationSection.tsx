@@ -40,16 +40,14 @@ import {
   openNotificationSettings,
   requestNotificationPermission,
 } from "@/lib/notifications";
-
 import { useRefocusEffect } from "../hooks/useRefocusEffect";
+import { SAVE_FAILED } from "../settings.constants";
 
 const APP_CAPTION = "리마인드를 설정한 시간에 알림을 보내드려요.";
 const WEB_CAPTION =
   "웹에서는 이메일로 알려드려요. 앱에서는 푸시 알림도 받을 수 있어요.";
 const PUSH_LABEL = "앱 푸시 알림";
 const EMAIL_LABEL = "이메일 알림";
-export const SAVE_FAILED =
-  "설정을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.";
 
 export function NotificationSection() {
   return (

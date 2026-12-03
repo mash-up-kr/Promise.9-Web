@@ -12,7 +12,7 @@ import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { isIOS } from "@/constants/platform.constants";
 import { appNoticeQueries } from "@/features/app-notice/api/appNotice.queries";
-import { SAVE_FAILED } from "@/features/settings/components/NotificationSection";
+import { SAVE_FAILED } from "@/features/settings/settings.constants";
 import { requestNotificationPermission } from "@/lib/notifications";
 
 import { ReminderExampleCard } from "./components/ReminderExampleCard";

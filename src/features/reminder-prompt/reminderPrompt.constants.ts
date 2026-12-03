@@ -16,10 +16,10 @@ export const EXAMPLE_CARD_COPY = {
 // 장소 · AI · 운동 · 코디 · 재테크
 export const EXAMPLE_TITLES = [
   "성수동 브런치 카페 7곳",
-  "요즘 쓰는 AI 도구 모음",
-  "집에서 하는 10분 전신 운동",
-  "가을 데일리 코디 정리",
-  "사회초년생 재테크 첫걸음",
+  "업무 줄여 주는 AI 프롬프트",
+  "하루 15분 홈트 루틴",
+  "가을 출근룩 코디 10가지",
+  "사회초년생 ETF 시작 가이드",
 ] as const;
 
 export const EXAMPLE_MOTION = {
