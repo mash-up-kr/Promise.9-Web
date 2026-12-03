@@ -15,6 +15,7 @@ jest.mock("@/constants/platform.constants", () => ({
 
 const mockShareUrl = jest.fn();
 jest.mock("@/utils/share", () => ({
+  ...jest.requireActual("@/utils/share"),
   shareUrl: (...args: unknown[]) => mockShareUrl(...args),
 }));
 

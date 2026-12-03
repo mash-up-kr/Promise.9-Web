@@ -11,7 +11,6 @@ import {
   useUnshareFolderMutation,
 } from "@shared/entities/folder/folder.queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import * as Clipboard from "expo-clipboard";
 import { Tabs, useRouter } from "expo-router";
 import { Check, Search } from "lucide-react-native";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
@@ -33,7 +32,7 @@ import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
 import { isWeb } from "@/constants/platform.constants";
 import { sharedFolderUrl } from "@/constants/routes.constants";
-import { shareUrl } from "@/utils/share";
+import { copyToClipboard, shareUrl } from "@/utils/share";
 import { SYSTEM_FOLDERS } from "./archive.constants";
 import type { ArchiveFolder, SystemFolderKey } from "./archive.types";
 import { applyFolderOrder, toArchiveFolderData } from "./archive.utils";
@@ -126,9 +125,7 @@ export function ArchiveScreen() {
     setFolderToDelete(null);
   }, [deleteFolder, folderToDelete, show]);
 
-  // 웹은 늘 복사(시안). 사파리 26 이하는 요청 응답 뒤의 클립보드 쓰기를 막아, 토큰을 모르면
-  // 누르는 순간 쓰기를 예약하고(ClipboardItem) 링크는 공유 요청이 끝나면 채운다.
-  // 이 경로에서 write() 앞에 await 를 두면 다시 막힌다.
+  // 웹은 늘 복사(시안). 토큰을 모르면 공유 요청과 함께 복사를 예약한다(copyToClipboard).
   const handleShareFolder = useCallback(
     async (folder: ArchiveFolder, currentShareToken: string | null) => {
       const showCopied = () =>
@@ -147,11 +144,8 @@ export function ArchiveScreen() {
             () => void copyUrl(shareToken),
           ),
         );
-      // expo-clipboard 의 대체 복사는 실패해도 true 라, 클릭 안에서 부를 때만 믿을 수 있다.
       const copyUrl = async (shareToken: string) => {
-        const isCopied = await Clipboard.setStringAsync(
-          sharedFolderUrl(shareToken),
-        ).catch(() => false);
+        const isCopied = await copyToClipboard(sharedFolderUrl(shareToken));
         if (isCopied) showCopied();
         else showCopyFailed(shareToken);
       };
@@ -173,23 +167,15 @@ export function ArchiveScreen() {
 
       if (currentShareToken) return copyUrl(currentShareToken);
       const sharing = shareFolder(folder.id);
-      if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
-        const shared = await sharing.catch(() => null);
-        return shared ? copyUrl(shared.shareToken) : showShareFailed();
+      try {
+        const isCopied = await copyToClipboard(
+          sharing.then(({ shareToken }) => sharedFolderUrl(shareToken)),
+        );
+        if (isCopied) showCopied();
+        else showCopyFailed((await sharing).shareToken);
+      } catch {
+        showShareFailed();
       }
-      const writing = navigator.clipboard.write([
-        new ClipboardItem({
-          "text/plain": sharing.then(
-            ({ shareToken }) =>
-              new Blob([sharedFolderUrl(shareToken)], { type: "text/plain" }),
-          ),
-        }),
-      ]);
-      const [shared, written] = await Promise.allSettled([sharing, writing]);
-      if (shared.status === "rejected") showShareFailed();
-      else if (written.status === "rejected")
-        showCopyFailed(shared.value.shareToken);
-      else showCopied();
     },
     [shareFolder, show],
   );
