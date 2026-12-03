@@ -41,7 +41,7 @@ import {
   ROUTES,
 } from "@/constants/routes.constants";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { shareUrl } from "@/utils/share";
+import { COPY_FAILED_MESSAGE, shareUrl } from "@/utils/share";
 import { SYSTEM_FOLDERS, TRASH_FOLDER } from "./archive.constants";
 import type { LinkSortOption } from "./archive.types";
 import { isFolderRouteId, toLinkListParams } from "./archive.utils";
@@ -128,7 +128,7 @@ export function ArchiveDetailScreen() {
         show({ message: "링크 주소를 복사했어요." });
       }
       if (result === "copy-failed") {
-        show({ message: "링크를 복사하지 못했어요. 다시 시도해주세요." });
+        show({ message: COPY_FAILED_MESSAGE });
       }
     } catch {
       show({ message: "링크를 공유하지 못했어요. 다시 시도해주세요." });

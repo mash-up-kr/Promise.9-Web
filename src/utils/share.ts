@@ -6,6 +6,9 @@ import { isWeb } from "@/constants/platform.constants";
 /** 공유 결과 — 클립보드로 폴백했으면 화면이 복사 성공·실패를 알려야 한다. */
 export type ShareResult = "shared" | "copied" | "copy-failed";
 
+export const COPY_FAILED_MESSAGE =
+  "링크를 복사하지 못했어요. 다시 시도해주세요.";
+
 /**
  * URL 을 OS 공유 시트로 공유한다. `text` 는 URL 과 함께 보낼 본문이다(예: 폴더 이름).
  *

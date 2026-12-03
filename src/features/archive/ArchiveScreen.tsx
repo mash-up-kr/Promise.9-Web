@@ -32,7 +32,7 @@ import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
 import { isWeb } from "@/constants/platform.constants";
 import { sharedFolderUrl } from "@/constants/routes.constants";
-import { copyToClipboard, shareUrl } from "@/utils/share";
+import { COPY_FAILED_MESSAGE, copyToClipboard, shareUrl } from "@/utils/share";
 import { SYSTEM_FOLDERS } from "./archive.constants";
 import type { ArchiveFolder, SystemFolderKey } from "./archive.types";
 import { applyFolderOrder, toArchiveFolderData } from "./archive.utils";
@@ -140,7 +140,7 @@ export function ArchiveScreen() {
       const showCopyFailed = (shareToken: string) =>
         show(
           snackbarPresets.failed(
-            "링크를 복사하지 못했어요. 다시 시도해주세요.",
+            COPY_FAILED_MESSAGE,
             () => void copyUrl(shareToken),
           ),
         );
@@ -159,6 +159,7 @@ export function ArchiveScreen() {
             folder.name,
           );
           if (result === "copied") showCopied();
+          else if (result === "copy-failed") showCopyFailed(shareToken);
         } catch {
           showShareFailed();
         }

@@ -9,6 +9,7 @@ jest.mock("@shared/api", () => ({
 
 const mockShareUrl = jest.fn();
 jest.mock("@/utils/share", () => ({
+  ...jest.requireActual("@/utils/share"),
   shareUrl: (...args: unknown[]) => mockShareUrl(...args),
 }));
 

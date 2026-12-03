@@ -347,6 +347,16 @@ describe("ArchiveScreen", () => {
       ).toBeOnTheScreen();
     });
 
+    test("앱에서 공유 시트도 복사도 실패하면 복사 실패 안내를 띄운다", async () => {
+      mockShareUrl.mockResolvedValue("copy-failed");
+      await openMenu();
+      await selectMenuItem("폴더 공유");
+
+      expect(
+        await screen.findByText("링크를 복사하지 못했어요. 다시 시도해주세요."),
+      ).toBeOnTheScreen();
+    });
+
     test("웹은 공유를 켜고 공유 링크를 복사한 뒤 안내를 띄운다", async () => {
       await openWebMenu();
       await selectMenuItem("폴더 공유");
