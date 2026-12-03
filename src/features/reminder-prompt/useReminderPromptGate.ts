@@ -75,7 +75,17 @@ export function useReminderPromptGate({
   const [state, setState] = useState<ReminderPromptGateState>("pending");
   const topRoute = useSegments()[0];
   const isTopSheet = SHEET_ROUTES.includes(topRoute);
-  isSheetOnTop = isTopSheet;
+
+  // 판정 effect 보다 먼저 선언해야 같은 커밋의 판정이 바뀐 값을 읽는다.
+  useEffect(
+    function syncSheetOnTop() {
+      isSheetOnTop = isTopSheet;
+      return () => {
+        isSheetOnTop = false;
+      };
+    },
+    [isTopSheet],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: isTopSheet 는 내비게이션 상태가 바뀔 때 다시 판정하려는 트리거다
   useEffect(

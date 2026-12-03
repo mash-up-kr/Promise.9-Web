@@ -196,6 +196,19 @@ describe("루트 내비게이션 최상단이 시트일 때", () => {
     expect(markReminderPromptPending).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
   });
+
+  it("훅이 내려가면 시트 최상단 기록도 지워 다음 판정을 막지 않는다", async () => {
+    mockSegments = ["create-link"];
+    const { unmount } = await renderHook(() =>
+      useReminderPromptGate({ isVisible: true }),
+    );
+    await act(async () => {});
+    await unmount();
+
+    await requestReminderPrompt();
+
+    expect(mockPush).toHaveBeenCalledWith(ROUTES.NOTIFICATION_PROMPT);
+  });
 });
 
 describe("requestReminderPrompt", () => {
