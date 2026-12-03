@@ -117,6 +117,12 @@ export async function requestNotificationPermission(): Promise<DeviceNotificatio
   return permission;
 }
 
+/** 안드로이드는 거부를 두 번 하기 전까지 팝업을 다시 띄울 수 있다. iOS 는 한 번 거부하면 설정 앱에서만 바꾼다. */
+export async function canAskNotificationPermissionAgain(): Promise<boolean> {
+  if (!isAndroid) return false;
+  return (await getPermissionsAsync()).canAskAgain;
+}
+
 /** 리마인드를 저장할 때 묻는다 — 이미 답했으면 다시 묻지 않고, 실패해도 저장 흐름으로 번지지 않는다. */
 export async function requestNotificationPermissionOnce(): Promise<void> {
   try {

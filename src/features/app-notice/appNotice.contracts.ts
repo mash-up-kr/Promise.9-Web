@@ -20,6 +20,14 @@ const reviewPolicySchema = z
   })
   .partial();
 
+/** 리마인드 알림 사전 안내 시트 정책. */
+const notificationPromptSchema = z
+  .object({
+    /** true 면 iOS 에서 버튼을 `계속` 하나로 줄인다. */
+    iosSingleButton: z.boolean(),
+  })
+  .partial();
+
 /**
  * `public/app-release.json` 의 계약 — 서버가 아니라 **우리가 정한** 파일이다.
  * 웹 배포에 실려 `https://link-ding-dong.com/app-release.json` 로 서빙되고, 앱이 실행마다 읽는다.
@@ -30,6 +38,8 @@ export const appReleaseSchema = z.object({
   // 이 블록의 오타가 업데이트 안내까지 지우면 안 되고, 끄려던 스위치가 열려서도 안 된다 —
   // 깨져 있으면 후기 요청만 멈춘다(없으면 앱 기본값).
   review: reviewPolicySchema.optional().catch({ enabled: false }),
+  // 깨져 있으면 기본 두 버튼으로 동작한다 — 업데이트 안내에 영향 없게.
+  notificationPrompt: notificationPromptSchema.optional().catch(undefined),
 });
 
 export type AppRelease = z.infer<typeof appReleaseSchema>;

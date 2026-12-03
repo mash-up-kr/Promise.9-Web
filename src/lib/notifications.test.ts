@@ -28,6 +28,7 @@ import { flushPendingLogout, sendLogout } from "@/lib/pendingLogout";
 import { queryClient } from "@/lib/queryClient";
 
 import {
+  canAskNotificationPermissionAgain,
   getDeviceNotificationPermission,
   getReminderLinkHref,
   notificationQueries,
@@ -282,6 +283,26 @@ describe("requestNotificationPermission", () => {
     expect(
       queryClient.getQueryData(notificationQueries.permission().queryKey),
     ).toBe("granted");
+  });
+});
+
+describe("canAskNotificationPermissionAgain", () => {
+  test("안드로이드는 OS 가 알려주는 canAskAgain 을 따른다", async () => {
+    mockPlatform.isAndroid = true;
+    jest
+      .mocked(getPermissionsAsync)
+      .mockResolvedValueOnce({ ...DENIED, canAskAgain: true });
+    await expect(canAskNotificationPermissionAgain()).resolves.toBe(true);
+
+    jest
+      .mocked(getPermissionsAsync)
+      .mockResolvedValueOnce({ ...DENIED, canAskAgain: false });
+    await expect(canAskNotificationPermissionAgain()).resolves.toBe(false);
+  });
+
+  test("iOS 는 한 번 거부하면 다시 묻지 못한다", async () => {
+    await expect(canAskNotificationPermissionAgain()).resolves.toBe(false);
+    expect(getPermissionsAsync).not.toHaveBeenCalled();
   });
 });
 
