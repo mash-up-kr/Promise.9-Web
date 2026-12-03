@@ -94,6 +94,8 @@ describe("isReminderUndeliverable", () => {
 });
 
 describe("checkReminderUndeliverable", () => {
+  afterEach(() => jest.useRealTimers());
+
   test("안드로이드 13+ 에서 묻기 전이라 denied 여도 안내가 곧 물을 수 있으면 경고하지 않는다", async () => {
     jest.mocked(getDeviceNotificationPermission).mockResolvedValue("denied");
     jest.mocked(isNotificationPermissionAskable).mockResolvedValueOnce(true);
@@ -152,6 +154,5 @@ describe("checkReminderUndeliverable", () => {
     const result = checkReminderUndeliverable();
     await jest.advanceTimersByTimeAsync(2000);
     await expect(result).resolves.toBe(false);
-    jest.useRealTimers();
   });
 });
