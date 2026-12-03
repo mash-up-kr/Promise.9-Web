@@ -14,7 +14,7 @@ import {
   EXAMPLE_TITLES,
 } from "../reminderPrompt.constants";
 
-const APP_ICON = require("@/assets/images/icon.png");
+const APP_ICON = require("@/assets/images/icon-small.png");
 
 const ROTATION_STEPS = EXAMPLE_TITLES.length * EXAMPLE_MOTION.rounds;
 const STEP_MS = EXAMPLE_MOTION.holdMs + EXAMPLE_MOTION.slideMs;
