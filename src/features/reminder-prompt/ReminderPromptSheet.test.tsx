@@ -226,6 +226,27 @@ describe("기준 파일 notificationPrompt.iosSingleButton", () => {
 });
 
 describe("닫힘 기록 중복 방지", () => {
+  // 안드로이드 뒤로 가기는 onClose 없이 라우트를 뺀다.
+  test("응답 없이 시트가 내려가도 한 번 기록한다", async () => {
+    await renderSheet();
+
+    await screen.unmount();
+
+    expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
+    expect(mockCloseSheet).not.toHaveBeenCalled();
+  });
+
+  test("버튼으로 닫은 뒤 시트가 내려가도 다시 기록하지 않는다", async () => {
+    await renderSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "나중에 할게요" }));
+    await screen.unmount();
+
+    expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
+  });
+
   test("버튼으로 닫은 뒤 시트 닫힘 콜백이 다시 와도 한 번만 기록한다", async () => {
     await renderSheet();
     const user = userEvent.setup();

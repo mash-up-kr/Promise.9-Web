@@ -5,7 +5,7 @@ import {
   useUpdateNotificationSettingsMutation,
 } from "@shared/entities/user/user.notification.queries";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SheetScreen } from "@/components/ui/sheet-screen/SheetScreen";
 import { useSheetRouteNavigation } from "@/components/ui/sheet-screen/useSheetRouteNavigation";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
@@ -41,6 +41,16 @@ export function ReminderPromptSheet() {
     closeSheet();
     void markReminderPromptShown();
   };
+
+  // 안드로이드 뒤로 가기는 onClose 없이 라우트를 빼서, 응답 없이 내려가도 한 번 기록한다.
+  useEffect(
+    () => () => {
+      if (hasRespondedRef.current) return;
+      hasRespondedRef.current = true;
+      void markReminderPromptShown();
+    },
+    [],
+  );
 
   const enablePush = async () => {
     if (isBusy) return;
