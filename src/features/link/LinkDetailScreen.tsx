@@ -36,6 +36,10 @@ import {
   moveLinksHref,
   ROUTES,
 } from "@/constants/routes.constants";
+import {
+  checkReminderUndeliverable,
+  REMINDER_UNDELIVERABLE_MESSAGE,
+} from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { formatCalendarDate } from "@/utils/format";
@@ -193,8 +197,18 @@ function LinkDetailContent() {
         reminderAt: next ? toReminderAtIso(next) : null,
       },
       {
-        onSuccess: () => {
-          if (isNewlySet) requestReminderPrompt();
+        onSuccess: async () => {
+          if (!isNewlySet) return;
+          requestReminderPrompt();
+          if (await checkReminderUndeliverable()) {
+            show({
+              message: REMINDER_UNDELIVERABLE_MESSAGE,
+              action: {
+                label: "설정",
+                onPress: () => router.push(ROUTES.SETTINGS),
+              },
+            });
+          }
         },
         onError: () => {
           field.onChange(prev);

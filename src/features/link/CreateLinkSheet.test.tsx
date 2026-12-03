@@ -45,6 +45,11 @@ jest.mock("@shared/api", () => ({
 jest.mock("@/features/app-notice/reviewPrompt", () => ({
   requestReviewAfterSave: jest.fn().mockResolvedValue(false),
 }));
+jest.mock("@/features/reminder-prompt/reminderDeliveryWarning", () => ({
+  REMINDER_UNDELIVERABLE_MESSAGE:
+    "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
+  checkReminderUndeliverable: jest.fn().mockResolvedValue(false),
+}));
 jest.mock("@/features/reminder-prompt/useReminderPromptGate", () => ({
   requestReminderPrompt: jest.fn().mockResolvedValue(undefined),
 }));
@@ -53,6 +58,7 @@ import { apiClient } from "@shared/api";
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 import { encodeSharedUrl } from "@/constants/routes.constants";
 import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
+import { checkReminderUndeliverable } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 
 import { CreateLinkSheet } from "./CreateLinkSheet";
@@ -270,6 +276,36 @@ describe("CreateLinkSheet", () => {
 
     await waitFor(() => expect(mockPost).toHaveBeenCalled());
     await waitFor(() => expect(requestReminderPrompt).toHaveBeenCalledTimes(1));
+  });
+
+  test("리마인드를 켜고 저장했는데 알림이 모두 꺼져 있으면 경고하고 '설정'으로 이동한다", async () => {
+    jest.mocked(checkReminderUndeliverable).mockResolvedValueOnce(true);
+    await renderSheet();
+    await fillValidUrl();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole("switch"));
+
+    await pressSave();
+
+    expect(
+      await screen.findByText(
+        "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("링크를 저장했어요")).toBeNull();
+    await user.press(screen.getByText("설정"));
+    expect(mockPush).toHaveBeenCalledWith("/settings");
+  });
+
+  test("리마인드 없이 저장하면 알림 수신 상태를 확인하지 않는다", async () => {
+    jest.mocked(checkReminderUndeliverable).mockClear();
+    await renderSheet();
+    await fillValidUrl();
+
+    await pressSave();
+
+    await screen.findByText("링크를 저장했어요");
+    expect(checkReminderUndeliverable).not.toHaveBeenCalled();
   });
 
   test("리마인드 없이 저장하면 푸시 안내를 요청하지 않는다", async () => {

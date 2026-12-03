@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -9,6 +10,7 @@ import { StyleSheet } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
+import { checkReminderUndeliverable } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import * as share from "@/utils/share";
@@ -54,6 +56,11 @@ jest.mock("expo-router", () => ({
 }));
 
 jest.mock("@/utils/share", () => ({ shareUrl: jest.fn() }));
+jest.mock("@/features/reminder-prompt/reminderDeliveryWarning", () => ({
+  REMINDER_UNDELIVERABLE_MESSAGE:
+    "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
+  checkReminderUndeliverable: jest.fn().mockResolvedValue(false),
+}));
 jest.mock("@/features/reminder-prompt/useReminderPromptGate", () => ({
   requestReminderPrompt: jest.fn().mockResolvedValue(undefined),
 }));
@@ -480,6 +487,43 @@ describe("LinkDetailScreen", () => {
     await user.press(screen.getByLabelText("리마인드"));
 
     expect(requestReminderPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  test("리마인드를 새로 켰는데 알림이 모두 꺼져 있으면 경고하고 '설정'으로 이동한다", async () => {
+    jest.mocked(checkReminderUndeliverable).mockResolvedValueOnce(true);
+    mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await act(async () => {
+      await user.press(screen.getByLabelText("리마인드"));
+    });
+
+    expect(
+      await screen.findByText(
+        "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
+      ),
+    ).toBeOnTheScreen();
+    await user.press(screen.getByText("설정"));
+    expect(mockPush).toHaveBeenCalledWith("/settings");
+  });
+
+  test("리마인드 날짜만 바꾸면 안내도 경고도 없다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
+    jest.mocked(checkReminderUndeliverable).mockClear();
+    mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
+    mockDetailData.current = {
+      ...mockLinkDetail,
+      reminderAt: "2027-01-01T09:00:00+09:00",
+    };
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.press(screen.getByText("7일 후"));
+
+    expect(mockUpdate).toHaveBeenCalled();
+    expect(requestReminderPrompt).not.toHaveBeenCalled();
+    expect(checkReminderUndeliverable).not.toHaveBeenCalled();
   });
 
   test("리마인드 저장이 실패하면 푸시 안내를 요청하지 않는다", async () => {

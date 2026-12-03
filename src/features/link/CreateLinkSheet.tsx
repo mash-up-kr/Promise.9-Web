@@ -30,7 +30,11 @@ import {
 } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { isWeb } from "@/constants/platform.constants";
-import { decodeSharedUrl, linkDetailHref } from "@/constants/routes.constants";
+import {
+  decodeSharedUrl,
+  linkDetailHref,
+  ROUTES,
+} from "@/constants/routes.constants";
 import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
 import { FolderChipList } from "@/features/link/components/FolderChipList";
 import { LinkPreviewCard } from "@/features/link/components/LinkPreviewCard";
@@ -46,6 +50,10 @@ import {
   isPastReminder,
   toReminderAtIso,
 } from "@/features/link/reminder.utils";
+import {
+  checkReminderUndeliverable,
+  REMINDER_UNDELIVERABLE_MESSAGE,
+} from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 
 // 시안: 저장 완료·중복 스낵바는 자동 dismiss 를 4초 뒤로 늦춘다(Snackbar 기본 2.5초와 다르다).
@@ -115,11 +123,21 @@ export function CreateLinkSheet() {
           reminderAt: values.reminder ? toReminderAtIso(values.reminder) : null,
         },
         {
-          onSuccess: (created) => {
+          onSuccess: async (created) => {
+            const isUndeliverable =
+              values.reminder != null && (await checkReminderUndeliverable());
             show({
-              ...snackbarPresets.success("링크를 저장했어요", () =>
-                navigateFromSheet(linkDetailHref(String(created.linkId))),
-              ),
+              ...(isUndeliverable
+                ? {
+                    message: REMINDER_UNDELIVERABLE_MESSAGE,
+                    action: {
+                      label: "설정",
+                      onPress: () => navigateFromSheet(ROUTES.SETTINGS),
+                    },
+                  }
+                : snackbarPresets.success("링크를 저장했어요", () =>
+                    navigateFromSheet(linkDetailHref(String(created.linkId))),
+                  )),
               duration: SAVE_SNACKBAR_DURATION,
             });
             dismiss();
