@@ -46,7 +46,7 @@ import { AppNoticeGate } from "./AppNoticeGate";
 import { STORE_URL } from "./appNotice.constants";
 import {
   claimNoticeSlot,
-  hasShownNoticeThisRun,
+  getNoticeSlotOwner,
   resetNoticeSlotForTest,
 } from "./noticeSlot";
 
@@ -153,6 +153,6 @@ test("이번 실행에 다른 안내가 슬롯을 차지했으면 권장 업데�
 
   // 권장 업데이트가 슬롯을 시도했다가 막힌 뒤(= 리마인드 판정까지 끝난 뒤)에만 "안 그림" 을 단언한다.
   await waitFor(() => expect(mockPending).toHaveBeenCalled());
-  await waitFor(() => expect(hasShownNoticeThisRun()).toBe(true));
+  await waitFor(() => expect(getNoticeSlotOwner()).toBe("tutorial"));
   expect(screen.queryByText("새 버전이 나왔어요")).not.toBeOnTheScreen();
 });

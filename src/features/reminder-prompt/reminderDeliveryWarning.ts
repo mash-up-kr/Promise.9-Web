@@ -4,6 +4,10 @@ import {
 } from "@shared/entities/user/user.notification.queries";
 
 import {
+  getNoticeSlotOwner,
+  type NoticeKind,
+} from "@/features/app-notice/noticeSlot";
+import {
   type DeviceNotificationPermission,
   getDeviceNotificationPermission,
   isNotificationPermissionAskable,
@@ -23,16 +27,22 @@ interface UndeliverableInput {
   isAskable: boolean;
   settings: NotificationSettings;
   hasShownPrompt: boolean;
+  slotOwner: NoticeKind | null;
 }
 
-// 물을 수 있으면 안내 시트가 곧 물을 것이라 경고에서 뺀다 — 이미 보여 줬다면(나중에) 더 올 팝업이 없다.
+// 물을 수 있으면 안내 시트가 곧 물을 것이라 경고에서 뺀다 — 이미 보여 줬거나(나중에) 이번 실행 슬롯을 다른 안내가 차지했으면 더 올 팝업이 없다.
 export function isReminderUndeliverable({
   permission,
   isAskable,
   settings,
   hasShownPrompt,
+  slotOwner,
 }: UndeliverableInput): boolean {
-  if (isAskable && !hasShownPrompt) return false;
+  const isPromptComing =
+    isAskable &&
+    !hasShownPrompt &&
+    (slotOwner === null || slotOwner === "reminderPrompt");
+  if (isPromptComing) return false;
   return !(permission === "granted" && settings.push) && !settings.email;
 }
 
@@ -50,6 +60,7 @@ export async function checkReminderUndeliverable(): Promise<boolean> {
         isAskable,
         settings,
         hasShownPrompt,
+        slotOwner: getNoticeSlotOwner(),
       }),
     );
     let timer: ReturnType<typeof setTimeout> | undefined;

@@ -6,23 +6,19 @@ export type NoticeKind =
   | "shareGuide"
   | "review";
 
-let hasShown = false;
+let owner: NoticeKind | null = null;
 
 /** 한 번 실행에 안내를 하나만 띄우려고 먼저 차지한 쪽만 true. 강제 업데이트는 막을 수 없어 항상 true. */
 export function claimNoticeSlot(kind: NoticeKind): boolean {
-  if (kind === "forceUpdate") {
-    hasShown = true;
-    return true;
-  }
-  if (hasShown) return false;
-  hasShown = true;
+  if (kind !== "forceUpdate" && owner !== null) return false;
+  owner = kind;
   return true;
 }
 
-export function hasShownNoticeThisRun(): boolean {
-  return hasShown;
+export function getNoticeSlotOwner(): NoticeKind | null {
+  return owner;
 }
 
 export function resetNoticeSlotForTest(): void {
-  hasShown = false;
+  owner = null;
 }

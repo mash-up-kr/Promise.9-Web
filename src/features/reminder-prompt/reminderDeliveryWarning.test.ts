@@ -13,15 +13,22 @@ jest.mock("@shared/entities/user/user.notification.queries", () => ({
 }));
 
 import {
+  claimNoticeSlot,
+  resetNoticeSlotForTest,
+} from "@/features/app-notice/noticeSlot";
+import {
   getDeviceNotificationPermission,
   isNotificationPermissionAskable,
 } from "@/lib/notifications";
 import { queryClient } from "@/lib/queryClient";
+
 import {
   checkReminderUndeliverable,
   isReminderUndeliverable,
 } from "./reminderDeliveryWarning";
 import { hasShownReminderPrompt } from "./reminderPromptStorage";
+
+beforeEach(resetNoticeSlotForTest);
 
 describe("isReminderUndeliverable", () => {
   // 안드로이드 13+ 은 묻기 전에도 denied 로 보인다 — 예외는 권한 상태가 아니라 물을 수 있는지로 가른다.
@@ -45,7 +52,26 @@ describe("isReminderUndeliverable", () => {
         permission,
         isAskable,
         hasShownPrompt,
+        slotOwner: null,
         settings: { push, email },
+      }),
+    ).toBe(expected);
+  });
+
+  // 실행당 안내는 하나라 다른 안내가 슬롯을 차지했으면 이번 실행에 안내 시트가 뜨지 않는다.
+  test.each([
+    [null, false],
+    ["reminderPrompt", false],
+    ["recommendedUpdate", true],
+    ["forceUpdate", true],
+  ] as const)("물을 수 있고 안내 전 · email 꺼짐 · 슬롯 주인 %s → %s", (slotOwner, expected) => {
+    expect(
+      isReminderUndeliverable({
+        permission: "undetermined",
+        isAskable: true,
+        hasShownPrompt: false,
+        slotOwner,
+        settings: { push: true, email: false },
       }),
     ).toBe(expected);
   });
@@ -59,6 +85,7 @@ describe("isReminderUndeliverable", () => {
       permission: "undetermined",
       isAskable: true,
       hasShownPrompt,
+      slotOwner: null,
       settings: { push: false, email: false },
     });
     const promptOpens = !hasShownPrompt;
@@ -91,6 +118,18 @@ describe("checkReminderUndeliverable", () => {
       .mocked(queryClient.ensureQueryData)
       .mockRejectedValue(new Error("network"));
     await expect(checkReminderUndeliverable()).resolves.toBe(false);
+  });
+
+  test("권장 업데이트가 슬롯을 차지했으면 물을 수 있고 안내 전이어도 email 이 꺼져 있으면 true", async () => {
+    claimNoticeSlot("recommendedUpdate");
+    jest
+      .mocked(getDeviceNotificationPermission)
+      .mockResolvedValue("undetermined");
+    jest.mocked(isNotificationPermissionAskable).mockResolvedValueOnce(true);
+    jest
+      .mocked(queryClient.ensureQueryData)
+      .mockResolvedValue({ push: true, email: false });
+    await expect(checkReminderUndeliverable()).resolves.toBe(true);
   });
 
   test("안내를 이미 보여 준 undetermined 는 email 이 꺼져 있으면 true", async () => {
