@@ -36,8 +36,8 @@ import {
   moveLinksHref,
   ROUTES,
 } from "@/constants/routes.constants";
+import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { requestNotificationPermissionOnce } from "@/lib/notifications";
 import { formatCalendarDate } from "@/utils/format";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import { shareUrl } from "@/utils/share";
@@ -184,10 +184,8 @@ function LinkDetailContent() {
       });
       return;
     }
-    if (next) {
-      requestNotificationPermissionOnce();
-    }
     const prev = field.value;
+    const isNewlySet = prev == null && next != null;
     field.onChange(next);
     updateLink(
       {
@@ -195,6 +193,9 @@ function LinkDetailContent() {
         reminderAt: next ? toReminderAtIso(next) : null,
       },
       {
+        onSuccess: () => {
+          if (isNewlySet) requestReminderPrompt();
+        },
         onError: () => {
           field.onChange(prev);
           show({ message: "리마인드를 변경하지 못했어요. 다시 시도해주세요." });

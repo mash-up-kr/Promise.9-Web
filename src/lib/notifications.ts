@@ -123,17 +123,6 @@ export async function canAskNotificationPermissionAgain(): Promise<boolean> {
   return (await getPermissionsAsync()).canAskAgain;
 }
 
-/** 리마인드를 저장할 때 묻는다 — 이미 답했으면 다시 묻지 않고, 실패해도 저장 흐름으로 번지지 않는다. */
-export async function requestNotificationPermissionOnce(): Promise<void> {
-  try {
-    if ((await getDeviceNotificationPermission()) === "undetermined") {
-      await requestNotificationPermission();
-    }
-  } catch (error) {
-    console.error("[notifications] 알림 권한 요청 실패", error);
-  }
-}
-
 /**
  * OS 의 링띵동 알림 설정을 연다. 안드로이드는 앱 알림 설정 화면, iOS 는 앱 설정 화면 —
  * iOS 16+ 의 알림 설정 직행 URL(openNotificationSettingsURLString)은 RN 이 노출하지 않고 값도 문서화돼 있지 않다.

@@ -36,7 +36,6 @@ import {
   PUSH_TOKEN_STORAGE_KEY,
   registerPushToken,
   requestNotificationPermission,
-  requestNotificationPermissionOnce,
   setupNotifications,
   setupSessionRejectedLogout,
   takePushToken,
@@ -303,35 +302,6 @@ describe("canAskNotificationPermissionAgain", () => {
   test("iOS 는 한 번 거부하면 다시 묻지 못한다", async () => {
     await expect(canAskNotificationPermissionAgain()).resolves.toBe(false);
     expect(getPermissionsAsync).not.toHaveBeenCalled();
-  });
-});
-
-describe("requestNotificationPermissionOnce", () => {
-  test("아직 묻지 않았으면 OS 팝업을 띄운다", async () => {
-    jest.mocked(getPermissionsAsync).mockResolvedValueOnce(UNDETERMINED);
-
-    await requestNotificationPermissionOnce();
-
-    expect(requestPermissionsAsync).toHaveBeenCalledTimes(1);
-  });
-
-  test.each([
-    GRANTED,
-    DENIED,
-  ])("이미 물어봤으면 다시 묻지 않는다", async (current) => {
-    jest.mocked(getPermissionsAsync).mockResolvedValueOnce(current);
-
-    await requestNotificationPermissionOnce();
-
-    expect(requestPermissionsAsync).not.toHaveBeenCalled();
-  });
-
-  test("실패해도 던지지 않는다 — 리마인드 저장 흐름으로 번지지 않게", async () => {
-    const consoleError = jest.spyOn(console, "error").mockImplementation();
-    jest.mocked(getPermissionsAsync).mockRejectedValueOnce(new Error("boom"));
-
-    await expect(requestNotificationPermissionOnce()).resolves.toBeUndefined();
-    consoleError.mockRestore();
   });
 });
 

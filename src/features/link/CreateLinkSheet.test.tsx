@@ -45,15 +45,15 @@ jest.mock("@shared/api", () => ({
 jest.mock("@/features/app-notice/reviewPrompt", () => ({
   requestReviewAfterSave: jest.fn().mockResolvedValue(false),
 }));
-jest.mock("@/lib/notifications", () => ({
-  requestNotificationPermissionOnce: jest.fn(),
+jest.mock("@/features/reminder-prompt/useReminderPromptGate", () => ({
+  requestReminderPrompt: jest.fn().mockResolvedValue(undefined),
 }));
 
 import { apiClient } from "@shared/api";
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 import { encodeSharedUrl } from "@/constants/routes.constants";
 import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
-import { requestNotificationPermissionOnce } from "@/lib/notifications";
+import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 
 import { CreateLinkSheet } from "./CreateLinkSheet";
 
@@ -259,8 +259,8 @@ describe("CreateLinkSheet", () => {
     await waitFor(() => expect(requestReviewAfterSave).toHaveBeenCalled());
   });
 
-  test("리마인드를 켜고 저장하면 기기 알림 권한을 묻는다", async () => {
-    jest.mocked(requestNotificationPermissionOnce).mockClear();
+  test("리마인드를 켜고 저장하면 저장 뒤 푸시 안내를 요청한다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
     await renderSheet();
     await fillValidUrl();
     const user = userEvent.setup();
@@ -269,18 +269,18 @@ describe("CreateLinkSheet", () => {
     await pressSave();
 
     await waitFor(() => expect(mockPost).toHaveBeenCalled());
-    expect(requestNotificationPermissionOnce).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(requestReminderPrompt).toHaveBeenCalledTimes(1));
   });
 
-  test("리마인드 없이 저장하면 기기 알림 권한을 묻지 않는다", async () => {
-    jest.mocked(requestNotificationPermissionOnce).mockClear();
+  test("리마인드 없이 저장하면 푸시 안내를 요청하지 않는다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
     await renderSheet();
     await fillValidUrl();
 
     await pressSave();
 
     await waitFor(() => expect(mockPost).toHaveBeenCalled());
-    expect(requestNotificationPermissionOnce).not.toHaveBeenCalled();
+    expect(requestReminderPrompt).not.toHaveBeenCalled();
   });
 
   test("'폴더 추가'를 누르면 폴더 생성 화면으로 이동한다", async () => {

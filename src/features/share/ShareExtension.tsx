@@ -25,6 +25,7 @@ import {
   type ReminderValue,
   toReminderAtIso,
 } from "@/features/link/reminder.utils";
+import { markReminderPromptPending } from "@/features/reminder-prompt/reminderPromptStorage";
 import { createQueryClient } from "@/lib/queryClient";
 
 import { EntrySheet } from "./components/EntrySheet";
@@ -151,6 +152,8 @@ function ShareSaveFlow({ url, onSavingChange }: ShareFlowProps) {
         reminderAt: reminder ? toReminderAtIso(reminder) : null,
       });
       dispatch({ type: "SAVE_SUCCEEDED", linkId: created.linkId });
+      // 확장엔 게이트가 없다 — 대기만 남기면 앱이 열릴 때 안내를 판단한다.
+      if (reminder) markReminderPromptPending().catch(console.error);
     } catch (error) {
       if (isAlreadySavedLinkError(error)) {
         dispatch({

@@ -9,7 +9,7 @@ import { StyleSheet } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
-import { requestNotificationPermissionOnce } from "@/lib/notifications";
+import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import * as share from "@/utils/share";
 
@@ -54,8 +54,8 @@ jest.mock("expo-router", () => ({
 }));
 
 jest.mock("@/utils/share", () => ({ shareUrl: jest.fn() }));
-jest.mock("@/lib/notifications", () => ({
-  requestNotificationPermissionOnce: jest.fn(),
+jest.mock("@/features/reminder-prompt/useReminderPromptGate", () => ({
+  requestReminderPrompt: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("@/utils/openExternalUrl", () => ({ openExternalUrl: jest.fn() }));
 // useSuspenseQuery 목이 인자를 무시하므로 linkQueries.detail 은 호출만 되면 되는 스텁이면 충분.
@@ -471,18 +471,31 @@ describe("LinkDetailScreen", () => {
     );
   });
 
-  test("리마인드를 켜면 기기 알림 권한을 묻는다", async () => {
-    jest.mocked(requestNotificationPermissionOnce).mockClear();
+  test("리마인드 null→값 저장이 성공하면 푸시 안내를 요청한다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
+    mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
     const user = userEvent.setup();
     await renderScreen();
 
     await user.press(screen.getByLabelText("리마인드"));
 
-    expect(requestNotificationPermissionOnce).toHaveBeenCalledTimes(1);
+    expect(requestReminderPrompt).toHaveBeenCalledTimes(1);
   });
 
-  test("리마인드를 끄면 기기 알림 권한을 묻지 않는다", async () => {
-    jest.mocked(requestNotificationPermissionOnce).mockClear();
+  test("리마인드 저장이 실패하면 푸시 안내를 요청하지 않는다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
+    mockUpdate.mockImplementation((_vars, options) => options.onError?.());
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.press(screen.getByLabelText("리마인드"));
+
+    expect(requestReminderPrompt).not.toHaveBeenCalled();
+  });
+
+  test("리마인드를 끄면 푸시 안내를 요청하지 않는다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
+    mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
     mockDetailData.current = {
       ...mockLinkDetail,
       reminderAt: "2027-01-01T09:00:00+09:00",
@@ -492,7 +505,7 @@ describe("LinkDetailScreen", () => {
 
     await user.press(screen.getByLabelText("리마인드"));
 
-    expect(requestNotificationPermissionOnce).not.toHaveBeenCalled();
+    expect(requestReminderPrompt).not.toHaveBeenCalled();
   });
 
   test("링크 공유 → shareUrl 을 호출하고, 복사면 토스트를 띄운다", async () => {

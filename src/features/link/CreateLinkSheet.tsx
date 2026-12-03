@@ -46,7 +46,7 @@ import {
   isPastReminder,
   toReminderAtIso,
 } from "@/features/link/reminder.utils";
-import { requestNotificationPermissionOnce } from "@/lib/notifications";
+import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 
 // 시안: 저장 완료·중복 스낵바는 자동 dismiss 를 4초 뒤로 늦춘다(Snackbar 기본 2.5초와 다르다).
 const SAVE_SNACKBAR_DURATION = 4000;
@@ -107,9 +107,6 @@ export function CreateLinkSheet() {
         });
         return;
       }
-      if (values.reminder) {
-        requestNotificationPermissionOnce();
-      }
       createLinkMutation.mutate(
         {
           url: parsedUrl.data,
@@ -126,6 +123,7 @@ export function CreateLinkSheet() {
               duration: SAVE_SNACKBAR_DURATION,
             });
             dismiss();
+            if (values.reminder) requestReminderPrompt();
             // 저장을 끝낸 직후가 후기를 물어볼 유일한 자연스러운 시점이다 — 조건은 그쪽이 판단한다.
             requestReviewAfterSave();
           },

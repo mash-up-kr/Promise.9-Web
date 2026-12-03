@@ -29,8 +29,6 @@ export async function canAskNotificationPermissionAgain(): Promise<boolean> {
   return false;
 }
 
-export async function requestNotificationPermissionOnce(): Promise<void> {}
-
 export async function openNotificationSettings(): Promise<void> {}
 
 export function useNotificationResponseNavigation(
