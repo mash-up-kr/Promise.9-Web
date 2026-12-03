@@ -36,6 +36,7 @@ import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { isWeb } from "@/constants/platform.constants";
 import { ROUTES } from "@/constants/routes.constants";
 import {
+  canAskNotificationPermissionAgain,
   notificationQueries,
   openNotificationSettings,
   requestNotificationPermission,
@@ -129,10 +130,14 @@ function AppNotificationSettings() {
   const changePush = async (isOn: boolean) => {
     if (isSaving) return;
     if (!isOn) return save({ push: false });
-    if (permission === "denied") return setDeniedAlertOpen(true);
     let isGranted = permission === "granted";
     if (!isGranted) {
       try {
+        if (
+          permission === "denied" &&
+          !(await canAskNotificationPermissionAgain())
+        )
+          return setDeniedAlertOpen(true);
         isGranted = (await requestNotificationPermission()) === "granted";
       } catch (error) {
         console.error("[notifications] 알림 권한 요청 실패", error);

@@ -15,6 +15,7 @@ jest.mock("@shared/api", () => {
 const mockGetPermission = jest.fn();
 const mockRequestPermission = jest.fn();
 const mockOpenSettings = jest.fn();
+const mockCanAskAgain = jest.fn();
 jest.mock("@/lib/notifications", () => {
   const { queryOptions } = require("@tanstack/react-query");
   return {
@@ -26,6 +27,7 @@ jest.mock("@/lib/notifications", () => {
         }),
     },
     requestNotificationPermission: () => mockRequestPermission(),
+    canAskNotificationPermissionAgain: () => mockCanAskAgain(),
     openNotificationSettings: () => mockOpenSettings(),
   };
 });
@@ -123,6 +125,7 @@ beforeEach(() => {
   mockGetPermission.mockReset().mockResolvedValue("granted");
   mockRequestPermission.mockReset();
   mockOpenSettings.mockReset().mockResolvedValue(undefined);
+  mockCanAskAgain.mockReset().mockResolvedValue(false);
   mockPush.mockClear();
   mockGet.mockReset();
   givenSettings({ email: true, push: true });
@@ -271,6 +274,35 @@ describe("앱", () => {
     expect(await screen.findByText(PUSH_ENABLED)).toBeOnTheScreen();
     expect(await pushSwitch()).toBeChecked();
     restore();
+  });
+
+  test("거부 상태여도 다시 물을 수 있으면 안내 대신 권한을 다시 요청하고, 허용되면 켠다", async () => {
+    mockGetPermission.mockResolvedValue("denied");
+    mockCanAskAgain.mockResolvedValue(true);
+    mockRequestPermission.mockResolvedValue("granted");
+    givenSettings({ email: true, push: false });
+    savesAs({ email: true, push: true });
+    await renderSection();
+
+    await userEvent.press(await pushSwitch());
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(DENIED_ALERT)).not.toBeOnTheScreen();
+    await waitFor(() =>
+      expect(mockPatch).toHaveBeenCalledWith(PATH, { push: true }),
+    );
+  });
+
+  test("다시 물을 수 있어도 또 거부하면 꺼진 채로 두고 안내는 띄우지 않는다", async () => {
+    mockGetPermission.mockResolvedValue("denied");
+    mockCanAskAgain.mockResolvedValue(true);
+    mockRequestPermission.mockResolvedValue("denied");
+    givenSettings({ email: true, push: false });
+    await renderSection();
+
+    await userEvent.press(await pushSwitch());
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(DENIED_ALERT)).not.toBeOnTheScreen();
+    expect(mockPatch).not.toHaveBeenCalled();
   });
 
   test("기기 설정에 다녀와도 여전히 거부면 아무것도 바꾸지 않는다", async () => {
