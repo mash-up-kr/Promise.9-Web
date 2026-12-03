@@ -153,7 +153,7 @@ function ShareSaveFlow({ url, onSavingChange }: ShareFlowProps) {
       });
       dispatch({ type: "SAVE_SUCCEEDED", linkId: created.linkId });
       // 확장엔 게이트가 없다 — 대기만 남기면 앱이 열릴 때 안내를 판단한다.
-      if (reminder) markReminderPromptPending().catch(console.error);
+      if (reminder) markReminderPromptPending();
     } catch (error) {
       if (isAlreadySavedLinkError(error)) {
         dispatch({
