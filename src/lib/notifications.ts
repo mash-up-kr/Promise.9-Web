@@ -21,7 +21,7 @@ import {
 } from "expo-notifications";
 import { router } from "expo-router";
 import { useEffect } from "react";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import { z } from "zod";
 import { isAndroid } from "@/constants/platform.constants";
 import { linkDetailHref } from "@/constants/routes.constants";
@@ -117,10 +117,20 @@ export async function requestNotificationPermission(): Promise<DeviceNotificatio
   return permission;
 }
 
-/** 안드로이드는 거부를 두 번 하기 전까지 팝업을 다시 띄울 수 있다. iOS 는 한 번 거부하면 설정 앱에서만 바꾼다. */
-export async function canAskNotificationPermissionAgain(): Promise<boolean> {
-  if (!isAndroid) return false;
-  return (await getPermissionsAsync()).canAskAgain;
+/**
+ * 지금 OS 권한 팝업을 띄울 수 있는지. iOS 는 한 번 답하면 설정 앱에서만 바꾼다.
+ * 안드로이드 13+ 은 묻기 전에도 denied 로 내려와 canAskAgain(두 번 거부하면 false)으로 가르고, 12 이하는 팝업이 없다.
+ */
+export async function isNotificationPermissionAskable(): Promise<boolean> {
+  const permissions = await getPermissionsAsync();
+  if (isAndroid) {
+    return (
+      Number(Platform.Version) >= 33 &&
+      !permissions.granted &&
+      permissions.canAskAgain
+    );
+  }
+  return toDeviceNotificationPermission(permissions, null) === "undetermined";
 }
 
 /**

@@ -36,7 +36,7 @@ import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { isWeb } from "@/constants/platform.constants";
 import { ROUTES } from "@/constants/routes.constants";
 import {
-  canAskNotificationPermissionAgain,
+  isNotificationPermissionAskable,
   notificationQueries,
   openNotificationSettings,
   requestNotificationPermission,
@@ -135,7 +135,7 @@ function AppNotificationSettings() {
       try {
         if (
           permission === "denied" &&
-          !(await canAskNotificationPermissionAgain())
+          !(await isNotificationPermissionAskable())
         )
           return setDeniedAlertOpen(true);
         isGranted = (await requestNotificationPermission()) === "granted";

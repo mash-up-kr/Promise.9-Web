@@ -10,7 +10,7 @@ jest.mock("expo-router", () => ({
   useSegments: () => ["(tabs)"],
 }));
 jest.mock("@/lib/notifications", () => ({
-  getDeviceNotificationPermission: jest.fn().mockResolvedValue("undetermined"),
+  isNotificationPermissionAskable: jest.fn().mockResolvedValue(true),
 }));
 const mockPending = jest.fn();
 jest.mock("@/features/reminder-prompt/reminderPromptStorage", () => ({

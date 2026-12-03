@@ -1,5 +1,6 @@
 jest.mock("@/lib/notifications", () => ({
   getDeviceNotificationPermission: jest.fn(),
+  isNotificationPermissionAskable: jest.fn().mockResolvedValue(false),
 }));
 jest.mock("./reminderPromptStorage", () => ({
   hasShownReminderPrompt: jest.fn().mockResolvedValue(false),
@@ -11,7 +12,10 @@ jest.mock("@shared/entities/user/user.notification.queries", () => ({
   notificationSettingsQueries: { detail: () => ({ queryKey: ["settings"] }) },
 }));
 
-import { getDeviceNotificationPermission } from "@/lib/notifications";
+import {
+  getDeviceNotificationPermission,
+  isNotificationPermissionAskable,
+} from "@/lib/notifications";
 import { queryClient } from "@/lib/queryClient";
 import {
   checkReminderUndeliverable,
@@ -20,22 +24,26 @@ import {
 import { hasShownReminderPrompt } from "./reminderPromptStorage";
 
 describe("isReminderUndeliverable", () => {
+  // 안드로이드 13+ 은 묻기 전에도 denied 로 보인다 — 예외는 권한 상태가 아니라 물을 수 있는지로 가른다.
   test.each([
-    ["undetermined", false, true, true, false],
-    ["undetermined", false, false, false, false],
-    ["undetermined", true, false, false, true],
-    ["undetermined", true, true, false, true],
-    ["undetermined", true, false, true, false],
-    ["granted", false, true, true, false],
-    ["granted", false, false, false, true],
-    ["granted", false, true, false, false],
-    ["denied", false, true, true, false],
-    ["denied", false, true, false, true],
-    ["denied", false, false, false, true],
-  ] as const)("권한 %s · 안내 노출 %s · push %s · email %s → %s", (permission, hasShownPrompt, push, email, expected) => {
+    ["undetermined", true, false, true, true, false],
+    ["undetermined", true, false, false, false, false],
+    ["undetermined", true, true, false, false, true],
+    ["undetermined", true, true, true, false, true],
+    ["undetermined", true, true, false, true, false],
+    ["denied", true, false, false, false, false],
+    ["denied", true, true, false, false, true],
+    ["granted", false, false, true, true, false],
+    ["granted", false, false, false, false, true],
+    ["granted", false, false, true, false, false],
+    ["denied", false, false, true, true, false],
+    ["denied", false, false, true, false, true],
+    ["denied", false, false, false, false, true],
+  ] as const)("권한 %s · 물을 수 있음 %s · 안내 노출 %s · push %s · email %s → %s", (permission, isAskable, hasShownPrompt, push, email, expected) => {
     expect(
       isReminderUndeliverable({
         permission,
+        isAskable,
         hasShownPrompt,
         settings: { push, email },
       }),
@@ -49,6 +57,7 @@ describe("isReminderUndeliverable", () => {
   ])("undetermined · push 꺼짐 · email 꺼짐 · 안내 노출 %s → 안내 시트와 경고 중 하나만", (hasShownPrompt) => {
     const warns = isReminderUndeliverable({
       permission: "undetermined",
+      isAskable: true,
       hasShownPrompt,
       settings: { push: false, email: false },
     });
@@ -58,6 +67,15 @@ describe("isReminderUndeliverable", () => {
 });
 
 describe("checkReminderUndeliverable", () => {
+  test("안드로이드 13+ 에서 묻기 전이라 denied 여도 안내가 곧 물을 수 있으면 경고하지 않는다", async () => {
+    jest.mocked(getDeviceNotificationPermission).mockResolvedValue("denied");
+    jest.mocked(isNotificationPermissionAskable).mockResolvedValueOnce(true);
+    jest
+      .mocked(queryClient.ensureQueryData)
+      .mockResolvedValue({ push: true, email: false });
+    await expect(checkReminderUndeliverable()).resolves.toBe(false);
+  });
+
   test("권한과 설정을 읽어 판정한다", async () => {
     jest.mocked(getDeviceNotificationPermission).mockResolvedValue("denied");
     jest
@@ -79,6 +97,7 @@ describe("checkReminderUndeliverable", () => {
     jest
       .mocked(getDeviceNotificationPermission)
       .mockResolvedValue("undetermined");
+    jest.mocked(isNotificationPermissionAskable).mockResolvedValueOnce(true);
     jest.mocked(hasShownReminderPrompt).mockResolvedValueOnce(true);
     jest
       .mocked(queryClient.ensureQueryData)

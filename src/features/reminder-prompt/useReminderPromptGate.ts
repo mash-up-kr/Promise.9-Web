@@ -4,10 +4,7 @@ import { AppState } from "react-native";
 
 import { isShareExtension, isWeb } from "@/constants/platform.constants";
 import { ROUTES } from "@/constants/routes.constants";
-import {
-  type DeviceNotificationPermission,
-  getDeviceNotificationPermission,
-} from "@/lib/notifications";
+import { isNotificationPermissionAskable } from "@/lib/notifications";
 
 import { claimNoticeSlot } from "../app-notice/noticeSlot";
 import {
@@ -19,7 +16,7 @@ import {
 export type ReminderPromptGateState = "pending" | "opened" | "skipped";
 
 interface ReminderPromptInput {
-  permission: DeviceNotificationPermission;
+  isAskable: boolean;
   isPending: boolean;
   hasShown: boolean;
 }
@@ -39,9 +36,7 @@ const SHEET_ROUTES = [
 let isSheetOnTop = false;
 
 export function shouldOpenReminderPrompt(input: ReminderPromptInput): boolean {
-  return (
-    input.permission === "undetermined" && input.isPending && !input.hasShown
-  );
+  return input.isAskable && input.isPending && !input.hasShown;
 }
 
 // 슬롯은 실제로 띄우기로 정한 순간에만 차지한다 — 차지하고 안 띄우면 다른 안내가 막힌다.
@@ -50,13 +45,13 @@ async function openReminderPromptIfNeeded(): Promise<boolean> {
     return false;
   }
   try {
-    const [permission, isPending, hasShown] = await Promise.all([
-      getDeviceNotificationPermission(),
+    const [isAskable, isPending, hasShown] = await Promise.all([
+      isNotificationPermissionAskable(),
       isReminderPromptPending(),
       hasShownReminderPrompt(),
     ]);
     if (
-      !shouldOpenReminderPrompt({ permission, isPending, hasShown }) ||
+      !shouldOpenReminderPrompt({ isAskable, isPending, hasShown }) ||
       !claimNoticeSlot("reminderPrompt")
     ) {
       return false;

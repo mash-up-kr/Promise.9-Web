@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import { AppState } from "react-native";
 
 import { ROUTES } from "@/constants/routes.constants";
-import { getDeviceNotificationPermission } from "@/lib/notifications";
+import { isNotificationPermissionAskable } from "@/lib/notifications";
 
 import {
   claimNoticeSlot,
@@ -35,7 +35,7 @@ jest.mock("expo-router", () => ({
   useSegments: () => mockSegments,
 }));
 jest.mock("@/lib/notifications", () => ({
-  getDeviceNotificationPermission: jest.fn(),
+  isNotificationPermissionAskable: jest.fn(),
 }));
 jest.mock("./reminderPromptStorage", () => ({
   markReminderPromptPending: jest.fn(),
@@ -44,7 +44,7 @@ jest.mock("./reminderPromptStorage", () => ({
   markReminderPromptShown: jest.fn(),
 }));
 
-const mockPermission = getDeviceNotificationPermission as jest.Mock;
+const mockAskable = isNotificationPermissionAskable as jest.Mock;
 const mockPending = isReminderPromptPending as jest.Mock;
 const mockShown = hasShownReminderPrompt as jest.Mock;
 
@@ -54,7 +54,7 @@ beforeEach(() => {
   mockIsWeb = false;
   mockIsShareExtension = false;
   mockSegments = ["(tabs)"];
-  mockPermission.mockResolvedValue("undetermined");
+  mockAskable.mockResolvedValue(true);
   mockPending.mockResolvedValue(true);
   mockShown.mockResolvedValue(false);
 });
@@ -65,13 +65,12 @@ afterEach(() => {
 
 describe("shouldOpenReminderPrompt", () => {
   it.each([
-    ["undetermined", true, false, true],
-    ["granted", true, false, false],
-    ["denied", true, false, false],
-    ["undetermined", false, false, false],
-    ["undetermined", true, true, false],
-  ] as const)("%s / 대기 %s / 봄 %s → %s", (permission, isPending, hasShown, expected) => {
-    expect(shouldOpenReminderPrompt({ permission, isPending, hasShown })).toBe(
+    [true, true, false, true],
+    [false, true, false, false],
+    [true, false, false, false],
+    [true, true, true, false],
+  ] as const)("물을 수 있음 %s / 대기 %s / 봄 %s → %s", (isAskable, isPending, hasShown, expected) => {
+    expect(shouldOpenReminderPrompt({ isAskable, isPending, hasShown })).toBe(
       expected,
     );
   });
@@ -129,9 +128,21 @@ describe("useReminderPromptGate", () => {
     expect(mockPush).toHaveBeenCalledTimes(1);
   });
 
+  it("OS 권한 팝업을 띄울 수 없으면 이동하지 않는다", async () => {
+    mockAskable.mockResolvedValue(false);
+    const { result } = await renderHook(() =>
+      useReminderPromptGate({ isVisible: true }),
+    );
+
+    await act(async () => {});
+
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(result.current).toBe("skipped");
+  });
+
   it("권한을 읽지 못하면 이동하지 않는다", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
-    mockPermission.mockRejectedValue(new Error("fail"));
+    mockAskable.mockRejectedValue(new Error("fail"));
     const { result } = await renderHook(() =>
       useReminderPromptGate({ isVisible: true }),
     );

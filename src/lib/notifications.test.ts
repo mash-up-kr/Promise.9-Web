@@ -22,15 +22,15 @@ import {
   useLastNotificationResponse,
 } from "expo-notifications";
 import { router } from "expo-router";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import { linkDetailHref } from "@/constants/routes.constants";
 import { flushPendingLogout, sendLogout } from "@/lib/pendingLogout";
 import { queryClient } from "@/lib/queryClient";
 
 import {
-  canAskNotificationPermissionAgain,
   getDeviceNotificationPermission,
   getReminderLinkHref,
+  isNotificationPermissionAskable,
   notificationQueries,
   openNotificationSettings,
   PUSH_TOKEN_STORAGE_KEY,
@@ -285,23 +285,66 @@ describe("requestNotificationPermission", () => {
   });
 });
 
-describe("canAskNotificationPermissionAgain", () => {
-  test("안드로이드는 OS 가 알려주는 canAskAgain 을 따른다", async () => {
-    mockPlatform.isAndroid = true;
-    jest
-      .mocked(getPermissionsAsync)
-      .mockResolvedValueOnce({ ...DENIED, canAskAgain: true });
-    await expect(canAskNotificationPermissionAgain()).resolves.toBe(true);
+describe("isNotificationPermissionAskable", () => {
+  test("iOS 는 아직 묻지 않았을 때만 물을 수 있다", async () => {
+    jest.mocked(getPermissionsAsync).mockResolvedValueOnce(UNDETERMINED);
+    await expect(isNotificationPermissionAskable()).resolves.toBe(true);
 
-    jest
-      .mocked(getPermissionsAsync)
-      .mockResolvedValueOnce({ ...DENIED, canAskAgain: false });
-    await expect(canAskNotificationPermissionAgain()).resolves.toBe(false);
+    jest.mocked(getPermissionsAsync).mockResolvedValueOnce(DENIED);
+    await expect(isNotificationPermissionAskable()).resolves.toBe(false);
+
+    jest.mocked(getPermissionsAsync).mockResolvedValueOnce(GRANTED);
+    await expect(isNotificationPermissionAskable()).resolves.toBe(false);
   });
 
-  test("iOS 는 한 번 거부하면 다시 묻지 못한다", async () => {
-    await expect(canAskNotificationPermissionAgain()).resolves.toBe(false);
-    expect(getPermissionsAsync).not.toHaveBeenCalled();
+  test("iOS 임시 권한(provisional)은 이미 허용된 것으로 보고 묻지 않는다", async () => {
+    jest.mocked(getPermissionsAsync).mockResolvedValueOnce(
+      permissions({
+        status: PermissionStatus.UNDETERMINED,
+        ios: { status: IosAuthorizationStatus.PROVISIONAL },
+      } as Partial<NotificationPermissionsStatus>),
+    );
+    await expect(isNotificationPermissionAskable()).resolves.toBe(false);
+  });
+
+  describe("안드로이드", () => {
+    let apiLevel: jest.SpyInstance;
+    beforeEach(() => {
+      mockPlatform.isAndroid = true;
+      apiLevel = jest.spyOn(Platform, "Version", "get").mockReturnValue(33);
+    });
+    afterEach(() => apiLevel.mockRestore());
+
+    // 13+ 은 한 번도 묻지 않았어도 denied 로 내려온다 — canAskAgain 으로 가른다.
+    test("13+ 에서 허용 전이고 canAskAgain 이면 물을 수 있다", async () => {
+      jest
+        .mocked(getPermissionsAsync)
+        .mockResolvedValueOnce({ ...DENIED, canAskAgain: true });
+      await expect(isNotificationPermissionAskable()).resolves.toBe(true);
+    });
+
+    test("13+ 에서 두 번 거부해 canAskAgain 이 false 면 묻지 못한다", async () => {
+      jest
+        .mocked(getPermissionsAsync)
+        .mockResolvedValueOnce({ ...DENIED, canAskAgain: false });
+      await expect(isNotificationPermissionAskable()).resolves.toBe(false);
+    });
+
+    // 채널·앱 알림만 꺼진 경우 요청해도 팝업 없이 바로 끝난다.
+    test("13+ 에서 런타임 권한이 이미 허용이면 canAskAgain 이어도 묻지 못한다", async () => {
+      jest
+        .mocked(getPermissionsAsync)
+        .mockResolvedValueOnce({ ...GRANTED, canAskAgain: true });
+      await expect(isNotificationPermissionAskable()).resolves.toBe(false);
+    });
+
+    test("12 이하는 권한 팝업이 없어 묻지 못한다", async () => {
+      apiLevel.mockReturnValue(32);
+      jest
+        .mocked(getPermissionsAsync)
+        .mockResolvedValueOnce({ ...DENIED, canAskAgain: true });
+      await expect(isNotificationPermissionAskable()).resolves.toBe(false);
+    });
   });
 });
 

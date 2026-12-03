@@ -15,7 +15,7 @@ jest.mock("@shared/api", () => {
 const mockGetPermission = jest.fn();
 const mockRequestPermission = jest.fn();
 const mockOpenSettings = jest.fn();
-const mockCanAskAgain = jest.fn();
+const mockIsAskable = jest.fn();
 jest.mock("@/lib/notifications", () => {
   const { queryOptions } = require("@tanstack/react-query");
   return {
@@ -27,7 +27,7 @@ jest.mock("@/lib/notifications", () => {
         }),
     },
     requestNotificationPermission: () => mockRequestPermission(),
-    canAskNotificationPermissionAgain: () => mockCanAskAgain(),
+    isNotificationPermissionAskable: () => mockIsAskable(),
     openNotificationSettings: () => mockOpenSettings(),
   };
 });
@@ -125,7 +125,7 @@ beforeEach(() => {
   mockGetPermission.mockReset().mockResolvedValue("granted");
   mockRequestPermission.mockReset();
   mockOpenSettings.mockReset().mockResolvedValue(undefined);
-  mockCanAskAgain.mockReset().mockResolvedValue(false);
+  mockIsAskable.mockReset().mockResolvedValue(false);
   mockPush.mockClear();
   mockGet.mockReset();
   givenSettings({ email: true, push: true });
@@ -278,7 +278,7 @@ describe("앱", () => {
 
   test("거부 상태여도 다시 물을 수 있으면 안내 대신 권한을 다시 요청하고, 허용되면 켠다", async () => {
     mockGetPermission.mockResolvedValue("denied");
-    mockCanAskAgain.mockResolvedValue(true);
+    mockIsAskable.mockResolvedValue(true);
     mockRequestPermission.mockResolvedValue("granted");
     givenSettings({ email: true, push: false });
     savesAs({ email: true, push: true });
@@ -294,7 +294,7 @@ describe("앱", () => {
 
   test("다시 물을 수 있어도 또 거부하면 꺼진 채로 두고 안내는 띄우지 않는다", async () => {
     mockGetPermission.mockResolvedValue("denied");
-    mockCanAskAgain.mockResolvedValue(true);
+    mockIsAskable.mockResolvedValue(true);
     mockRequestPermission.mockResolvedValue("denied");
     givenSettings({ email: true, push: false });
     await renderSection();

@@ -6,6 +6,7 @@ import {
 import {
   type DeviceNotificationPermission,
   getDeviceNotificationPermission,
+  isNotificationPermissionAskable,
 } from "@/lib/notifications";
 import { queryClient } from "@/lib/queryClient";
 
@@ -19,17 +20,19 @@ export const REMINDER_UNDELIVERABLE_MESSAGE =
 
 interface UndeliverableInput {
   permission: DeviceNotificationPermission;
+  isAskable: boolean;
   settings: NotificationSettings;
   hasShownPrompt: boolean;
 }
 
-// undetermined 는 안내 시트가 곧 물을 것이라 경고에서 뺀다 — 이미 보여 줬다면(나중에) 더 올 팝업이 없다.
+// 물을 수 있으면 안내 시트가 곧 물을 것이라 경고에서 뺀다 — 이미 보여 줬다면(나중에) 더 올 팝업이 없다.
 export function isReminderUndeliverable({
   permission,
+  isAskable,
   settings,
   hasShownPrompt,
 }: UndeliverableInput): boolean {
-  if (permission === "undetermined" && !hasShownPrompt) return false;
+  if (isAskable && !hasShownPrompt) return false;
   return !(permission === "granted" && settings.push) && !settings.email;
 }
 
@@ -38,10 +41,16 @@ export async function checkReminderUndeliverable(): Promise<boolean> {
   try {
     const check = Promise.all([
       getDeviceNotificationPermission(),
+      isNotificationPermissionAskable(),
       queryClient.ensureQueryData(notificationSettingsQueries.detail()),
       hasShownReminderPrompt(),
-    ]).then(([permission, settings, hasShownPrompt]) =>
-      isReminderUndeliverable({ permission, settings, hasShownPrompt }),
+    ]).then(([permission, isAskable, settings, hasShownPrompt]) =>
+      isReminderUndeliverable({
+        permission,
+        isAskable,
+        settings,
+        hasShownPrompt,
+      }),
     );
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<boolean>((resolve) => {
