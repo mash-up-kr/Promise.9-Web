@@ -4,9 +4,9 @@ import { AppState } from "react-native";
 
 import { isShareExtension, isWeb } from "@/constants/platform.constants";
 import { ROUTES } from "@/constants/routes.constants";
+import { claimNoticeSlot } from "@/features/app-notice/noticeSlot";
 import { isNotificationPermissionAskable } from "@/lib/notifications";
 
-import { claimNoticeSlot } from "../app-notice/noticeSlot";
 import {
   hasShownReminderPrompt,
   isReminderPromptPending,
@@ -64,11 +64,11 @@ async function openReminderPromptIfNeeded(): Promise<boolean> {
   }
 }
 
-/** 스플래시가 걷힌 뒤·앱이 active 로 돌아올 때 판정한다. 첫 판정이 끝나면 opened/skipped. */
 interface ReminderPromptGateOptions {
   isVisible: boolean;
 }
 
+/** 스플래시가 걷힌 뒤·앱이 active 로 돌아올 때 판정한다. 첫 판정이 끝나면 opened/skipped. */
 export function useReminderPromptGate({
   isVisible,
 }: ReminderPromptGateOptions): ReminderPromptGateState {

@@ -6,6 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { appNoticeQueries } from "@/features/app-notice/api/appNotice.queries";
 import { SAVE_FAILED } from "@/features/settings/settings.constants";
 import { requestNotificationPermission } from "@/lib/notifications";
+
 import { ReminderPromptSheet } from "./ReminderPromptSheet";
 import {
   EXAMPLE_TITLES,

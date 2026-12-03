@@ -2,12 +2,12 @@ import { act, renderHook } from "@testing-library/react-native";
 import { AppState } from "react-native";
 
 import { ROUTES } from "@/constants/routes.constants";
-import { isNotificationPermissionAskable } from "@/lib/notifications";
-
 import {
   claimNoticeSlot,
   resetNoticeSlotForTest,
-} from "../app-notice/noticeSlot";
+} from "@/features/app-notice/noticeSlot";
+import { isNotificationPermissionAskable } from "@/lib/notifications";
+
 import {
   hasShownReminderPrompt,
   isReminderPromptPending,

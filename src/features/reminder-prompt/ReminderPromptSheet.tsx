@@ -6,6 +6,7 @@ import {
 } from "@shared/entities/user/user.notification.queries";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+
 import { SheetScreen } from "@/components/ui/sheet-screen/SheetScreen";
 import { useSheetRouteNavigation } from "@/components/ui/sheet-screen/useSheetRouteNavigation";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
