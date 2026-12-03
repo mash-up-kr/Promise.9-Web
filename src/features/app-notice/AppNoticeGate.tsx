@@ -1,8 +1,12 @@
+import { useEffect, useState } from "react";
+
+import { useReminderPromptGate } from "@/features/reminder-prompt/useReminderPromptGate";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 
 import { STORE_URL } from "./appNotice.constants";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { useUpdateGate } from "./hooks/useUpdateGate";
+import { claimNoticeSlot } from "./noticeSlot";
 
 interface AppNoticeGateProps {
   /** false 면 기준은 읽어 두되 그리지 않는다 — 스플래시가 걷히자마자 띄울 수 있게. */
@@ -12,13 +16,38 @@ interface AppNoticeGateProps {
 /**
  * 앱 실행 시의 안내를 한곳에서 띄운다 — 루트에 하나만 마운트한다(네이티브 전용).
  *
- * 띄울 게 없으면 아무것도 그리지 않는다. 후기 요청은 여기 있지 않다 — 저장을 끝낸 시점에
+ * 한 번 실행에 하나만 띄운다: 강제 업데이트 > 리마인드 알림 안내 > 권장 업데이트. 띄울 게 없으면 아무것도 그리지 않는다. 후기 요청은 여기 있지 않다 — 저장을 끝낸 시점에
  * 판단해 OS 리뷰 창을 띄운다(reviewPrompt.ts).
  */
 export function AppNoticeGate({ isVisible }: AppNoticeGateProps) {
-  const { kind, latestVersion, dismiss } = useUpdateGate();
+  const { kind, latestVersion, isReady, dismiss } = useUpdateGate();
+  const [isRecommendClaimed, setIsRecommendClaimed] = useState(false);
+  // 강제 업데이트는 그 위에 다른 안내를 올리지 않는다 — 업데이트 판단이 끝난 뒤에 본다.
+  const reminderState = useReminderPromptGate({
+    isVisible: isVisible && isReady && kind !== "force",
+  });
 
-  if (!isVisible || kind === "none" || latestVersion === null) {
+  useEffect(
+    function claimSlotForUpdate() {
+      if (!isVisible) {
+        return;
+      }
+      if (kind === "force") {
+        claimNoticeSlot("forceUpdate");
+      } else if (
+        kind === "recommend" &&
+        reminderState === "skipped" &&
+        claimNoticeSlot("recommendedUpdate")
+      ) {
+        setIsRecommendClaimed(true);
+      }
+    },
+    [isVisible, kind, reminderState],
+  );
+
+  const isShown =
+    kind === "force" || (kind === "recommend" && isRecommendClaimed);
+  if (!isVisible || !isShown || latestVersion === null) {
     return null;
   }
 

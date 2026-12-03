@@ -4,6 +4,20 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 
 jest.mock("@/constants/app.constants", () => ({ APP_VERSION: "1.2.0" }));
 
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({
+  router: { push: (...a: unknown[]) => mockPush(...a) },
+}));
+jest.mock("@/lib/notifications", () => ({
+  getDeviceNotificationPermission: jest.fn().mockResolvedValue("undetermined"),
+}));
+const mockPending = jest.fn();
+jest.mock("@/features/reminder-prompt/reminderPromptStorage", () => ({
+  isReminderPromptPending: () => mockPending(),
+  hasShownReminderPrompt: jest.fn().mockResolvedValue(false),
+  markReminderPromptPending: jest.fn(),
+}));
+
 jest.mock("@/utils/openExternalUrl", () => ({
   openExternalUrl: jest.fn().mockResolvedValue("opened"),
 }));
@@ -24,11 +38,12 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import axios from "axios";
-
+import { ROUTES } from "@/constants/routes.constants";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 
 import { AppNoticeGate } from "./AppNoticeGate";
 import { STORE_URL } from "./appNotice.constants";
+import { claimNoticeSlot, resetNoticeSlotForTest } from "./noticeSlot";
 
 function mockManifest(latestVersion: string, minSupportedVersion: string) {
   jest.spyOn(axios, "get").mockResolvedValue({
@@ -53,6 +68,8 @@ async function renderGate(isVisible = true) {
 beforeEach(async () => {
   await AsyncStorage.clear();
   jest.clearAllMocks();
+  resetNoticeSlotForTest();
+  mockPending.mockResolvedValue(false);
 });
 
 test("새 버전이 있으면 안내를 띄우고, 업데이트를 누르면 스토어를 연다", async () => {
@@ -96,5 +113,40 @@ test("isVisible 이 false 면 새 버전이 있어도 그리지 않고 기준만
   await renderGate(false);
 
   await waitFor(() => expect(axios.get).toHaveBeenCalled());
+  expect(screen.queryByText("새 버전이 나왔어요")).not.toBeOnTheScreen();
+});
+
+test("권장 업데이트 대상이어도 리마인드 안내가 대기 중이면 그 라우트로 이동하고 업데이트 안내는 안 그린다", async () => {
+  mockManifest("1.3.0", "1.0.0");
+  mockPending.mockResolvedValue(true);
+
+  await renderGate();
+
+  await waitFor(() =>
+    expect(mockPush).toHaveBeenCalledWith(ROUTES.NOTIFICATION_PROMPT),
+  );
+  expect(screen.queryByText("새 버전이 나왔어요")).not.toBeOnTheScreen();
+});
+
+test("강제 업데이트면 리마인드 안내가 대기 중이어도 업데이트 안내만 그린다", async () => {
+  mockManifest("1.4.0", "1.3.0");
+  mockPending.mockResolvedValue(true);
+
+  await renderGate();
+
+  await waitFor(() =>
+    expect(screen.getByText("업데이트가 필요해요")).toBeOnTheScreen(),
+  );
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+test("이번 실행에 다른 안내가 슬롯을 차지했으면 권장 업데이트도 그리지 않는다", async () => {
+  mockManifest("1.3.0", "1.0.0");
+  claimNoticeSlot("tutorial");
+
+  await renderGate();
+
+  await waitFor(() => expect(axios.get).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 20));
   expect(screen.queryByText("새 버전이 나왔어요")).not.toBeOnTheScreen();
 });
