@@ -59,13 +59,13 @@ function mockManifest(latestVersion: string, minSupportedVersion: string) {
   });
 }
 
-async function renderGate(isVisible = true) {
+async function renderGate(isVisible = true, isSignedIn = true) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <AppNoticeGate isVisible={isVisible} />
+      <AppNoticeGate isVisible={isVisible} isSignedIn={isSignedIn} />
     </QueryClientProvider>,
   );
 }
@@ -131,6 +131,20 @@ test("권장 업데이트 대상이어도 리마인드 안내가 대기 중이�
     expect(mockPush).toHaveBeenCalledWith(ROUTES.NOTIFICATION_PROMPT),
   );
   expect(screen.queryByText("새 버전이 나왔어요")).not.toBeOnTheScreen();
+});
+
+// 로그인 화면 위로 보호 라우트를 열면 슬롯만 쓰고 안내는 뜨지 않는다.
+test("로그아웃 상태면 리마인드 안내가 대기 중이어도 이동하지 않고 권장 업데이트를 그린다", async () => {
+  mockManifest("1.3.0", "1.0.0");
+  mockPending.mockResolvedValue(true);
+
+  await renderGate(true, false);
+
+  await waitFor(() =>
+    expect(screen.getByText("새 버전이 나왔어요")).toBeOnTheScreen(),
+  );
+  expect(mockPending).not.toHaveBeenCalled();
+  expect(mockPush).not.toHaveBeenCalled();
 });
 
 test("강제 업데이트면 리마인드 안내가 대기 중이어도 업데이트 안내만 그린다", async () => {
