@@ -7,6 +7,7 @@ jest.mock("@/constants/app.constants", () => ({ APP_VERSION: "1.2.0" }));
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   router: { push: (...a: unknown[]) => mockPush(...a) },
+  useSegments: () => ["(tabs)"],
 }));
 jest.mock("@/lib/notifications", () => ({
   getDeviceNotificationPermission: jest.fn().mockResolvedValue("undetermined"),
@@ -43,7 +44,11 @@ import { openExternalUrl } from "@/utils/openExternalUrl";
 
 import { AppNoticeGate } from "./AppNoticeGate";
 import { STORE_URL } from "./appNotice.constants";
-import { claimNoticeSlot, resetNoticeSlotForTest } from "./noticeSlot";
+import {
+  claimNoticeSlot,
+  hasShownNoticeThisRun,
+  resetNoticeSlotForTest,
+} from "./noticeSlot";
 
 function mockManifest(latestVersion: string, minSupportedVersion: string) {
   jest.spyOn(axios, "get").mockResolvedValue({
@@ -146,7 +151,8 @@ test("이번 실행에 다른 안내가 슬롯을 차지했으면 권장 업데�
 
   await renderGate();
 
-  await waitFor(() => expect(axios.get).toHaveBeenCalled());
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  // 권장 업데이트가 슬롯을 시도했다가 막힌 뒤(= 리마인드 판정까지 끝난 뒤)에만 "안 그림" 을 단언한다.
+  await waitFor(() => expect(mockPending).toHaveBeenCalled());
+  await waitFor(() => expect(hasShownNoticeThisRun()).toBe(true));
   expect(screen.queryByText("새 버전이 나왔어요")).not.toBeOnTheScreen();
 });
