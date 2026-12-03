@@ -297,6 +297,24 @@ describe("CreateLinkSheet", () => {
     expect(mockPush).toHaveBeenCalledWith("/settings");
   });
 
+  test("수신 상태 확인이 끝나지 않아도 시트는 바로 닫히고 저장은 한 번만 간다", async () => {
+    jest
+      .mocked(checkReminderUndeliverable)
+      .mockReturnValueOnce(new Promise(() => {}));
+    mockDispatch.mockClear();
+    mockPost.mockClear();
+    await renderSheet();
+    await fillValidUrl();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole("switch"));
+
+    await pressSave();
+
+    await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(requestReminderPrompt).toHaveBeenCalled();
+  });
+
   test("리마인드 없이 저장하면 알림 수신 상태를 확인하지 않는다", async () => {
     jest.mocked(checkReminderUndeliverable).mockClear();
     await renderSheet();

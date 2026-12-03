@@ -123,27 +123,31 @@ export function CreateLinkSheet() {
           reminderAt: values.reminder ? toReminderAtIso(values.reminder) : null,
         },
         {
-          onSuccess: async (created) => {
-            const isUndeliverable =
-              values.reminder != null && (await checkReminderUndeliverable());
-            show({
-              ...(isUndeliverable
-                ? {
-                    message: REMINDER_UNDELIVERABLE_MESSAGE,
-                    action: {
-                      label: "설정",
-                      onPress: () => navigateFromSheet(ROUTES.SETTINGS),
-                    },
-                  }
-                : snackbarPresets.success("링크를 저장했어요", () =>
-                    navigateFromSheet(linkDetailHref(String(created.linkId))),
-                  )),
-              duration: SAVE_SNACKBAR_DURATION,
-            });
+          onSuccess: (created) => {
+            // 알림 수신 상태 조회가 시트 닫힘·저장 잠금을 붙들지 않게 스낵바만 그 결과를 기다린다.
             dismiss();
             if (values.reminder) requestReminderPrompt();
             // 저장을 끝낸 직후가 후기를 물어볼 유일한 자연스러운 시점이다 — 조건은 그쪽이 판단한다.
             requestReviewAfterSave();
+            (values.reminder
+              ? checkReminderUndeliverable()
+              : Promise.resolve(false)
+            ).then((isUndeliverable) =>
+              show({
+                ...(isUndeliverable
+                  ? {
+                      message: REMINDER_UNDELIVERABLE_MESSAGE,
+                      action: {
+                        label: "설정",
+                        onPress: () => navigateFromSheet(ROUTES.SETTINGS),
+                      },
+                    }
+                  : snackbarPresets.success("링크를 저장했어요", () =>
+                      navigateFromSheet(linkDetailHref(String(created.linkId))),
+                    )),
+                duration: SAVE_SNACKBAR_DURATION,
+              }),
+            );
           },
           onError: (error) => {
             if (isAlreadySavedLinkError(error)) {
