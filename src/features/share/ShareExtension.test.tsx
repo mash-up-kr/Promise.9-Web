@@ -3,7 +3,7 @@ jest.mock(
   "react-native-safe-area-context",
   () => require("react-native-safe-area-context/jest/mock").default,
 );
-jest.mock("@/features/reminder-prompt/reminderPromptStorage", () => ({
+jest.mock("@/features/reminder-prompt/reminderPromptPending", () => ({
   markReminderPromptPending: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("expo-share-extension", () => ({
@@ -63,7 +63,7 @@ import { AccessibilityInfo } from "react-native";
 
 import { encodeSharedUrl } from "@/constants/routes.constants";
 
-import { markReminderPromptPending } from "@/features/reminder-prompt/reminderPromptStorage";
+import { markReminderPromptPending } from "@/features/reminder-prompt/reminderPromptPending";
 import { ShareExtension } from "./ShareExtension";
 
 const mockPost = apiClient.post as jest.Mock;

@@ -1,59 +1,39 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 
-import { APP_GROUP_KEYCHAIN_OPTIONS } from "@/lib/tokenStorage";
+import { isIOS } from "@/constants/platform.constants";
 
-const PENDING_KEY = "promise9_reminder_prompt_pending";
+import { clearReminderPromptPending } from "./reminderPromptPending";
+
+export {
+  isReminderPromptPending,
+  markReminderPromptPending,
+} from "./reminderPromptPending";
+
 const SHOWN_KEY = "promise9_reminder_prompt_shown";
 
-// 공유 익스텐션(별도 프로세스)과 같은 값을 봐야 해서 AsyncStorage 가 아닌 App Group 키체인을 쓴다.
-// 읽기·쓰기 모두 던지지 않는다 — 안내 기록 오류로 저장 흐름이 막히면 안 된다.
-async function readItem(key: string): Promise<string | null> {
+// 표시 기록은 앱 프로세스만 쓴다. iOS 키체인은 앱을 지워도 남아 AsyncStorage 에, 안드로이드는 백업에서 빠지는 SecureStore 에 둔다.
+export async function markReminderPromptShown(): Promise<void> {
+  const shownAt = new Date().toISOString();
   try {
-    return await SecureStore.getItemAsync(key, APP_GROUP_KEYCHAIN_OPTIONS);
-  } catch (error) {
-    console.error("[reminder-prompt] 안내 기록 읽기 실패", error);
-    throw error;
-  }
-}
-
-async function writeItem(key: string, value: string): Promise<void> {
-  try {
-    await SecureStore.setItemAsync(key, value, APP_GROUP_KEYCHAIN_OPTIONS);
+    await (isIOS
+      ? AsyncStorage.setItem(SHOWN_KEY, shownAt)
+      : SecureStore.setItemAsync(SHOWN_KEY, shownAt));
   } catch (error) {
     console.error("[reminder-prompt] 안내 기록 저장 실패", error);
   }
-}
-
-async function deleteItem(key: string): Promise<void> {
-  try {
-    await SecureStore.deleteItemAsync(key, APP_GROUP_KEYCHAIN_OPTIONS);
-  } catch (error) {
-    console.error("[reminder-prompt] 안내 기록 삭제 실패", error);
-  }
-}
-
-export function markReminderPromptPending(): Promise<void> {
-  return writeItem(PENDING_KEY, "1");
-}
-
-export async function isReminderPromptPending(): Promise<boolean> {
-  try {
-    return (await readItem(PENDING_KEY)) !== null;
-  } catch {
-    return false;
-  }
-}
-
-export async function markReminderPromptShown(): Promise<void> {
-  await writeItem(SHOWN_KEY, new Date().toISOString());
-  await deleteItem(PENDING_KEY);
+  await clearReminderPromptPending();
 }
 
 export async function hasShownReminderPrompt(): Promise<boolean> {
   try {
-    return (await readItem(SHOWN_KEY)) !== null;
-  } catch {
+    const shownAt = await (isIOS
+      ? AsyncStorage.getItem(SHOWN_KEY)
+      : SecureStore.getItemAsync(SHOWN_KEY));
+    return shownAt !== null;
+  } catch (error) {
     // 읽지 못하면 안 띄우는 쪽이 안전하다.
+    console.error("[reminder-prompt] 안내 기록 읽기 실패", error);
     return true;
   }
 }

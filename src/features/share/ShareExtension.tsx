@@ -25,7 +25,7 @@ import {
   type ReminderValue,
   toReminderAtIso,
 } from "@/features/link/reminder.utils";
-import { markReminderPromptPending } from "@/features/reminder-prompt/reminderPromptStorage";
+import { markReminderPromptPending } from "@/features/reminder-prompt/reminderPromptPending";
 import { createQueryClient } from "@/lib/queryClient";
 
 import { EntrySheet } from "./components/EntrySheet";
