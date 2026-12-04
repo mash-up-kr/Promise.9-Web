@@ -46,6 +46,9 @@ jest.mock("@shared/api", () => ({
 jest.mock("@/features/app-notice/reviewPrompt", () => ({
   requestReviewAfterSave: jest.fn().mockResolvedValue(false),
 }));
+jest.mock("@/features/share-guide/shareGuideStorage", () => ({
+  markShareGuidePending: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock("@/features/reminder-prompt/reminderDeliveryWarning", () => ({
   REMINDER_UNDELIVERABLE_MESSAGE:
     "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
@@ -61,6 +64,7 @@ import { encodeSharedUrl } from "@/constants/routes.constants";
 import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
 import { checkReminderDelivery } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
+import { markShareGuidePending } from "@/features/share-guide/shareGuideStorage";
 
 import { CreateLinkSheet } from "./CreateLinkSheet";
 
@@ -264,6 +268,28 @@ describe("CreateLinkSheet", () => {
     await pressSave();
 
     await waitFor(() => expect(requestReviewAfterSave).toHaveBeenCalled());
+  });
+
+  test("저장 성공 → 다음 실행의 공유 안내 대기를 기록한다", async () => {
+    jest.mocked(markShareGuidePending).mockClear();
+    await renderSheet();
+    await fillValidUrl();
+
+    await pressSave();
+
+    await waitFor(() => expect(markShareGuidePending).toHaveBeenCalledTimes(1));
+  });
+
+  test("저장 실패 → 공유 안내 대기를 기록하지 않는다", async () => {
+    jest.mocked(markShareGuidePending).mockClear();
+    mockPost.mockRejectedValueOnce(new Error("500"));
+    await renderSheet();
+    await fillValidUrl();
+
+    await pressSave();
+
+    await waitFor(() => expect(mockPost).toHaveBeenCalled());
+    expect(markShareGuidePending).not.toHaveBeenCalled();
   });
 
   test("리마인드를 켜고 저장하면 저장 뒤 푸시 안내를 요청한다", async () => {
@@ -545,6 +571,7 @@ describe("CreateLinkSheet", () => {
   });
 
   test("중복(errorCode 930003) → 중복 스낵바, 시트 유지, linkId 없으면(구버전 응답) '보기' 없음", async () => {
+    jest.mocked(markShareGuidePending).mockClear();
     const { ApiError } = jest.requireActual("@shared/api/errors");
     mockPost.mockRejectedValueOnce(
       new ApiError({
@@ -567,6 +594,7 @@ describe("CreateLinkSheet", () => {
     expect(await screen.findByText("이미 저장된 링크예요")).toBeTruthy();
     expect(screen.queryByText("보기")).toBeNull();
     expect(mockDispatch).not.toHaveBeenCalled();
+    expect(markShareGuidePending).not.toHaveBeenCalled();
   });
 
   // 시트가 떠 있는 채로 push 하면 iOS 는 상세가 투명 모달 시트 뒤에 쌓여 보이지 않는다.

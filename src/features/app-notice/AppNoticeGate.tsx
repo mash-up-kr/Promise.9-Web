@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useReminderPromptGate } from "@/features/reminder-prompt/useReminderPromptGate";
+import { useShareGuideGate } from "@/features/share-guide/useShareGuideGate";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 
 import { STORE_URL } from "./appNotice.constants";
@@ -17,7 +18,7 @@ interface AppNoticeGateProps {
 /**
  * 앱 실행 시의 안내를 한곳에서 띄운다 — 루트에 하나만 마운트한다(네이티브 전용).
  *
- * 한 번 실행에 하나만 띄운다: 강제 업데이트 > 리마인드 알림 안내 > 권장 업데이트. 띄울 게 없으면 아무것도 그리지 않는다. 후기 요청은 여기 있지 않다 — 저장을 끝낸 시점에
+ * 한 번 실행에 하나만 띄운다: 강제 업데이트 > 리마인드 알림 안내 > 권장 업데이트 > 공유 안내. 띄울 게 없으면 아무것도 그리지 않는다. 후기 요청은 여기 있지 않다 — 저장을 끝낸 시점에
  * 판단해 OS 리뷰 창을 띄운다(reviewPrompt.ts).
  */
 export function AppNoticeGate({ isVisible, isSignedIn }: AppNoticeGateProps) {
@@ -29,6 +30,14 @@ export function AppNoticeGate({ isVisible, isSignedIn }: AppNoticeGateProps) {
     isVisible: isVisible && isReady && kind !== "force" && isSignedIn,
   });
   const isReminderSkipped = !isSignedIn || reminderState === "skipped";
+  useShareGuideGate({
+    isEnabled:
+      isVisible &&
+      isReady &&
+      isSignedIn &&
+      kind === "none" &&
+      reminderState === "skipped",
+  });
 
   useEffect(
     function claimSlotForUpdate() {

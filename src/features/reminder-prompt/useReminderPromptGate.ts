@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import { isShareExtension, isWeb } from "@/constants/platform.constants";
 import { ROUTES } from "@/constants/routes.constants";
 import { claimNoticeSlot } from "@/features/app-notice/noticeSlot";
+import { SHEET_ROUTES } from "@/features/app-notice/sheetRoutes";
 import { isNotificationPermissionAskable } from "@/lib/notifications";
 
 import {
@@ -20,17 +21,6 @@ interface ReminderPromptInput {
   isPending: boolean;
   hasShown: boolean;
 }
-
-// _layout.tsx 에서 sheetScreenOptions 로 등록한 루트 시트 라우트. 닫히는 중인 iOS 네이티브 모달 위에
-// push 하면 새 시트가 그 뒤에 깔려서, 최상단이 시트가 아닐 때만 띄운다.
-const SHEET_ROUTES = [
-  "create-link",
-  "create-folder",
-  "edit-folder",
-  "move-links",
-  "app-install",
-  "notification-prompt",
-];
 
 // 훅이 루트 내비게이션 상태를 따라 갱신한다 — requestReminderPrompt 같은 훅 밖 호출이 읽는다.
 let isSheetOnTop = false;

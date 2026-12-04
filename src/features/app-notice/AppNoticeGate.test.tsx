@@ -19,6 +19,11 @@ jest.mock("@/features/reminder-prompt/reminderPromptStorage", () => ({
   markReminderPromptPending: jest.fn(),
 }));
 
+const mockShareGuideGate = jest.fn();
+jest.mock("@/features/share-guide/useShareGuideGate", () => ({
+  useShareGuideGate: (...a: unknown[]) => mockShareGuideGate(...a),
+}));
+
 jest.mock("@/utils/openExternalUrl", () => ({
   openExternalUrl: jest.fn().mockResolvedValue("opened"),
 }));
@@ -170,4 +175,46 @@ test("이번 실행에 다른 안내가 슬롯을 차지했으면 권장 업데�
   await waitFor(() => expect(mockPending).toHaveBeenCalled());
   await waitFor(() => expect(getNoticeSlotOwner()).toBe("tutorial"));
   expect(screen.queryByText("새 버전이 나왔어요")).not.toBeOnTheScreen();
+});
+
+function hasEnabledShareGuide() {
+  return mockShareGuideGate.mock.calls.some(([arg]) => arg.isEnabled === true);
+}
+
+test("업데이트가 없고 리마인드 안내도 없으면 공유 안내 게이트를 켠다", async () => {
+  mockManifest("1.2.0", "1.0.0");
+
+  await renderGate();
+
+  await waitFor(() => expect(hasEnabledShareGuide()).toBe(true));
+});
+
+test("권장 업데이트가 있으면 공유 안내 게이트를 켜지 않는다", async () => {
+  mockManifest("1.3.0", "1.0.0");
+
+  await renderGate();
+
+  await screen.findByText("새 버전이 나왔어요");
+  expect(hasEnabledShareGuide()).toBe(false);
+});
+
+test("로그아웃 상태면 공유 안내 게이트를 켜지 않는다", async () => {
+  mockManifest("1.2.0", "1.0.0");
+
+  await renderGate(true, false);
+
+  await waitFor(() => expect(axios.get).toHaveBeenCalled());
+  expect(hasEnabledShareGuide()).toBe(false);
+});
+
+test("리마인드 안내로 이동하는 실행에서는 공유 안내 게이트를 켜지 않는다", async () => {
+  mockManifest("1.2.0", "1.0.0");
+  mockPending.mockResolvedValue(true);
+
+  await renderGate();
+
+  await waitFor(() =>
+    expect(mockPush).toHaveBeenCalledWith(ROUTES.NOTIFICATION_PROMPT),
+  );
+  expect(hasEnabledShareGuide()).toBe(false);
 });
