@@ -41,7 +41,7 @@ import {
   ROUTES,
 } from "@/constants/routes.constants";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { shareUrl } from "@/utils/share";
+import { COPY_FAILED_MESSAGE, shareUrl } from "@/utils/share";
 import { SYSTEM_FOLDERS, TRASH_FOLDER } from "./archive.constants";
 import type { LinkSortOption } from "./archive.types";
 import { isFolderRouteId, toLinkListParams } from "./archive.utils";
@@ -118,14 +118,17 @@ export function ArchiveDetailScreen() {
 
   const handleShare = async (linkId: number) => {
     const detailQuery = linkQueries.detail(String(linkId));
+    // 받기 전이어도 주소를 기다리지 않고 넘겨야 제스처와 같은 태스크에서 공유·복사를 시작한다.
+    const url =
+      queryClient.getQueryData(detailQuery.queryKey)?.url ??
+      queryClient.fetchQuery(detailQuery).then((detail) => detail.url);
     try {
-      const cached = queryClient.getQueryData(detailQuery.queryKey);
-      // 캐시에 있으면 await 없이 곧바로 공유를 시작한다(제스처와 같은 태스크).
-      const result = await (cached
-        ? shareUrl(cached.url)
-        : queryClient.fetchQuery(detailQuery).then(({ url }) => shareUrl(url)));
+      const result = await shareUrl(url);
       if (result === "copied") {
         show({ message: "링크 주소를 복사했어요." });
+      }
+      if (result === "copy-failed") {
+        show({ message: COPY_FAILED_MESSAGE });
       }
     } catch {
       show({ message: "링크를 공유하지 못했어요. 다시 시도해주세요." });

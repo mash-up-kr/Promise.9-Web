@@ -53,7 +53,10 @@ jest.mock("expo-router", () => ({
   }),
 }));
 
-jest.mock("@/utils/share", () => ({ shareUrl: jest.fn() }));
+jest.mock("@/utils/share", () => ({
+  ...jest.requireActual("@/utils/share"),
+  shareUrl: jest.fn(),
+}));
 jest.mock("@/lib/notifications", () => ({
   requestNotificationPermissionOnce: jest.fn(),
 }));
@@ -501,6 +504,17 @@ describe("LinkDetailScreen", () => {
     await user.press(screen.getByLabelText("mock-share"));
     expect(share.shareUrl).toHaveBeenCalledWith(mockLinkDetail.url);
     expect(await screen.findByText("링크가 복사됐어요")).toBeOnTheScreen();
+  });
+
+  test("링크 공유 → 복사하지 못하면 복사 실패를 알린다", async () => {
+    (share.shareUrl as jest.Mock).mockResolvedValue("copy-failed");
+    const user = userEvent.setup();
+    await renderScreen();
+    await user.press(screen.getByLabelText("mock-share"));
+    expect(
+      await screen.findByText("링크를 복사하지 못했어요. 다시 시도해주세요."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText("링크가 복사됐어요")).toBeNull();
   });
 
   test("폴더 이동 → move-links 라우트로 이동한다", async () => {
