@@ -9,7 +9,11 @@ import {
 } from "@/features/app-notice/noticeSlot";
 
 import { hasUsedShareExtension } from "./shareExtensionUsage";
-import { hasShownShareGuide, isShareGuidePending } from "./shareGuideStorage";
+import {
+  hasMarkedShareGuidePendingThisRuntime,
+  hasShownShareGuide,
+  isShareGuidePending,
+} from "./shareGuideStorage";
 import {
   resetShareGuideGateForTest,
   shouldOpenShareGuide,
@@ -33,6 +37,7 @@ jest.mock("expo-router", () => ({
 jest.mock("./shareGuideStorage", () => ({
   isShareGuidePending: jest.fn(),
   hasShownShareGuide: jest.fn(),
+  hasMarkedShareGuidePendingThisRuntime: jest.fn(),
 }));
 jest.mock("./shareExtensionUsage", () => ({
   hasUsedShareExtension: jest.fn(),
@@ -40,6 +45,8 @@ jest.mock("./shareExtensionUsage", () => ({
 
 const mockPending = isShareGuidePending as jest.Mock;
 const mockShown = hasShownShareGuide as jest.Mock;
+const mockMarkedThisRuntime =
+  hasMarkedShareGuidePendingThisRuntime as jest.Mock;
 const mockUsed = hasUsedShareExtension as jest.Mock;
 
 beforeEach(() => {
@@ -52,6 +59,7 @@ beforeEach(() => {
   mockPending.mockResolvedValue(true);
   mockShown.mockResolvedValue(false);
   mockUsed.mockResolvedValue(false);
+  mockMarkedThisRuntime.mockReturnValue(false);
 });
 
 afterEach(() => {
@@ -92,6 +100,15 @@ describe("useShareGuideGate", () => {
 
   it("공유 확장을 쓴 기록이 있으면 띄우지 않는다", async () => {
     mockUsed.mockResolvedValue(true);
+    await renderHook(() => useShareGuideGate({ isEnabled: true }));
+
+    await act(async () => {});
+
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("이번 런타임에 대기를 남겼으면 띄우지 않는다", async () => {
+    mockMarkedThisRuntime.mockReturnValue(true);
     await renderHook(() => useShareGuideGate({ isEnabled: true }));
 
     await act(async () => {});

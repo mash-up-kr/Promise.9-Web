@@ -7,7 +7,11 @@ import { claimNoticeSlot } from "@/features/app-notice/noticeSlot";
 import { SHEET_ROUTES } from "@/features/app-notice/sheetRoutes";
 
 import { hasUsedShareExtension } from "./shareExtensionUsage";
-import { hasShownShareGuide, isShareGuidePending } from "./shareGuideStorage";
+import {
+  hasMarkedShareGuidePendingThisRuntime,
+  hasShownShareGuide,
+  isShareGuidePending,
+} from "./shareGuideStorage";
 
 interface ShareGuideInput {
   isPending: boolean;
@@ -33,7 +37,9 @@ async function openShareGuideIfNeeded() {
       hasShownShareGuide(),
       hasUsedShareExtension(),
     ]);
+    // 판정 대기 중에 저장해 대기가 생긴 실행이면 다음 실행으로 미룬다.
     if (
+      !hasMarkedShareGuidePendingThisRuntime() &&
       shouldOpenShareGuide({ isPending, hasShown, hasUsedExtension }) &&
       claimNoticeSlot("shareGuide")
     ) {

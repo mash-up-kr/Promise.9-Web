@@ -16,6 +16,7 @@ jest.mock("expo-secure-store", () => ({
 }));
 
 import {
+  hasMarkedShareGuidePendingThisRuntime,
   hasShownShareGuide,
   isShareGuidePending,
   markShareGuidePending,
@@ -42,6 +43,14 @@ describe("shareGuideStorage", () => {
       },
     );
     jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("대기를 남기면 이번 런타임에 남겼다고 기억한다", async () => {
+    expect(hasMarkedShareGuidePendingThisRuntime()).toBe(false);
+
+    await markShareGuidePending();
+
+    expect(hasMarkedShareGuidePendingThisRuntime()).toBe(true);
   });
 
   afterEach(() => {

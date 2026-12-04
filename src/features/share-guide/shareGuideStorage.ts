@@ -31,7 +31,17 @@ async function has(key: string, fallback: boolean): Promise<boolean> {
   }
 }
 
-export const markShareGuidePending = () => write(PENDING_KEY);
+let hasMarkedPendingThisRuntime = false;
+
+// 같은 실행에서 저장한 직후엔 안내를 띄우지 않는다 — 안내는 다음 실행부터다.
+export function hasMarkedShareGuidePendingThisRuntime(): boolean {
+  return hasMarkedPendingThisRuntime;
+}
+
+export function markShareGuidePending() {
+  hasMarkedPendingThisRuntime = true;
+  return write(PENDING_KEY);
+}
 
 // 읽지 못하면 안 띄우는 쪽이 안전하다.
 export const isShareGuidePending = () => has(PENDING_KEY, false);
