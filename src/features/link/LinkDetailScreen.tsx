@@ -44,7 +44,7 @@ import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPro
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { formatCalendarDate } from "@/utils/format";
 import { openExternalUrl } from "@/utils/openExternalUrl";
-import { shareUrl } from "@/utils/share";
+import { COPY_FAILED_MESSAGE, shareUrl } from "@/utils/share";
 
 import { AiSummarySection } from "./components/AiSummarySection";
 import { FolderBadge } from "./components/FolderBadge";
@@ -250,6 +250,7 @@ function LinkDetailContent() {
   const handleShare = async () => {
     const result = await shareUrl(linkDetail.url);
     if (result === "copied") show({ message: "링크가 복사됐어요" });
+    if (result === "copy-failed") show({ message: COPY_FAILED_MESSAGE });
   };
 
   const openOriginal = async () => {

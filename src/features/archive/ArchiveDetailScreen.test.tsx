@@ -9,6 +9,7 @@ jest.mock("@shared/api", () => ({
 
 const mockShareUrl = jest.fn();
 jest.mock("@/utils/share", () => ({
+  ...jest.requireActual("@/utils/share"),
   shareUrl: (...args: unknown[]) => mockShareUrl(...args),
 }));
 
@@ -19,6 +20,7 @@ import {
   fireEvent,
   render,
   screen,
+  userEvent,
   waitFor,
 } from "@testing-library/react-native";
 
@@ -473,31 +475,33 @@ describe("ArchiveDetailScreen 링크 컨텍스트 메뉴", () => {
   });
 
   // 목록 응답엔 원문 url 이 없어 상세를 따로 조회한다.
+  const detailResponse = {
+    data: {
+      success: true,
+      data: {
+        linkId: 42,
+        url: "https://toss.tech/article/1",
+        folder: null,
+        thumbnailUrl: null,
+        title: "제목",
+        source: "toss.tech",
+        publishedAt: null,
+        savedAt: "2026-07-13T00:00:00.000Z",
+        isFavorite: false,
+        viewedAt: null,
+        processingStatus: "SUCCESS",
+        aiSummary: null,
+        tags: [],
+        memo: null,
+        relatedLinks: [],
+      },
+    },
+  };
+
   const mockDetailGet = () =>
     mockGet.mockImplementation((url: string) =>
       url === "/links/42"
-        ? Promise.resolve({
-            data: {
-              success: true,
-              data: {
-                linkId: 42,
-                url: "https://toss.tech/article/1",
-                folder: null,
-                thumbnailUrl: null,
-                title: "제목",
-                source: "toss.tech",
-                publishedAt: null,
-                savedAt: "2026-07-13T00:00:00.000Z",
-                isFavorite: false,
-                viewedAt: null,
-                processingStatus: "SUCCESS",
-                aiSummary: null,
-                tags: [],
-                memo: null,
-                relatedLinks: [],
-              },
-            },
-          })
+        ? Promise.resolve(detailResponse)
         : Promise.resolve(linksResponse([sampleLink])),
     );
 
@@ -558,6 +562,67 @@ describe("ArchiveDetailScreen 링크 컨텍스트 메뉴", () => {
 
     expect(
       await screen.findByText("링크 주소를 복사했어요."),
+    ).toBeOnTheScreen();
+  });
+
+  test("복사하지 못했으면 복사 실패를 알린다", async () => {
+    mockShareUrl.mockResolvedValue("copy-failed");
+    mockDetailGet();
+
+    await renderScreen();
+    await openContextMenu();
+    const dismiss = captureDismiss();
+    await userEvent.setup().press(screen.getByText("링크 공유"));
+    await act(async () => dismiss());
+
+    expect(
+      await screen.findByText("링크를 복사하지 못했어요. 다시 시도해주세요."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText("링크 주소를 복사했어요.")).toBeNull();
+  });
+
+  // 사파리는 요청 응답 뒤의 공유·복사를 막아, 주소를 받기 전이어도 누른 즉시 공유를 시작한다.
+  test("원문 URL 을 받기 전에 누르면 응답을 기다리지 않고 공유를 시작한다", async () => {
+    let resolveDetail: (value: unknown) => void = () => {};
+    mockGet.mockImplementation((url: string) =>
+      url === "/links/42"
+        ? new Promise((resolve) => {
+            resolveDetail = resolve;
+          })
+        : Promise.resolve(linksResponse([sampleLink])),
+    );
+
+    await renderScreen();
+    await openContextMenu();
+    const dismiss = captureDismiss();
+    await userEvent.setup().press(screen.getByText("링크 공유"));
+    await act(async () => dismiss());
+
+    expect(mockShareUrl).toHaveBeenCalledTimes(1);
+    const [pendingUrl] = mockShareUrl.mock.calls[0];
+    await act(async () => resolveDetail(detailResponse));
+    await expect(pendingUrl).resolves.toBe("https://toss.tech/article/1");
+  });
+
+  test("원문 URL 을 받지 못하면 공유 실패를 알린다", async () => {
+    mockShareUrl.mockImplementation(async (url: unknown) => {
+      await url;
+      return "copied";
+    });
+    mockGet.mockImplementation((url: string) =>
+      url === "/links/42"
+        ? Promise.reject(new Error("network"))
+        : Promise.resolve(linksResponse([sampleLink])),
+    );
+
+    await renderScreen();
+    await openContextMenu();
+    const dismiss = captureDismiss();
+    await userEvent.setup().press(screen.getByText("링크 공유"));
+    await act(async () => dismiss());
+
+    expect(
+      await screen.findByText("링크를 공유하지 못했어요. 다시 시도해주세요."),
     ).toBeOnTheScreen();
   });
 });
