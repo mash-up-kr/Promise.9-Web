@@ -30,7 +30,11 @@ import {
 } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { isWeb } from "@/constants/platform.constants";
-import { decodeSharedUrl, linkDetailHref } from "@/constants/routes.constants";
+import {
+  decodeSharedUrl,
+  linkDetailHref,
+  ROUTES,
+} from "@/constants/routes.constants";
 import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
 import { FolderChipList } from "@/features/link/components/FolderChipList";
 import { LinkPreviewCard } from "@/features/link/components/LinkPreviewCard";
@@ -46,7 +50,12 @@ import {
   isPastReminder,
   toReminderAtIso,
 } from "@/features/link/reminder.utils";
-import { requestNotificationPermissionOnce } from "@/lib/notifications";
+import {
+  checkReminderDelivery,
+  REMINDER_UNDELIVERABLE_MESSAGE,
+  type ReminderDeliveryStatus,
+} from "@/features/reminder-prompt/reminderDeliveryWarning";
+import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 
 // 시안: 저장 완료·중복 스낵바는 자동 dismiss 를 4초 뒤로 늦춘다(Snackbar 기본 2.5초와 다르다).
 const SAVE_SNACKBAR_DURATION = 4000;
@@ -107,9 +116,6 @@ export function CreateLinkSheet() {
         });
         return;
       }
-      if (values.reminder) {
-        requestNotificationPermissionOnce();
-      }
       createLinkMutation.mutate(
         {
           url: parsedUrl.data,
@@ -119,15 +125,32 @@ export function CreateLinkSheet() {
         },
         {
           onSuccess: (created) => {
-            show({
-              ...snackbarPresets.success("링크를 저장했어요", () =>
-                navigateFromSheet(linkDetailHref(String(created.linkId))),
-              ),
-              duration: SAVE_SNACKBAR_DURATION,
-            });
+            // 알림 수신 상태 조회가 시트 닫힘·저장 잠금을 붙들지 않게 스낵바만 그 결과를 기다린다.
             dismiss();
+            if (values.reminder) requestReminderPrompt();
             // 저장을 끝낸 직후가 후기를 물어볼 유일한 자연스러운 시점이다 — 조건은 그쪽이 판단한다.
             requestReviewAfterSave();
+            (values.reminder
+              ? checkReminderDelivery()
+              : Promise.resolve<ReminderDeliveryStatus>("deliverable")
+            ).then((status) => {
+              // 곧 뜰 알림 안내 시트의 버튼을 가리지 않게 저장 스낵바를 생략한다.
+              if (status === "promptComing") return;
+              show({
+                ...(status === "undeliverable"
+                  ? {
+                      message: REMINDER_UNDELIVERABLE_MESSAGE,
+                      action: {
+                        label: "설정",
+                        onPress: () => navigateFromSheet(ROUTES.SETTINGS),
+                      },
+                    }
+                  : snackbarPresets.success("링크를 저장했어요", () =>
+                      navigateFromSheet(linkDetailHref(String(created.linkId))),
+                    )),
+                duration: SAVE_SNACKBAR_DURATION,
+              });
+            });
           },
           onError: (error) => {
             if (isAlreadySavedLinkError(error)) {

@@ -58,3 +58,28 @@ test("review 블록이 깨져 있으면 후기 요청을 끄고 업데이트 기
 test("review 블록이 없으면 undefined — 앱 기본값으로 동작한다", () => {
   expect(appReleaseSchema.parse(VALID).review).toBeUndefined();
 });
+
+test("notificationPrompt.iosSingleButton 을 읽는다", () => {
+  expect(
+    appReleaseSchema.parse({
+      ...VALID,
+      notificationPrompt: { iosSingleButton: true },
+    }).notificationPrompt,
+  ).toEqual({ iosSingleButton: true });
+});
+
+// 이 블록이 깨져도 업데이트 기준은 그대로 읽혀야 한다.
+test.each([
+  ["타입 오류", { iosSingleButton: "yes" }],
+  ["객체가 아님", "yes"],
+])("notificationPrompt 가 깨져 있으면(%s) 무시하고 나머지는 그대로 읽는다", (_name, notificationPrompt) => {
+  const parsed = appReleaseSchema.parse({ ...VALID, notificationPrompt });
+
+  expect(parsed.notificationPrompt).toBeUndefined();
+  expect(parsed.ios).toEqual(VALID.ios);
+  expect(parsed.android).toEqual(VALID.android);
+});
+
+test("notificationPrompt 가 없으면 undefined", () => {
+  expect(appReleaseSchema.parse(VALID).notificationPrompt).toBeUndefined();
+});

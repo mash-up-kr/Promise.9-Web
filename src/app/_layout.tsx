@@ -46,8 +46,8 @@ const transparentBackgroundTheme = {
   colors: { ...DefaultTheme.colors, background: "transparent" },
 };
 
-// 오버레이 라우트(create-link · create-folder · edit-folder · move-links · app-install) 공통 옵션 —
-// 전 OS 투명 모달로 연다. 그 위에 무엇을 그릴지는 화면이 정한다: create-link·move-links·app-install 은
+// 오버레이 라우트(create-link · create-folder · edit-folder · move-links · app-install · notification-prompt) 공통 옵션 —
+// 전 OS 투명 모달로 연다. 그 위에 무엇을 그릴지는 화면이 정한다: create-link·move-links·app-install·notification-prompt 는
 // gorhom 바텀시트(backdrop·그래버·detent·키보드까지 그린다), 폴더 생성·편집은 화면 중앙 카드.
 const sheetScreenOptions = {
   presentation: "transparentModal" as const,
@@ -147,6 +147,10 @@ export default function RootLayout() {
                               name="app-install"
                               options={sheetScreenOptions}
                             />
+                            <Stack.Screen
+                              name="notification-prompt"
+                              options={sheetScreenOptions}
+                            />
                             <Stack.Screen name="link/[id]" />
                             <Stack.Screen name="archive/[id]" />
                             <Stack.Screen name="search" />
@@ -182,7 +186,12 @@ export default function RootLayout() {
               {/* 업데이트 안내 — 스토어가 있는 네이티브에서만, 로그인 여부와 무관하게 띄운다.
                 자체 Modal 로 그려 화면 폭 제한(위 View) 밖에 두며, 스플래시 오버레이보다 위에
                 뜨므로 스플래시가 걷힌 뒤에 보인다(기준 조회는 그 전에 시작한다). */}
-              {!isWeb && <AppNoticeGate isVisible={splashPhase === "hidden"} />}
+              {!isWeb && (
+                <AppNoticeGate
+                  isVisible={splashPhase === "hidden"}
+                  isSignedIn={authStatus === "authenticated"}
+                />
+              )}
             </KeyboardProvider>
           </SafeAreaProvider>
           {isSplashEnabled && splashPhase !== "hidden" && (

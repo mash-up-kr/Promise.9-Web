@@ -25,7 +25,9 @@ export const notificationQueries = {
 
 export const requestNotificationPermission = getDeviceNotificationPermission;
 
-export async function requestNotificationPermissionOnce(): Promise<void> {}
+export async function isNotificationPermissionAskable(): Promise<boolean> {
+  return false;
+}
 
 export async function openNotificationSettings(): Promise<void> {}
 

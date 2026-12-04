@@ -36,8 +36,12 @@ import {
   moveLinksHref,
   ROUTES,
 } from "@/constants/routes.constants";
+import {
+  checkReminderDelivery,
+  REMINDER_UNDELIVERABLE_MESSAGE,
+} from "@/features/reminder-prompt/reminderDeliveryWarning";
+import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { requestNotificationPermissionOnce } from "@/lib/notifications";
 import { formatCalendarDate } from "@/utils/format";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import { COPY_FAILED_MESSAGE, shareUrl } from "@/utils/share";
@@ -135,7 +139,8 @@ function LinkDetailContent() {
   const { mutateAsync: deleteLink } = useDeleteLinkMutation();
   // 변경 시점 저장(추천안): 이탈 이벤트(뒤로가기·홈·강제종료 등)에 의존하지 않아 유실이 없고,
   // 폴더 이동(MoveLinksSheet)의 "동작 시점 저장"과도 일관된다. 상세: plan/task/task-server-integration.md.
-  const { mutate: updateLink } = useUpdateLinkMutation();
+  const { mutate: updateLink, mutateAsync: updateLinkAsync } =
+    useUpdateLinkMutation();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isLinkConfirmOpen, setIsLinkConfirmOpen] = useState(false);
 
@@ -184,12 +189,11 @@ function LinkDetailContent() {
       });
       return;
     }
-    if (next) {
-      requestNotificationPermissionOnce();
-    }
     const prev = field.value;
+    const isNewlySet = prev == null && next != null;
     field.onChange(next);
-    updateLink(
+    // 호출별 onSuccess 는 화면을 떠나거나 다음 수정이 이어지면 버려져서, 안내 요청은 결과 promise 에 잇는다.
+    updateLinkAsync(
       {
         linkId: linkDetail.linkId,
         reminderAt: next ? toReminderAtIso(next) : null,
@@ -200,7 +204,21 @@ function LinkDetailContent() {
           show({ message: "리마인드를 변경하지 못했어요. 다시 시도해주세요." });
         },
       },
-    );
+    )
+      .then(async () => {
+        if (!isNewlySet) return;
+        requestReminderPrompt();
+        if ((await checkReminderDelivery()) === "undeliverable") {
+          show({
+            message: REMINDER_UNDELIVERABLE_MESSAGE,
+            action: {
+              label: "설정",
+              onPress: () => router.push(ROUTES.SETTINGS),
+            },
+          });
+        }
+      })
+      .catch((error) => console.error("[reminder] 리마인드 저장 실패", error));
   };
 
   // 미분류 "폴더선택" → 폴더 선택 시트(타이틀 "폴더 선택")

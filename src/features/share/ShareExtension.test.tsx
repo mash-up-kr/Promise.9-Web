@@ -3,6 +3,9 @@ jest.mock(
   "react-native-safe-area-context",
   () => require("react-native-safe-area-context/jest/mock").default,
 );
+jest.mock("@/features/reminder-prompt/reminderPromptPending", () => ({
+  markReminderPromptPending: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock("expo-share-extension", () => ({
   close: jest.fn(),
   openHostApp: jest.fn(),
@@ -60,6 +63,7 @@ import { AccessibilityInfo } from "react-native";
 
 import { encodeSharedUrl } from "@/constants/routes.constants";
 
+import { markReminderPromptPending } from "@/features/reminder-prompt/reminderPromptPending";
 import { ShareExtension } from "./ShareExtension";
 
 const mockPost = apiClient.post as jest.Mock;
@@ -873,4 +877,50 @@ test("URL 이 없는 공유에서 '앱에서 직접 입력' 을 누르면 인앱
 
   expect(openHostApp).toHaveBeenCalledWith("create-link");
   expect(mockPost).not.toHaveBeenCalled();
+});
+
+test("리마인드를 켜고 저장에 성공하면 푸시 안내를 대기로 남긴다", async () => {
+  mockPost.mockResolvedValue({ data: { success: true, data: { linkId: 1 } } });
+  await render(<ShareExtension url="https://toss.tech/a" />);
+  const user = userEvent.setup();
+
+  await user.press(await screen.findByLabelText("리마인드"));
+  await user.press(screen.getByText("저장"));
+
+  await screen.findByText("링크 저장을 완료했어요");
+  expect(markReminderPromptPending).toHaveBeenCalledTimes(1);
+});
+
+test("리마인드 없이 저장하면 푸시 안내를 대기로 남기지 않는다", async () => {
+  mockPost.mockResolvedValue({ data: { success: true, data: { linkId: 1 } } });
+  await render(<ShareExtension url="https://toss.tech/a" />);
+
+  await userEvent.setup().press(await screen.findByText("저장"));
+
+  await screen.findByText("링크 저장을 완료했어요");
+  expect(markReminderPromptPending).not.toHaveBeenCalled();
+});
+
+test("리마인드를 켜도 중복 저장이면 푸시 안내를 대기로 남기지 않는다", async () => {
+  mockPost.mockRejectedValue(duplicateError(77));
+  await render(<ShareExtension url="https://toss.tech/a" />);
+  const user = userEvent.setup();
+
+  await user.press(await screen.findByLabelText("리마인드"));
+  await user.press(screen.getByText("저장"));
+
+  await screen.findByText("이미 저장된 링크예요");
+  expect(markReminderPromptPending).not.toHaveBeenCalled();
+});
+
+test("리마인드를 켜도 저장에 실패하면 푸시 안내를 대기로 남기지 않는다", async () => {
+  mockPost.mockRejectedValue(new Error("network"));
+  await render(<ShareExtension url="https://toss.tech/a" />);
+  const user = userEvent.setup();
+
+  await user.press(await screen.findByLabelText("리마인드"));
+  await user.press(screen.getByText("저장"));
+
+  await waitFor(() => expect(mockPost).toHaveBeenCalled());
+  expect(markReminderPromptPending).not.toHaveBeenCalled();
 });
