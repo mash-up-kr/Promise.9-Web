@@ -10,7 +10,7 @@ import { StyleSheet } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
-import { checkReminderUndeliverable } from "@/features/reminder-prompt/reminderDeliveryWarning";
+import { checkReminderDelivery } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import * as share from "@/utils/share";
@@ -59,7 +59,7 @@ jest.mock("@/utils/share", () => ({ shareUrl: jest.fn() }));
 jest.mock("@/features/reminder-prompt/reminderDeliveryWarning", () => ({
   REMINDER_UNDELIVERABLE_MESSAGE:
     "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
-  checkReminderUndeliverable: jest.fn().mockResolvedValue(false),
+  checkReminderDelivery: jest.fn().mockResolvedValue("deliverable"),
 }));
 jest.mock("@/features/reminder-prompt/useReminderPromptGate", () => ({
   requestReminderPrompt: jest.fn().mockResolvedValue(undefined),
@@ -490,7 +490,7 @@ describe("LinkDetailScreen", () => {
   });
 
   test("리마인드를 새로 켰는데 알림이 모두 꺼져 있으면 경고하고 '설정'으로 이동한다", async () => {
-    jest.mocked(checkReminderUndeliverable).mockResolvedValueOnce(true);
+    jest.mocked(checkReminderDelivery).mockResolvedValueOnce("undeliverable");
     mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
     const user = userEvent.setup();
     await renderScreen();
@@ -510,7 +510,7 @@ describe("LinkDetailScreen", () => {
 
   test("리마인드 날짜만 바꾸면 안내도 경고도 없다", async () => {
     jest.mocked(requestReminderPrompt).mockClear();
-    jest.mocked(checkReminderUndeliverable).mockClear();
+    jest.mocked(checkReminderDelivery).mockClear();
     mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
     mockDetailData.current = {
       ...mockLinkDetail,
@@ -523,7 +523,7 @@ describe("LinkDetailScreen", () => {
 
     expect(mockUpdate).toHaveBeenCalled();
     expect(requestReminderPrompt).not.toHaveBeenCalled();
-    expect(checkReminderUndeliverable).not.toHaveBeenCalled();
+    expect(checkReminderDelivery).not.toHaveBeenCalled();
   });
 
   test("리마인드 저장이 실패하면 푸시 안내를 요청하지 않는다", async () => {

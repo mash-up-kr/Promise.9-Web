@@ -37,7 +37,7 @@ import {
   ROUTES,
 } from "@/constants/routes.constants";
 import {
-  checkReminderUndeliverable,
+  checkReminderDelivery,
   REMINDER_UNDELIVERABLE_MESSAGE,
 } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
@@ -200,7 +200,7 @@ function LinkDetailContent() {
         onSuccess: async () => {
           if (!isNewlySet) return;
           requestReminderPrompt();
-          if (await checkReminderUndeliverable()) {
+          if ((await checkReminderDelivery()) === "undeliverable") {
             show({
               message: REMINDER_UNDELIVERABLE_MESSAGE,
               action: {

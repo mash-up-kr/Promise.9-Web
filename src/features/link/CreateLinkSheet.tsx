@@ -51,8 +51,9 @@ import {
   toReminderAtIso,
 } from "@/features/link/reminder.utils";
 import {
-  checkReminderUndeliverable,
+  checkReminderDelivery,
   REMINDER_UNDELIVERABLE_MESSAGE,
+  type ReminderDeliveryStatus,
 } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 
@@ -130,11 +131,13 @@ export function CreateLinkSheet() {
             // 저장을 끝낸 직후가 후기를 물어볼 유일한 자연스러운 시점이다 — 조건은 그쪽이 판단한다.
             requestReviewAfterSave();
             (values.reminder
-              ? checkReminderUndeliverable()
-              : Promise.resolve(false)
-            ).then((isUndeliverable) =>
+              ? checkReminderDelivery()
+              : Promise.resolve<ReminderDeliveryStatus>("deliverable")
+            ).then((status) => {
+              // 곧 뜰 알림 안내 시트의 버튼을 가리지 않게 저장 스낵바를 생략한다.
+              if (status === "promptComing") return;
               show({
-                ...(isUndeliverable
+                ...(status === "undeliverable"
                   ? {
                       message: REMINDER_UNDELIVERABLE_MESSAGE,
                       action: {
@@ -146,8 +149,8 @@ export function CreateLinkSheet() {
                       navigateFromSheet(linkDetailHref(String(created.linkId))),
                     )),
                 duration: SAVE_SNACKBAR_DURATION,
-              }),
-            );
+              });
+            });
           },
           onError: (error) => {
             if (isAlreadySavedLinkError(error)) {

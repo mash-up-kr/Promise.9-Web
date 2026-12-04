@@ -1,6 +1,7 @@
 import type { AnalyticsInput } from "@shared/analytics/analytics.events";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -48,7 +49,7 @@ jest.mock("@/features/app-notice/reviewPrompt", () => ({
 jest.mock("@/features/reminder-prompt/reminderDeliveryWarning", () => ({
   REMINDER_UNDELIVERABLE_MESSAGE:
     "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
-  checkReminderUndeliverable: jest.fn().mockResolvedValue(false),
+  checkReminderDelivery: jest.fn().mockResolvedValue("deliverable"),
 }));
 jest.mock("@/features/reminder-prompt/useReminderPromptGate", () => ({
   requestReminderPrompt: jest.fn().mockResolvedValue(undefined),
@@ -58,7 +59,7 @@ import { apiClient } from "@shared/api";
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 import { encodeSharedUrl } from "@/constants/routes.constants";
 import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
-import { checkReminderUndeliverable } from "@/features/reminder-prompt/reminderDeliveryWarning";
+import { checkReminderDelivery } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 
 import { CreateLinkSheet } from "./CreateLinkSheet";
@@ -279,7 +280,7 @@ describe("CreateLinkSheet", () => {
   });
 
   test("리마인드를 켜고 저장했는데 알림이 모두 꺼져 있으면 경고하고 '설정'으로 이동한다", async () => {
-    jest.mocked(checkReminderUndeliverable).mockResolvedValueOnce(true);
+    jest.mocked(checkReminderDelivery).mockResolvedValueOnce("undeliverable");
     await renderSheet();
     await fillValidUrl();
     const user = userEvent.setup();
@@ -297,9 +298,27 @@ describe("CreateLinkSheet", () => {
     expect(mockPush).toHaveBeenCalledWith("/settings");
   });
 
+  test("리마인드를 켜고 저장해 알림 안내 시트가 뜰 차례면 저장 스낵바를 띄우지 않는다", async () => {
+    jest.mocked(checkReminderDelivery).mockResolvedValueOnce("promptComing");
+    await renderSheet();
+    await fillValidUrl();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole("switch"));
+
+    await pressSave();
+
+    await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+    await waitFor(() => expect(checkReminderDelivery).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByText("링크를 저장했어요")).toBeNull();
+    expect(
+      screen.queryByText("알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요"),
+    ).toBeNull();
+  });
+
   test("수신 상태 확인이 끝나지 않아도 시트는 바로 닫히고 저장은 한 번만 간다", async () => {
     jest
-      .mocked(checkReminderUndeliverable)
+      .mocked(checkReminderDelivery)
       .mockReturnValueOnce(new Promise(() => {}));
     mockDispatch.mockClear();
     mockPost.mockClear();
@@ -316,14 +335,14 @@ describe("CreateLinkSheet", () => {
   });
 
   test("리마인드 없이 저장하면 알림 수신 상태를 확인하지 않는다", async () => {
-    jest.mocked(checkReminderUndeliverable).mockClear();
+    jest.mocked(checkReminderDelivery).mockClear();
     await renderSheet();
     await fillValidUrl();
 
     await pressSave();
 
     await screen.findByText("링크를 저장했어요");
-    expect(checkReminderUndeliverable).not.toHaveBeenCalled();
+    expect(checkReminderDelivery).not.toHaveBeenCalled();
   });
 
   test("리마인드 없이 저장하면 푸시 안내를 요청하지 않는다", async () => {

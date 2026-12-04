@@ -29,7 +29,7 @@ import {
 import { queryClient } from "@/lib/queryClient";
 
 import {
-  checkReminderUndeliverable,
+  checkReminderDelivery,
   isReminderUndeliverable,
 } from "./reminderDeliveryWarning";
 import { hasShownReminderPrompt } from "./reminderPromptStorage";
@@ -121,16 +121,16 @@ describe("isReminderUndeliverable", () => {
   });
 });
 
-describe("checkReminderUndeliverable", () => {
+describe("checkReminderDelivery", () => {
   afterEach(() => jest.useRealTimers());
 
-  test("안드로이드 13+ 에서 묻기 전이라 denied 여도 안내가 곧 물을 수 있으면 경고하지 않는다", async () => {
+  test("안드로이드 13+ 에서 묻기 전이라 denied 여도 안내가 곧 물을 수 있으면 안내 차례로 본다", async () => {
     jest.mocked(getDeviceNotificationPermission).mockResolvedValue("denied");
     jest.mocked(isNotificationPermissionAskable).mockResolvedValueOnce(true);
     jest
       .mocked(queryClient.ensureQueryData)
       .mockResolvedValue({ push: true, email: false });
-    await expect(checkReminderUndeliverable()).resolves.toBe(false);
+    await expect(checkReminderDelivery()).resolves.toBe("promptComing");
   });
 
   test("권한과 설정을 읽어 판정한다", async () => {
@@ -138,19 +138,27 @@ describe("checkReminderUndeliverable", () => {
     jest
       .mocked(queryClient.ensureQueryData)
       .mockResolvedValue({ push: true, email: false });
-    await expect(checkReminderUndeliverable()).resolves.toBe(true);
+    await expect(checkReminderDelivery()).resolves.toBe("undeliverable");
   });
 
-  test("설정을 못 읽으면 경고 없이 false", async () => {
+  test("권한이 이미 허용돼 푸시를 받으면 안내 차례가 아니고 수신 가능", async () => {
+    jest.mocked(getDeviceNotificationPermission).mockResolvedValue("granted");
+    jest
+      .mocked(queryClient.ensureQueryData)
+      .mockResolvedValue({ push: true, email: false });
+    await expect(checkReminderDelivery()).resolves.toBe("deliverable");
+  });
+
+  test("설정을 못 읽으면 경고 없이 수신 가능으로 본다", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     jest.mocked(getDeviceNotificationPermission).mockResolvedValue("denied");
     jest
       .mocked(queryClient.ensureQueryData)
       .mockRejectedValue(new Error("network"));
-    await expect(checkReminderUndeliverable()).resolves.toBe(false);
+    await expect(checkReminderDelivery()).resolves.toBe("deliverable");
   });
 
-  test("권장 업데이트가 슬롯을 차지했으면 물을 수 있고 안내 전이어도 email 이 꺼져 있으면 true", async () => {
+  test("권장 업데이트가 슬롯을 차지했으면 물을 수 있고 안내 전이어도 email 이 꺼져 있으면 수신 불가", async () => {
     claimNoticeSlot("recommendedUpdate");
     jest
       .mocked(getDeviceNotificationPermission)
@@ -159,10 +167,10 @@ describe("checkReminderUndeliverable", () => {
     jest
       .mocked(queryClient.ensureQueryData)
       .mockResolvedValue({ push: true, email: false });
-    await expect(checkReminderUndeliverable()).resolves.toBe(true);
+    await expect(checkReminderDelivery()).resolves.toBe("undeliverable");
   });
 
-  test("안내를 이미 보여 준 undetermined 는 email 이 꺼져 있으면 true", async () => {
+  test("안내를 이미 보여 준 undetermined 는 email 이 꺼져 있으면 수신 불가", async () => {
     jest
       .mocked(getDeviceNotificationPermission)
       .mockResolvedValue("undetermined");
@@ -171,16 +179,16 @@ describe("checkReminderUndeliverable", () => {
     jest
       .mocked(queryClient.ensureQueryData)
       .mockResolvedValue({ push: true, email: false });
-    await expect(checkReminderUndeliverable()).resolves.toBe(true);
+    await expect(checkReminderDelivery()).resolves.toBe("undeliverable");
   });
 
-  test("조회가 끝나지 않아도 제한 시간 뒤 false 로 끝난다", async () => {
+  test("조회가 끝나지 않아도 제한 시간 뒤 수신 가능으로 끝난다", async () => {
     jest.useFakeTimers();
     jest
       .mocked(getDeviceNotificationPermission)
       .mockReturnValue(new Promise(() => {}));
-    const result = checkReminderUndeliverable();
+    const result = checkReminderDelivery();
     await jest.advanceTimersByTimeAsync(2000);
-    await expect(result).resolves.toBe(false);
+    await expect(result).resolves.toBe("deliverable");
   });
 });
