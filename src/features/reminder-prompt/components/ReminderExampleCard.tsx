@@ -18,7 +18,7 @@ const APP_ICON = require("@/assets/images/icon-small.png");
 
 const ROTATION_STEPS = EXAMPLE_TITLES.length * EXAMPLE_MOTION.rounds;
 const STEP_MS = EXAMPLE_MOTION.holdMs + EXAMPLE_MOTION.slideMs;
-const TITLE_HEIGHT = 20;
+const TITLE_HEIGHT = 18;
 
 // 불투명도가 먼저 끝난다 — 위치 이동(0.5초) 중 투명도 구간(0.35초)의 비율.
 const FADE_END_PERCENT = Math.round(
@@ -75,12 +75,14 @@ export function ReminderExampleCard() {
       entering={appearing}
       accessible
       accessibilityLabel={`${EXAMPLE_CARD_COPY.appName} 알림 예시, ${EXAMPLE_CARD_COPY.title}`}
-      className="flex-row items-center gap-3 rounded-2xl border border-gray-600 bg-gray-700 p-4"
+      className="flex-row items-center gap-2.5 rounded-[20px] border border-transparent bg-gray-700 px-3.5 py-3"
     >
-      <Image source={APP_ICON} className="size-10 rounded-xl" />
+      <Image source={APP_ICON} className="size-9 rounded-[10px]" />
       <View className="flex-1 gap-0.5">
         <View className="flex-row justify-between">
-          <Text variant="body-3">{EXAMPLE_CARD_COPY.appName}</Text>
+          <Text variant="label-2-semibold" className="text-text-strong">
+            {EXAMPLE_CARD_COPY.appName}
+          </Text>
           <Text variant="caption-2" className="text-text-alternative">
             {EXAMPLE_CARD_COPY.time}
           </Text>
@@ -99,7 +101,7 @@ export function ReminderExampleCard() {
             exiting={titleOut}
             className="absolute inset-x-0"
           >
-            <Text variant="caption-1" className="text-text-alternative">
+            <Text variant="body-3" className="text-text-alternative">
               {title}
             </Text>
           </Animated.View>
