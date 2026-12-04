@@ -15,6 +15,11 @@ export function claimNoticeSlot(kind: NoticeKind): boolean {
   return true;
 }
 
+/** 주인이 자기 종류일 때만 비운다. 다른 종류가 주인인 슬롯을 건드리면 그 안내가 막히기 때문. */
+export function releaseNoticeSlot(kind: NoticeKind): void {
+  if (owner === kind) owner = null;
+}
+
 export function getNoticeSlotOwner(): NoticeKind | null {
   return owner;
 }

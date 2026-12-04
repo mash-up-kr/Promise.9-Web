@@ -1,6 +1,7 @@
 import {
   claimNoticeSlot,
   getNoticeSlotOwner,
+  releaseNoticeSlot,
   resetNoticeSlotForTest,
 } from "./noticeSlot";
 
@@ -19,6 +20,18 @@ describe("noticeSlot", () => {
     claimNoticeSlot("tutorial");
     expect(claimNoticeSlot("forceUpdate")).toBe(true);
     expect(getNoticeSlotOwner()).toBe("forceUpdate");
+  });
+
+  it("주인이 자기 종류를 놓으면 슬롯이 비어 다른 안내가 차지할 수 있다", () => {
+    claimNoticeSlot("shareGuide");
+    releaseNoticeSlot("shareGuide");
+    expect(claimNoticeSlot("reminderPrompt")).toBe(true);
+  });
+
+  it("주인이 아닌 종류가 놓으려 해도 주인은 바뀌지 않는다", () => {
+    claimNoticeSlot("reminderPrompt");
+    releaseNoticeSlot("shareGuide");
+    expect(getNoticeSlotOwner()).toBe("reminderPrompt");
   });
 
   it("리셋하면 다시 차지할 수 있다", () => {
