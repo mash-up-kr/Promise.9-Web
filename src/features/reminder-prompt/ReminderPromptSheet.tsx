@@ -6,6 +6,7 @@ import {
 } from "@shared/entities/user/user.notification.queries";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { View } from "react-native";
 
 import { SheetScreen } from "@/components/ui/sheet-screen/SheetScreen";
 import { useSheetRouteNavigation } from "@/components/ui/sheet-screen/useSheetRouteNavigation";
@@ -76,26 +77,39 @@ export function ReminderPromptSheet() {
 
   return (
     <SheetScreen onClose={finish}>
-      <ReminderExampleCard />
-      <Text variant="heading-1" className="text-center">
-        {REMINDER_PROMPT_COPY.title}
-      </Text>
-      <Text
-        variant="body-2-normal"
-        className="text-center text-text-alternative"
-      >
-        {REMINDER_PROMPT_COPY.description}
-      </Text>
-      <ActionButton onPress={enablePush} isLoading={isBusy}>
-        {isSingleButton
-          ? REMINDER_PROMPT_COPY.singleButton
-          : REMINDER_PROMPT_COPY.primary}
-      </ActionButton>
-      {!isSingleButton && (
-        <ActionButton variant="assistive" onPress={finish} disabled={isBusy}>
-          {REMINDER_PROMPT_COPY.secondary}
-        </ActionButton>
-      )}
+      {/* 시안 간격을 그대로 쓰려고 SheetScreen 의 공통 간격 대신 한 덩어리로 둔다. */}
+      <View className="pt-3">
+        <View className="gap-4">
+          <ReminderExampleCard />
+          <View className="w-full max-w-[252px] gap-1.5 self-center">
+            <Text variant="heading-2" className="text-center text-text-strong">
+              {REMINDER_PROMPT_COPY.title}
+            </Text>
+            <Text
+              variant="body-2-reading"
+              className="text-center text-text-alternative"
+            >
+              {REMINDER_PROMPT_COPY.description}
+            </Text>
+          </View>
+        </View>
+        <View className="mt-11 gap-2">
+          <ActionButton onPress={enablePush} isLoading={isBusy}>
+            {isSingleButton
+              ? REMINDER_PROMPT_COPY.singleButton
+              : REMINDER_PROMPT_COPY.primary}
+          </ActionButton>
+          {!isSingleButton && (
+            <ActionButton
+              variant="assistive"
+              onPress={finish}
+              disabled={isBusy}
+            >
+              {REMINDER_PROMPT_COPY.secondary}
+            </ActionButton>
+          )}
+        </View>
+      </View>
     </SheetScreen>
   );
 }
