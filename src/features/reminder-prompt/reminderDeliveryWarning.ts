@@ -3,6 +3,7 @@ import {
   notificationSettingsQueries,
 } from "@shared/entities/user/user.notification.queries";
 
+import { isWeb } from "@/constants/platform.constants";
 import {
   getNoticeSlotOwner,
   type NoticeKind,
@@ -43,6 +44,8 @@ export function isReminderUndeliverable({
     !hasShownPrompt &&
     (slotOwner === null || slotOwner === "reminderPrompt");
   if (isPromptComing) return false;
+  // 웹은 기기 권한이 늘 denied 다 — 계정 푸시가 켜져 있으면 서버가 등록된 휴대폰으로 보낸다.
+  if (isWeb) return !settings.push && !settings.email;
   return !(permission === "granted" && settings.push) && !settings.email;
 }
 

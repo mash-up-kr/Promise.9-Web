@@ -1,3 +1,9 @@
+let mockIsWeb = false;
+jest.mock("@/constants/platform.constants", () => ({
+  get isWeb() {
+    return mockIsWeb;
+  },
+}));
 jest.mock("@/lib/notifications", () => ({
   getDeviceNotificationPermission: jest.fn(),
   isNotificationPermissionAskable: jest.fn().mockResolvedValue(false),
@@ -28,7 +34,10 @@ import {
 } from "./reminderDeliveryWarning";
 import { hasShownReminderPrompt } from "./reminderPromptStorage";
 
-beforeEach(resetNoticeSlotForTest);
+beforeEach(() => {
+  resetNoticeSlotForTest();
+  mockIsWeb = false;
+});
 
 describe("isReminderUndeliverable", () => {
   // 안드로이드 13+ 은 묻기 전에도 denied 로 보인다 — 예외는 권한 상태가 아니라 물을 수 있는지로 가른다.
@@ -52,6 +61,25 @@ describe("isReminderUndeliverable", () => {
         permission,
         isAskable,
         hasShownPrompt,
+        slotOwner: null,
+        settings: { push, email },
+      }),
+    ).toBe(expected);
+  });
+
+  // 웹은 기기 권한이 늘 denied 라, 계정 푸시가 켜져 있으면 휴대폰 앱으로 받을 수 있다고 본다.
+  test.each([
+    [true, true, false],
+    [true, false, false],
+    [false, true, false],
+    [false, false, true],
+  ] as const)("웹 · push %s · email %s → %s", (push, email, expected) => {
+    mockIsWeb = true;
+    expect(
+      isReminderUndeliverable({
+        permission: "denied",
+        isAskable: false,
+        hasShownPrompt: false,
         slotOwner: null,
         settings: { push, email },
       }),
