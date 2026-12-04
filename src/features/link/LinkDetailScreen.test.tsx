@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -71,7 +72,11 @@ jest.mock("@shared/entities/link/link.queries", () => ({
     detail: () => ({ queryKey: ["link", "detail"], queryFn: async () => {} }),
   },
   useDeleteLinkMutation: () => ({ mutateAsync: mockDelete }),
-  useUpdateLinkMutation: () => ({ mutate: mockUpdate }),
+  // 호출별 콜백이 언마운트·다음 mutate 에 버려지는 동작까지 재현하려고 실제 useMutation 을 쓴다.
+  useUpdateLinkMutation: () =>
+    jest.requireActual("@tanstack/react-query").useMutation({
+      mutationFn: (vars: unknown) => mockUpdate(vars),
+    }),
 }));
 jest.mock("./components/LinkPopover", () => {
   const { Pressable, Text } = require("react-native");
@@ -118,14 +123,25 @@ const metrics: Metrics = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-const renderScreen = () =>
-  render(
+function deferred() {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+const screenTree = (client: QueryClient) => (
+  <QueryClientProvider client={client}>
     <SafeAreaProvider initialMetrics={metrics}>
       <SnackbarProvider>
         <LinkDetailScreen />
       </SnackbarProvider>
-    </SafeAreaProvider>,
-  );
+    </SafeAreaProvider>
+  </QueryClientProvider>
+);
+
+const renderScreen = () => render(screenTree(new QueryClient()));
 
 describe("LinkDetailScreen", () => {
   beforeEach(() => {
@@ -134,7 +150,7 @@ describe("LinkDetailScreen", () => {
     mockCanGoBack.mockReturnValue(true);
     mockPush.mockClear();
     mockDelete.mockClear();
-    // 성공 경로가 기본 — 구현·호출 이력을 함께 비운다(실패 테스트가 심은 onError 구현이 새지 않도록).
+    // 성공 경로가 기본 — 구현·호출 이력을 함께 비운다(실패 테스트가 심은 거절이 새지 않도록).
     mockUpdate.mockReset();
     (share.shareUrl as jest.Mock).mockResolvedValue("copied");
     (openExternalUrl as jest.Mock).mockClear();
@@ -147,12 +163,13 @@ describe("LinkDetailScreen", () => {
     await renderScreen();
     // mock 은 isFavorite: false → 토글하면 true 로 저장.
     await user.press(screen.getByRole("button", { name: "즐겨찾기" }));
-    expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        linkId: mockLinkDetail.linkId,
-        isFavorite: true,
-      }),
-      expect.objectContaining({ onError: expect.any(Function) }),
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          linkId: mockLinkDetail.linkId,
+          isFavorite: true,
+        }),
+      ),
     );
   });
 
@@ -163,19 +180,19 @@ describe("LinkDetailScreen", () => {
       "저장한 이유나 기억하고 싶은 점을 적어보세요",
     );
     await user.type(input, "!");
-    fireEvent(input, "blur");
-    expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        linkId: mockLinkDetail.linkId,
-        memo: `${mockLinkDetail.memo}!`,
-      }),
-      expect.objectContaining({ onError: expect.any(Function) }),
+    await fireEvent(input, "blur");
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          linkId: mockLinkDetail.linkId,
+          memo: `${mockLinkDetail.memo}!`,
+        }),
+      ),
     );
   });
 
   test("즐겨찾기 저장 실패 시 별을 원복하고 스낵바를 띄운다", async () => {
-    // PATCH 가 실패하면 mutate 는 넘겨받은 onError 를 호출한다.
-    mockUpdate.mockImplementation((_vars, opts) => opts?.onError?.());
+    mockUpdate.mockRejectedValue(new Error("PATCH 실패"));
     const user = userEvent.setup();
     await renderScreen();
     const favoriteButton = () =>
@@ -185,7 +202,9 @@ describe("LinkDetailScreen", () => {
     await user.press(favoriteButton());
 
     // 낙관적으로 켜졌다가 실패로 원복 → 다시 false.
-    expect(favoriteButton().props.accessibilityState.selected).toBe(false);
+    await waitFor(() =>
+      expect(favoriteButton().props.accessibilityState.selected).toBe(false),
+    );
     expect(
       await screen.findByText(
         "즐겨찾기를 변경하지 못했어요. 다시 시도해주세요.",
@@ -194,14 +213,14 @@ describe("LinkDetailScreen", () => {
   });
 
   test("메모 저장 실패 시 스낵바를 띄운다", async () => {
-    mockUpdate.mockImplementation((_vars, opts) => opts?.onError?.());
+    mockUpdate.mockRejectedValue(new Error("PATCH 실패"));
     const user = userEvent.setup();
     await renderScreen();
     const input = screen.getByPlaceholderText(
       "저장한 이유나 기억하고 싶은 점을 적어보세요",
     );
     await user.type(input, "!");
-    fireEvent(input, "blur");
+    await fireEvent(input, "blur");
 
     // fireEvent(blur) 는 스낵바 진입 애니메이션을 끝까지 flush 하지 않아, 매 폴링마다 새로 조회한다.
     await waitFor(() =>
@@ -398,7 +417,8 @@ describe("LinkDetailScreen", () => {
       processingStatus: "PENDING",
     };
     const user = userEvent.setup();
-    const { rerender } = await renderScreen();
+    const client = new QueryClient();
+    const { rerender } = await render(screenTree(client));
     const memoInput = () =>
       screen.getByPlaceholderText(
         "저장한 이유나 기억하고 싶은 점을 적어보세요",
@@ -407,13 +427,7 @@ describe("LinkDetailScreen", () => {
 
     // 서버 처리가 끝나 제목·요약이 채워진 응답이 도착한 상황(메모는 그대로).
     mockDetailData.current = { ...mockLinkDetail, processingStatus: "SUCCESS" };
-    rerender(
-      <SafeAreaProvider initialMetrics={metrics}>
-        <SnackbarProvider>
-          <LinkDetailScreen />
-        </SnackbarProvider>
-      </SafeAreaProvider>,
-    );
+    await rerender(screenTree(client));
 
     expect(memoInput().props.value).toBe(`${mockLinkDetail.memo}!`);
   });
@@ -467,37 +481,64 @@ describe("LinkDetailScreen", () => {
     const user = userEvent.setup();
     await renderScreen();
     await user.press(screen.getByLabelText("리마인드"));
-    expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        linkId: mockLinkDetail.linkId,
-        reminderAt: expect.stringMatching(
-          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/,
-        ),
-      }),
-      expect.objectContaining({ onError: expect.any(Function) }),
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          linkId: mockLinkDetail.linkId,
+          reminderAt: expect.stringMatching(
+            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/,
+          ),
+        }),
+      ),
     );
   });
 
   test("리마인드 null→값 저장이 성공하면 푸시 안내를 요청한다", async () => {
     jest.mocked(requestReminderPrompt).mockClear();
-    mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
     const user = userEvent.setup();
     await renderScreen();
 
     await user.press(screen.getByLabelText("리마인드"));
 
-    expect(requestReminderPrompt).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(requestReminderPrompt).toHaveBeenCalledTimes(1));
+  });
+
+  test("응답 전에 화면을 떠나도 리마인드 저장이 성공하면 푸시 안내를 요청한다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
+    const patch = deferred();
+    mockUpdate.mockReturnValueOnce(patch.promise);
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.press(screen.getByLabelText("리마인드"));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+    await screen.unmount();
+    await act(async () => patch.resolve());
+
+    await waitFor(() => expect(requestReminderPrompt).toHaveBeenCalledTimes(1));
+  });
+
+  test("응답 전에 다른 수정을 이어 해도 먼저 켠 리마인드가 성공하면 푸시 안내를 요청한다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
+    const patch = deferred();
+    mockUpdate.mockReturnValueOnce(patch.promise);
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.press(screen.getByLabelText("리마인드"));
+    await user.press(screen.getByRole("button", { name: "즐겨찾기" }));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
+    await act(async () => patch.resolve());
+
+    await waitFor(() => expect(requestReminderPrompt).toHaveBeenCalledTimes(1));
   });
 
   test("리마인드를 새로 켰는데 알림이 모두 꺼져 있으면 경고하고 '설정'으로 이동한다", async () => {
     jest.mocked(checkReminderDelivery).mockResolvedValueOnce("undeliverable");
-    mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
     const user = userEvent.setup();
     await renderScreen();
 
-    await act(async () => {
-      await user.press(screen.getByLabelText("리마인드"));
-    });
+    await user.press(screen.getByLabelText("리마인드"));
 
     expect(
       await screen.findByText(
@@ -511,7 +552,6 @@ describe("LinkDetailScreen", () => {
   test("리마인드 날짜만 바꾸면 안내도 경고도 없다", async () => {
     jest.mocked(requestReminderPrompt).mockClear();
     jest.mocked(checkReminderDelivery).mockClear();
-    mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
     mockDetailData.current = {
       ...mockLinkDetail,
       reminderAt: "2027-01-01T09:00:00+09:00",
@@ -521,25 +561,30 @@ describe("LinkDetailScreen", () => {
 
     await user.press(screen.getByText("7일 후"));
 
-    expect(mockUpdate).toHaveBeenCalled();
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
     expect(requestReminderPrompt).not.toHaveBeenCalled();
     expect(checkReminderDelivery).not.toHaveBeenCalled();
   });
 
   test("리마인드 저장이 실패하면 푸시 안내를 요청하지 않는다", async () => {
     jest.mocked(requestReminderPrompt).mockClear();
-    mockUpdate.mockImplementation((_vars, options) => options.onError?.());
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    mockUpdate.mockRejectedValue(new Error("PATCH 실패"));
     const user = userEvent.setup();
     await renderScreen();
 
     await user.press(screen.getByLabelText("리마인드"));
 
+    expect(
+      await screen.findByText(
+        "리마인드를 변경하지 못했어요. 다시 시도해주세요.",
+      ),
+    ).toBeOnTheScreen();
     expect(requestReminderPrompt).not.toHaveBeenCalled();
   });
 
   test("리마인드를 끄면 푸시 안내를 요청하지 않는다", async () => {
     jest.mocked(requestReminderPrompt).mockClear();
-    mockUpdate.mockImplementation((_vars, options) => options.onSuccess?.());
     mockDetailData.current = {
       ...mockLinkDetail,
       reminderAt: "2027-01-01T09:00:00+09:00",
