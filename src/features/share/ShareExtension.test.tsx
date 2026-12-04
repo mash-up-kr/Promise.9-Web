@@ -6,6 +6,9 @@ jest.mock(
 jest.mock("@/features/reminder-prompt/reminderPromptPending", () => ({
   markReminderPromptPending: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock("@/features/share-guide/shareExtensionUsage", () => ({
+  markShareExtensionUsed: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock("expo-share-extension", () => ({
   close: jest.fn(),
   openHostApp: jest.fn(),
@@ -64,6 +67,7 @@ import { AccessibilityInfo } from "react-native";
 import { encodeSharedUrl } from "@/constants/routes.constants";
 
 import { markReminderPromptPending } from "@/features/reminder-prompt/reminderPromptPending";
+import { markShareExtensionUsed } from "@/features/share-guide/shareExtensionUsage";
 import { ShareExtension } from "./ShareExtension";
 
 const mockPost = apiClient.post as jest.Mock;
@@ -193,6 +197,13 @@ afterEach(() => {
   jest
     .mocked(AccessibilityInfo.isReduceMotionEnabled)
     .mockImplementation(() => Promise.resolve(false));
+});
+
+test("열리면 공유 확장 사용을 한 번 기록한다 — 로그아웃 상태여도", async () => {
+  storedRefreshToken = null;
+  await render(<ShareExtension url="https://toss.tech/a" />);
+  await waitFor(() => expect(markShareExtensionUsed).toHaveBeenCalled());
+  expect(markShareExtensionUsed).toHaveBeenCalledTimes(1);
 });
 
 test("공유받은 URL 을 표시한다", async () => {
