@@ -29,8 +29,9 @@ jest.mock("@/components/ui/sheet-screen/useSheetRouteNavigation", () => ({
 }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn() }) }));
 const mockShow = jest.fn();
+const mockHide = jest.fn();
 jest.mock("@/components/ui/snackbar/SnackbarProvider", () => ({
-  useSnackbar: () => ({ show: mockShow }),
+  useSnackbar: () => ({ show: mockShow, hide: mockHide }),
 }));
 jest.mock("@/lib/notifications", () => ({
   requestNotificationPermission: jest.fn(),
@@ -107,6 +108,12 @@ test("제목·설명·두 버튼 문구를 보여 주고 메일 문구는 없다
     screen.getByRole("button", { name: "나중에 할게요" }),
   ).toBeOnTheScreen();
   expect(screen.queryByText(/메일/)).toBeNull();
+});
+
+test("열릴 때 떠 있는 스낵바를 한 번만 닫는다", async () => {
+  await renderSheet();
+
+  expect(mockHide).toHaveBeenCalledTimes(1);
 });
 
 test("푸시 알림 받기 — 허용되고 계정 푸시가 꺼져 있으면 켜고 닫은 뒤 한 번 기록한다", async () => {

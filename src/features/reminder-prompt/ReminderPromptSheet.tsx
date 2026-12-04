@@ -24,7 +24,7 @@ import { markReminderPromptShown } from "./reminderPromptStorage";
 export function ReminderPromptSheet() {
   const { closeSheet } = useSheetRouteNavigation();
   const queryClient = useQueryClient();
-  const { show } = useSnackbar();
+  const { show, hide } = useSnackbar();
   const { mutateAsync: updateSettings } =
     useUpdateNotificationSettingsMutation();
   const [isBusy, setIsBusy] = useState(false);
@@ -34,6 +34,10 @@ export function ReminderPromptSheet() {
     isIOS &&
     queryClient.getQueryData(appNoticeQueries.release().queryKey)
       ?.notificationPrompt?.iosSingleButton === true;
+
+  // 저장 직후 떠 있는 스낵바가 시트 버튼을 가리지 않게 연 순간 한 번만 닫는다.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 마운트 시 한 번만 실행
+  useEffect(() => hide(), []);
 
   // 버튼·밀어서 닫기·배경 탭이 어느 경로로든 한 번만 닫고 기록한다.
   const finish = () => {
