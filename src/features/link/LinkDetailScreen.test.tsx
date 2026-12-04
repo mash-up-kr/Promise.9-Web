@@ -141,7 +141,18 @@ const screenTree = (client: QueryClient) => (
   </QueryClientProvider>
 );
 
-const renderScreen = () => render(screenTree(new QueryClient()));
+// 남은 mutation gc 타이머가 jest 종료를 붙잡지 않게 테스트마다 비운다.
+const clients: QueryClient[] = [];
+const createClient = () => {
+  const client = new QueryClient();
+  clients.push(client);
+  return client;
+};
+afterEach(() => {
+  for (const client of clients.splice(0)) client.clear();
+});
+
+const renderScreen = () => render(screenTree(createClient()));
 
 describe("LinkDetailScreen", () => {
   beforeEach(() => {
@@ -417,7 +428,7 @@ describe("LinkDetailScreen", () => {
       processingStatus: "PENDING",
     };
     const user = userEvent.setup();
-    const client = new QueryClient();
+    const client = createClient();
     const { rerender } = await render(screenTree(client));
     const memoInput = () =>
       screen.getByPlaceholderText(
@@ -568,7 +579,9 @@ describe("LinkDetailScreen", () => {
 
   test("리마인드 저장이 실패하면 푸시 안내를 요청하지 않는다", async () => {
     jest.mocked(requestReminderPrompt).mockClear();
-    jest.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     mockUpdate.mockRejectedValue(new Error("PATCH 실패"));
     const user = userEvent.setup();
     await renderScreen();
@@ -581,6 +594,7 @@ describe("LinkDetailScreen", () => {
       ),
     ).toBeOnTheScreen();
     expect(requestReminderPrompt).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   test("리마인드를 끄면 푸시 안내를 요청하지 않는다", async () => {
