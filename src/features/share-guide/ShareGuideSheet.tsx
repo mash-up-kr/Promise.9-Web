@@ -26,7 +26,7 @@ export function ShareGuideSheet() {
   const variant = getShareGuideVariant();
 
   // 쓸어 닫기·뒤로 가기·표시 중 종료에도 다시 뜨지 않게 뜨는 순간 기록하고,
-  // 내려가면 슬롯을 돌려줘 같은 실행의 다른 안내(알림 권한 등)를 막지 않는다.
+  // 내려가면 슬롯을 돌려줘 같은 실행의 알림 권한 안내를 막지 않는다.
   useEffect(() => {
     void markShareGuideShown();
     return () => releaseNoticeSlot("shareGuide");

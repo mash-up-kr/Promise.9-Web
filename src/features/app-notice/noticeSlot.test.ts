@@ -28,6 +28,29 @@ describe("noticeSlot", () => {
     expect(claimNoticeSlot("reminderPrompt")).toBe(true);
   });
 
+  it("반환된 슬롯은 비어 있어도 같은 실행에선 알림 권한 안내와 강제 업데이트만 받는다", () => {
+    claimNoticeSlot("shareGuide");
+    releaseNoticeSlot("shareGuide");
+    expect(getNoticeSlotOwner()).toBeNull();
+    expect(claimNoticeSlot("review")).toBe(false);
+    expect(claimNoticeSlot("recommendedUpdate")).toBe(false);
+    expect(claimNoticeSlot("tutorial")).toBe(false);
+    expect(getNoticeSlotOwner()).toBeNull();
+    expect(claimNoticeSlot("forceUpdate")).toBe(true);
+  });
+
+  it("주인이 아닌 종류가 놓으면 반환으로 치지 않는다", () => {
+    releaseNoticeSlot("shareGuide");
+    expect(claimNoticeSlot("review")).toBe(true);
+  });
+
+  it("리셋하면 반환 표시도 지워진다", () => {
+    claimNoticeSlot("shareGuide");
+    releaseNoticeSlot("shareGuide");
+    resetNoticeSlotForTest();
+    expect(claimNoticeSlot("review")).toBe(true);
+  });
+
   it("주인이 아닌 종류가 놓으려 해도 주인은 바뀌지 않는다", () => {
     claimNoticeSlot("reminderPrompt");
     releaseNoticeSlot("shareGuide");
