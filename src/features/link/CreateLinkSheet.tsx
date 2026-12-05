@@ -140,13 +140,10 @@ export function CreateLinkSheet() {
               if (status === "promptComing") return;
               show({
                 ...(status === "undeliverable"
-                  ? {
-                      message: REMINDER_UNDELIVERABLE_MESSAGE,
-                      action: {
-                        label: "설정",
-                        onPress: () => navigateFromSheet(ROUTES.SETTINGS),
-                      },
-                    }
+                  ? snackbarPresets.notificationsOff(
+                      REMINDER_UNDELIVERABLE_MESSAGE,
+                      () => navigateFromSheet(ROUTES.SETTINGS),
+                    )
                   : snackbarPresets.success("링크를 저장했어요", () =>
                       navigateFromSheet(linkDetailHref(String(created.linkId))),
                     )),
