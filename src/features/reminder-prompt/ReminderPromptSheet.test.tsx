@@ -59,9 +59,9 @@ const createClient = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false } } });
 let queryClient = createClient();
 
-function setPush(push: boolean) {
+function setSettings({ email = false, push = false }) {
   queryClient.setQueryData(notificationSettingsQueries.detail().queryKey, {
-    email: true,
+    email,
     push,
   });
 }
@@ -85,7 +85,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockIsIOS = true;
   queryClient = createClient();
-  setPush(false);
+  setSettings({});
   jest
     .spyOn(AccessibilityInfo, "isReduceMotionEnabled")
     .mockResolvedValue(false);
@@ -96,18 +96,60 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test("제목·설명·두 버튼 문구를 보여 주고 메일 문구는 없다", async () => {
-  await renderSheet();
+describe("메일 수신 설정에 따라 설명과 두 번째 버튼을 나눈다", () => {
+  test("메일이 꺼져 있으면 한 문장과 `나중에 할게요`", async () => {
+    await renderSheet();
 
-  expect(screen.getByText(REMINDER_PROMPT_COPY.title)).toBeOnTheScreen();
-  expect(screen.getByText(REMINDER_PROMPT_COPY.description)).toBeOnTheScreen();
-  expect(
-    screen.getByRole("button", { name: "푸시 알림 받기" }),
-  ).toBeOnTheScreen();
-  expect(
-    screen.getByRole("button", { name: "나중에 할게요" }),
-  ).toBeOnTheScreen();
-  expect(screen.queryByText(/메일/)).toBeNull();
+    expect(screen.getByText(REMINDER_PROMPT_COPY.title)).toBeOnTheScreen();
+    expect(
+      screen.getByText(REMINDER_PROMPT_COPY.description),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: "푸시 알림 받기" }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: "나중에 할게요" }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/메일/)).toBeNull();
+  });
+
+  test("메일이 켜져 있으면 메일 안내 문장과 `메일로만 받을게요`", async () => {
+    setSettings({ email: true });
+    await renderSheet();
+
+    expect(
+      screen.getByText(
+        "리마인드를 켠 링크는 정한 날짜에 알려드려요.\n푸시를 끄면 메일로만 보내드려요.",
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: "메일로만 받을게요" }),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "나중에 할게요" })).toBeNull();
+  });
+
+  // 서버는 설정한 적 없는 채널을 켜진 것으로 준다.
+  test("설정을 아직 모르면 켜진 것으로 본다", async () => {
+    queryClient.clear();
+    await renderSheet();
+
+    expect(
+      screen.getByRole("button", { name: "메일로만 받을게요" }),
+    ).toBeOnTheScreen();
+  });
+
+  test("`메일로만 받을게요`도 권한을 묻지 않고 닫고 한 번 기록한다", async () => {
+    setSettings({ email: true });
+    await renderSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "메일로만 받을게요" }));
+
+    expect(mockRequest).not.toHaveBeenCalled();
+    expect(mockCloseSheet).toHaveBeenCalledTimes(1);
+    expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
+  });
 });
 
 test("열릴 때 떠 있는 스낵바를 한 번만 닫는다", async () => {
@@ -133,7 +175,7 @@ test("푸시 알림 받기 — 허용되고 계정 푸시가 꺼져 있으면 �
 });
 
 test("계정 푸시가 이미 켜져 있으면 PATCH 하지 않는다", async () => {
-  setPush(true);
+  setSettings({ push: true });
   mockRequest.mockResolvedValue("granted");
   await renderSheet();
 
@@ -217,6 +259,18 @@ describe("기준 파일 notificationPrompt.iosSingleButton", () => {
     await userEvent.setup().press(screen.getByRole("button", { name: "계속" }));
 
     expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  // 메일로만 받는 버튼이 없으니 메일 안내 문장도 뺀다(시안 858:16879).
+  test("메일이 켜져 있어도 설명은 한 문장이다", async () => {
+    setRemote(true);
+    setSettings({ email: true });
+    await renderSheet();
+
+    expect(
+      screen.getByText(REMINDER_PROMPT_COPY.description),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(/메일/)).toBeNull();
   });
 
   test("안드로이드에서는 무시하고 두 버튼이다", async () => {

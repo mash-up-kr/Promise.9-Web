@@ -35,6 +35,10 @@ export function ReminderPromptSheet() {
     isIOS &&
     queryClient.getQueryData(appNoticeQueries.release().queryKey)
       ?.notificationPrompt?.iosSingleButton === true;
+  // 저장 때 이미 읽어 둔 설정을 쓴다. 모르면 서버 기본값(켜짐)으로 본다.
+  const isEmailOn =
+    queryClient.getQueryData(notificationSettingsQueries.detail().queryKey)
+      ?.email !== false;
 
   // 저장 직후 떠 있는 스낵바가 시트 버튼을 가리지 않게 연 순간 한 번만 닫는다.
   // biome-ignore lint/correctness/useExhaustiveDependencies: 마운트 시 한 번만 실행
@@ -89,7 +93,9 @@ export function ReminderPromptSheet() {
               variant="body-2-reading"
               className="text-center text-text-alternative"
             >
-              {REMINDER_PROMPT_COPY.description}
+              {isEmailOn && !isSingleButton
+                ? REMINDER_PROMPT_COPY.emailOnDescription
+                : REMINDER_PROMPT_COPY.description}
             </Text>
           </View>
         </View>
@@ -105,7 +111,9 @@ export function ReminderPromptSheet() {
               onPress={finish}
               disabled={isBusy}
             >
-              {REMINDER_PROMPT_COPY.secondary}
+              {isEmailOn
+                ? REMINDER_PROMPT_COPY.emailOnSecondary
+                : REMINDER_PROMPT_COPY.secondary}
             </ActionButton>
           )}
         </View>
