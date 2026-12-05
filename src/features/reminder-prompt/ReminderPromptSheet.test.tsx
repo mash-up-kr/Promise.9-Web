@@ -222,6 +222,21 @@ test("푸시 알림 받기 — 허용되고 계정 푸시가 꺼져 있으면 �
   expect(mockShow).not.toHaveBeenCalled();
 });
 
+// 캐시가 비어 있으면 오프라인에서 조회가 끝나지 않는다 — 그걸 기다리면 로딩에 머문다.
+test("설정 조회가 끝나지 않아도 허용하면 계정 푸시를 켜고 닫는다", async () => {
+  queryClient.clear();
+  mockRequest.mockResolvedValue("granted");
+  await renderSheet();
+
+  await userEvent
+    .setup()
+    .press(screen.getByRole("button", { name: "푸시 알림 받기" }));
+
+  expect(mockMutateAsync).toHaveBeenCalledWith({ push: true });
+  expect(mockCloseSheet).toHaveBeenCalledTimes(1);
+  expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
+});
+
 test("계정 푸시가 이미 켜져 있으면 PATCH 하지 않는다", async () => {
   setSettings({ push: true });
   mockRequest.mockResolvedValue("granted");

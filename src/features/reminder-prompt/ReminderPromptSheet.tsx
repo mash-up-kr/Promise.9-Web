@@ -68,12 +68,12 @@ export function ReminderPromptSheet() {
     if (isBusy) return;
     setIsBusy(true);
     try {
-      if ((await requestNotificationPermission()) === "granted") {
-        const settings = await queryClient.ensureQueryData(
-          notificationSettingsQueries.detail(),
-        );
-        if (!settings.push) await updateSettings({ push: true });
-      }
+      // 캐시가 비면 오프라인 조회가 끝나지 않으니 기다리지 않는다 — PATCH 는 보낸 채널만 바꿔 다시 켜도 안전하다.
+      if (
+        (await requestNotificationPermission()) === "granted" &&
+        settings?.push !== true
+      )
+        await updateSettings({ push: true });
     } catch (error) {
       console.error("[reminder-prompt] 푸시 알림 켜기 실패", error);
       show(snackbarPresets.failed(SAVE_FAILED));
