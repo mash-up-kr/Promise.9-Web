@@ -254,6 +254,10 @@ describe("기준 파일 notificationPrompt.iosSingleButton", () => {
     mockRequest.mockResolvedValue("denied");
     await renderSheet();
 
+    expect(
+      screen.getByText("저장한 링크, 잊지 않도록\n푸시로 알려드려요"),
+    ).toBeOnTheScreen();
+
     expect(screen.queryByRole("button", { name: "나중에 할게요" })).toBeNull();
     expect(screen.queryByRole("button", { name: "푸시 알림 받기" })).toBeNull();
     await userEvent.setup().press(screen.getByRole("button", { name: "계속" }));

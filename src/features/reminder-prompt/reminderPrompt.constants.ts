@@ -7,6 +7,7 @@ export const REMINDER_PROMPT_COPY = {
   secondary: "나중에 할게요",
   emailOnSecondary: "메일로만 받을게요",
   // 기준 파일의 iosSingleButton 으로 버튼을 하나로 줄일 때의 문구.
+  singleButtonTitle: "저장한 링크, 잊지 않도록\n푸시로 알려드려요",
   singleButton: "계속",
 } as const;
 

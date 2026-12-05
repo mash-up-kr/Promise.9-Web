@@ -87,7 +87,9 @@ export function ReminderPromptSheet() {
           <ReminderExampleCard />
           <View className="w-full max-w-[252px] gap-1.5 self-center">
             <Text variant="heading-2" className="text-center text-text-strong">
-              {REMINDER_PROMPT_COPY.title}
+              {isSingleButton
+                ? REMINDER_PROMPT_COPY.singleButtonTitle
+                : REMINDER_PROMPT_COPY.title}
             </Text>
             <Text
               variant="body-2-reading"
