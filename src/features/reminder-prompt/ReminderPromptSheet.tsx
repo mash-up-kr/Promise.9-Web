@@ -4,7 +4,7 @@ import {
   notificationSettingsQueries,
   useUpdateNotificationSettingsMutation,
 } from "@shared/entities/user/user.notification.queries";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -35,10 +35,12 @@ export function ReminderPromptSheet() {
     isIOS &&
     queryClient.getQueryData(appNoticeQueries.release().queryKey)
       ?.notificationPrompt?.iosSingleButton === true;
-  // 저장 때 이미 읽어 둔 설정을 쓴다. 모르면 서버 기본값(켜짐)으로 본다.
-  const isEmailOn =
-    queryClient.getQueryData(notificationSettingsQueries.detail().queryKey)
-      ?.email !== false;
+  // 오프라인에서도 시트가 그려져야 해서 Suspense 대신 쓴다. 모르면 메일을 약속하지 않는다.
+  const { data: settings } = useQuery({
+    ...notificationSettingsQueries.detail(),
+    enabled: !isSingleButton,
+  });
+  const isEmailOn = settings?.email === true;
 
   // 저장 직후 떠 있는 스낵바가 시트 버튼을 가리지 않게 연 순간 한 번만 닫는다.
   // biome-ignore lint/correctness/useExhaustiveDependencies: 마운트 시 한 번만 실행
