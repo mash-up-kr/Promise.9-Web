@@ -3,11 +3,16 @@ import { act, render, screen, userEvent } from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { ROUTES } from "@/constants/routes.constants";
 import { appNoticeQueries } from "@/features/app-notice/api/appNotice.queries";
 import { SAVE_FAILED } from "@/features/settings/settings.constants";
-import { requestNotificationPermission } from "@/lib/notifications";
+import {
+  getDeviceNotificationPermission,
+  requestNotificationPermission,
+} from "@/lib/notifications";
 
 import { ReminderPromptSheet } from "./ReminderPromptSheet";
+import { REMINDER_UNDELIVERABLE_MESSAGE } from "./reminderDeliveryWarning";
 import {
   EXAMPLE_TITLES,
   REMINDER_PROMPT_COPY,
@@ -24,8 +29,12 @@ jest.mock("@/constants/platform.constants", () => ({
   isShareExtension: () => false,
 }));
 const mockCloseSheet = jest.fn();
+const mockNavigateFromSheet = jest.fn();
 jest.mock("@/components/ui/sheet-screen/useSheetRouteNavigation", () => ({
-  useSheetRouteNavigation: () => ({ closeSheet: mockCloseSheet }),
+  useSheetRouteNavigation: () => ({
+    closeSheet: mockCloseSheet,
+    navigateFromSheet: mockNavigateFromSheet,
+  }),
 }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn() }) }));
 const mockShow = jest.fn();
@@ -35,6 +44,7 @@ jest.mock("@/components/ui/snackbar/SnackbarProvider", () => ({
 }));
 jest.mock("@/lib/notifications", () => ({
   requestNotificationPermission: jest.fn(),
+  getDeviceNotificationPermission: jest.fn(),
 }));
 jest.mock("./reminderPromptStorage", () => ({
   markReminderPromptShown: jest.fn().mockResolvedValue(undefined),
@@ -56,6 +66,7 @@ jest.mock("@shared/entities/user/user.notification.queries", () => ({
 import { notificationSettingsQueries } from "@shared/entities/user/user.notification.queries";
 
 const mockRequest = jest.mocked(requestNotificationPermission);
+const mockPermission = jest.mocked(getDeviceNotificationPermission);
 const createClient = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false } } });
 let queryClient = createClient();
@@ -89,6 +100,13 @@ beforeEach(() => {
   // 마운트 때 다시 가져오는 조회는 기본적으로 끝나지 않게 둬서 캐시 값만으로 그린다.
   mockFetchSettings.mockReturnValue(new Promise(() => {}));
   setSettings({});
+  mockPermission.mockResolvedValue("undetermined");
+  // 실제 mutation 처럼 성공하면 캐시를 서버 값으로 맞춘다.
+  mockMutateAsync.mockImplementation(async (change) => {
+    const next = { email: false, push: false, ...change };
+    setSettings(next);
+    return next;
+  });
   jest
     .spyOn(AccessibilityInfo, "isReduceMotionEnabled")
     .mockResolvedValue(false);
@@ -208,7 +226,7 @@ test("열릴 때 떠 있는 스낵바를 한 번만 닫는다", async () => {
 
 test("푸시 알림 받기 — 허용되고 계정 푸시가 꺼져 있으면 켜고 닫은 뒤 한 번 기록한다", async () => {
   mockRequest.mockResolvedValue("granted");
-  mockMutateAsync.mockResolvedValue({ email: true, push: true });
+  mockPermission.mockResolvedValue("granted");
   await renderSheet();
 
   await userEvent
@@ -263,12 +281,15 @@ test("PATCH 가 실패하면 설정 화면과 같은 실패 문구를 띄운다"
   expect(mockShow).toHaveBeenCalledWith(
     expect.objectContaining({ message: SAVE_FAILED }),
   );
+  // 받을 채널이 없어도 실패 문구를 경고로 덮지 않는다.
+  expect(mockShow).toHaveBeenCalledTimes(1);
   expect(mockCloseSheet).toHaveBeenCalledTimes(1);
   expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
 });
 
-test("OS 에서 거부하면 안내 없이 닫고 한 번 기록한다", async () => {
+test("OS 에서 거부하면 PATCH 없이 닫고 한 번 기록한다", async () => {
   mockRequest.mockResolvedValue("denied");
+  mockPermission.mockResolvedValue("denied");
   await renderSheet();
 
   await userEvent
@@ -276,7 +297,9 @@ test("OS 에서 거부하면 안내 없이 닫고 한 번 기록한다", async (
     .press(screen.getByRole("button", { name: "푸시 알림 받기" }));
 
   expect(mockMutateAsync).not.toHaveBeenCalled();
-  expect(mockShow).not.toHaveBeenCalled();
+  expect(mockShow).not.toHaveBeenCalledWith(
+    expect.objectContaining({ message: SAVE_FAILED }),
+  );
   expect(mockCloseSheet).toHaveBeenCalledTimes(1);
   expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
 });
@@ -414,6 +437,83 @@ describe("닫힘 기록 중복 방지", () => {
 
     expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
     expect(mockCloseSheet).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("닫힌 뒤 받을 채널이 없으면 경고", () => {
+  function expectWarnedOnce() {
+    expect(mockShow).toHaveBeenCalledTimes(1);
+    expect(mockShow).toHaveBeenCalledWith(
+      expect.objectContaining({ message: REMINDER_UNDELIVERABLE_MESSAGE }),
+    );
+  }
+
+  test("메일이 꺼진 채 `나중에 할게요`로 닫으면 경고하고 [설정]은 설정 화면으로 간다", async () => {
+    await renderSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "나중에 할게요" }));
+
+    expectWarnedOnce();
+    mockShow.mock.calls[0][0].action?.onPress();
+    expect(mockNavigateFromSheet).toHaveBeenCalledWith(ROUTES.SETTINGS);
+  });
+
+  test("OS 에서 거부해도 경고한다", async () => {
+    mockRequest.mockResolvedValue("denied");
+    mockPermission.mockResolvedValue("denied");
+    await renderSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "푸시 알림 받기" }));
+
+    expectWarnedOnce();
+  });
+
+  test("밀어서 닫은 뒤 닫힘 콜백이 다시 오고 내려가도 한 번만 경고한다", async () => {
+    await renderSheet();
+    const user = userEvent.setup();
+
+    await user.press(screen.getByLabelText("sheet-dismiss"));
+    await user.press(screen.getByLabelText("sheet-dismiss"));
+    await screen.unmount();
+    await act(async () => {});
+
+    expectWarnedOnce();
+  });
+
+  // 스낵바는 루트에 있어 시트가 내려간 뒤에도 뜬다.
+  test("안드로이드 뒤로 가기로 응답 없이 내려가도 한 번 경고한다", async () => {
+    await renderSheet();
+
+    await screen.unmount();
+    await act(async () => {});
+
+    expectWarnedOnce();
+  });
+
+  test("메일이 켜져 있으면 경고하지 않는다", async () => {
+    setSettings({ email: true });
+    await renderSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "메일로만 받을게요" }));
+
+    expect(mockShow).not.toHaveBeenCalled();
+  });
+
+  test("메일 설정을 모르면 경고하지 않는다", async () => {
+    queryClient.clear();
+    await renderSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "나중에 할게요" }));
+
+    expect(mockShow).not.toHaveBeenCalled();
   });
 });
 
