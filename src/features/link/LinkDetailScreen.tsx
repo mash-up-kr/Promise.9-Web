@@ -31,6 +31,7 @@ import { HEADER_BAR_HEIGHT, Header } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import {
   archiveDetailHref,
   moveLinksHref,
@@ -209,13 +210,12 @@ function LinkDetailContent() {
         if (!isNewlySet) return;
         requestReminderPrompt();
         if ((await checkReminderDelivery()) === "undeliverable") {
-          show({
-            message: REMINDER_UNDELIVERABLE_MESSAGE,
-            action: {
-              label: "설정",
-              onPress: () => router.push(ROUTES.SETTINGS),
-            },
-          });
+          show(
+            snackbarPresets.notificationsOff(
+              REMINDER_UNDELIVERABLE_MESSAGE,
+              () => router.push(ROUTES.SETTINGS),
+            ),
+          );
         }
       })
       .catch((error) => console.error("[reminder] 리마인드 저장 실패", error));

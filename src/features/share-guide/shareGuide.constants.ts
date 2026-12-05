@@ -36,10 +36,9 @@ export const ILLUSTRATION_COPY = {
   more: "더보기",
 } as const;
 
-/** 시트가 뜬 뒤 링띵동 칸이 한 번 눌리듯 커졌다 돌아온다. */
+/** 시트가 뜬 뒤 링띵동 칸이 서서히 나타난다. 누르라는 신호로 읽히지 않게 크기는 바꾸지 않는다. */
 export const HIGHLIGHT_MOTION = {
   delayMs: 600,
-  growMs: 150,
-  shrinkMs: 200,
-  scale: 1.08,
+  fadeMs: 600,
+  easing: [0.4, 0, 0.2, 1],
 } as const;
