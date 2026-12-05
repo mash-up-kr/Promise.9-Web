@@ -1,16 +1,11 @@
-import { useReduceMotion } from "@promise9/ui/hooks/useReduceMotion";
 import { Icon } from "@promise9/ui/icon/Icon";
 import { Text } from "@promise9/ui/text/Text";
 import { Ellipsis } from "lucide-react-native";
-import { useEffect } from "react";
 import { Image, View } from "react-native";
 import Animated, {
+  Easing,
+  FadeIn,
   ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSequence,
-  withTiming,
 } from "react-native-reanimated";
 
 import { HIGHLIGHT_MOTION, ILLUSTRATION_COPY } from "../shareGuide.constants";
@@ -18,6 +13,11 @@ import type { ShareGuideVariant } from "../shareGuideVariant";
 
 // 52pt@3x 에 icon-small(120px)은 흐려서 원본을 쓴다.
 const APP_ICON = require("@/assets/images/icon.png");
+
+const highlightEntering = FadeIn.delay(HIGHLIGHT_MOTION.delayMs)
+  .duration(HIGHLIGHT_MOTION.fadeMs)
+  .easing(Easing.bezier(...HIGHLIGHT_MOTION.easing))
+  .reduceMotion(ReduceMotion.System);
 
 const IOS_ICON_RADIUS = "rounded-xl";
 const ANDROID_ICON_RADIUS = "rounded-[18px]";
@@ -153,28 +153,11 @@ function PlaceholderCell({ radius }: { radius: string }) {
 }
 
 function LingDingDongCell({ radius }: { radius: string }) {
-  const isReduceMotion = useReduceMotion();
-  const scale = useSharedValue(1);
-  const highlightStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  useEffect(() => {
-    if (isReduceMotion !== false) return;
-    scale.value = withDelay(
-      HIGHLIGHT_MOTION.delayMs,
-      withSequence(
-        withTiming(HIGHLIGHT_MOTION.scale, {
-          duration: HIGHLIGHT_MOTION.growMs,
-        }),
-        withTiming(1, { duration: HIGHLIGHT_MOTION.shrinkMs }),
-      ),
-      ReduceMotion.System,
-    );
-  }, [isReduceMotion, scale]);
-
   return (
-    <Animated.View style={highlightStyle} className="items-center gap-1.5">
+    <Animated.View
+      entering={highlightEntering}
+      className="items-center gap-1.5"
+    >
       <Image source={APP_ICON} className={`size-[52px] ${radius}`} />
       <CellName>{ILLUSTRATION_COPY.appName}</CellName>
     </Animated.View>

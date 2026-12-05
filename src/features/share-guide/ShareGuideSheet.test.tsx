@@ -164,3 +164,13 @@ test("동작 줄이기가 켜져 있어도 같은 내용을 그린다", async ()
     expect(screen.getByText(step)).toBeOnTheScreen();
   }
 });
+
+test("링띵동 칸은 크기를 바꾸지 않고 등장 애니메이션으로만 나타난다", async () => {
+  await renderSheet();
+
+  let cell = screen.getByText("링띵동", { includeHiddenElements: true }).parent;
+  while (cell && !cell.props.entering) cell = cell.parent;
+
+  expect(cell?.props.entering).toBeDefined();
+  expect(JSON.stringify(cell?.props.style ?? {})).not.toContain("scale");
+});
