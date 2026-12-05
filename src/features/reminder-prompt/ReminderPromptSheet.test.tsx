@@ -1,5 +1,12 @@
+import { clearTokens, setTokenPersistence } from "@shared/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, userEvent } from "@testing-library/react-native";
+import {
+  act,
+  render,
+  screen,
+  userEvent,
+  waitFor,
+} from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -18,6 +25,11 @@ import {
   REMINDER_PROMPT_COPY,
 } from "./reminderPrompt.constants";
 import { markReminderPromptShown } from "./reminderPromptStorage";
+
+// 토큰 모듈만 실제로 쓴다(API 클라이언트는 import 때 env 를 요구한다).
+jest.mock("@shared/api", () => jest.requireActual("@shared/api/token"));
+let storedRefreshToken: string | null = null;
+const readRefreshToken = jest.fn(async () => storedRefreshToken);
 
 let mockIsIOS = true;
 jest.mock("@/constants/platform.constants", () => ({
@@ -101,6 +113,13 @@ beforeEach(() => {
   mockFetchSettings.mockReturnValue(new Promise(() => {}));
   setSettings({});
   mockPermission.mockResolvedValue("undetermined");
+  storedRefreshToken = "refresh-token";
+  setTokenPersistence({
+    getRefreshToken: readRefreshToken,
+    setRefreshToken: async (token) => {
+      storedRefreshToken = token;
+    },
+  });
   // 실제 mutation 처럼 성공하면 캐시를 서버 값으로 맞춘다.
   mockMutateAsync.mockImplementation(async (change) => {
     const next = { email: false, push: false, ...change };
@@ -441,11 +460,18 @@ describe("닫힘 기록 중복 방지", () => {
 });
 
 describe("닫힌 뒤 받을 채널이 없으면 경고", () => {
-  function expectWarnedOnce() {
-    expect(mockShow).toHaveBeenCalledTimes(1);
-    expect(mockShow).toHaveBeenCalledWith(
-      expect.objectContaining({ message: REMINDER_UNDELIVERABLE_MESSAGE }),
+  async function expectWarnedOnce() {
+    await waitFor(() =>
+      expect(mockShow).toHaveBeenCalledWith(
+        expect.objectContaining({ message: REMINDER_UNDELIVERABLE_MESSAGE }),
+      ),
     );
+    expect(mockShow).toHaveBeenCalledTimes(1);
+  }
+
+  async function expectNotWarned() {
+    await waitFor(() => expect(readRefreshToken).toHaveBeenCalled());
+    expect(mockShow).not.toHaveBeenCalled();
   }
 
   test("메일이 꺼진 채 `나중에 할게요`로 닫으면 경고하고 [설정]은 설정 화면으로 간다", async () => {
@@ -455,7 +481,7 @@ describe("닫힌 뒤 받을 채널이 없으면 경고", () => {
       .setup()
       .press(screen.getByRole("button", { name: "나중에 할게요" }));
 
-    expectWarnedOnce();
+    await expectWarnedOnce();
     mockShow.mock.calls[0][0].action?.onPress();
     expect(mockNavigateFromSheet).toHaveBeenCalledWith(ROUTES.SETTINGS);
   });
@@ -469,7 +495,7 @@ describe("닫힌 뒤 받을 채널이 없으면 경고", () => {
       .setup()
       .press(screen.getByRole("button", { name: "푸시 알림 받기" }));
 
-    expectWarnedOnce();
+    await expectWarnedOnce();
   });
 
   test("밀어서 닫은 뒤 닫힘 콜백이 다시 오고 내려가도 한 번만 경고한다", async () => {
@@ -479,9 +505,8 @@ describe("닫힌 뒤 받을 채널이 없으면 경고", () => {
     await user.press(screen.getByLabelText("sheet-dismiss"));
     await user.press(screen.getByLabelText("sheet-dismiss"));
     await screen.unmount();
-    await act(async () => {});
 
-    expectWarnedOnce();
+    await expectWarnedOnce();
   });
 
   // 스낵바는 루트에 있어 시트가 내려간 뒤에도 뜬다.
@@ -489,9 +514,8 @@ describe("닫힌 뒤 받을 채널이 없으면 경고", () => {
     await renderSheet();
 
     await screen.unmount();
-    await act(async () => {});
 
-    expectWarnedOnce();
+    await expectWarnedOnce();
   });
 
   test("메일이 켜져 있으면 경고하지 않는다", async () => {
@@ -502,7 +526,7 @@ describe("닫힌 뒤 받을 채널이 없으면 경고", () => {
       .setup()
       .press(screen.getByRole("button", { name: "메일로만 받을게요" }));
 
-    expect(mockShow).not.toHaveBeenCalled();
+    await expectNotWarned();
   });
 
   test("메일 설정을 모르면 경고하지 않는다", async () => {
@@ -513,6 +537,61 @@ describe("닫힌 뒤 받을 채널이 없으면 경고", () => {
       .setup()
       .press(screen.getByRole("button", { name: "나중에 할게요" }));
 
+    expect(mockShow).not.toHaveBeenCalled();
+  });
+
+  // 시트가 떠 있는 동안 재발급이 거절되면 보호 라우트에서 빠진다 — 로그인 화면에 띄우지 않는다.
+  test("로그인이 풀려 시트가 내려가면 경고하지 않는다", async () => {
+    await renderSheet();
+
+    await act(() => clearTokens());
+    await screen.unmount();
+
+    await expectNotWarned();
+  });
+
+  test("로그인 토큰이 없으면 버튼으로 닫아도 경고하지 않는다", async () => {
+    storedRefreshToken = null;
+    await renderSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "나중에 할게요" }));
+
+    await expectNotWarned();
+    expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
+  });
+
+  test("기기 권한을 읽는 사이 로그인이 풀려도 경고하지 않는다", async () => {
+    let resolvePermission: (v: "undetermined") => void = () => {};
+    mockPermission.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePermission = resolve;
+      }),
+    );
+    await renderSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "나중에 할게요" }));
+    await act(() => clearTokens());
+    await act(async () => resolvePermission("undetermined"));
+
+    await expectNotWarned();
+  });
+
+  test("로그인 상태를 읽지 못하면 경고하지 않는다", async () => {
+    readRefreshToken.mockRejectedValueOnce(new Error("keychain"));
+    const consoleError = jest
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    await renderSheet();
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "나중에 할게요" }));
+
+    await waitFor(() => expect(consoleError).toHaveBeenCalled());
     expect(mockShow).not.toHaveBeenCalled();
   });
 });

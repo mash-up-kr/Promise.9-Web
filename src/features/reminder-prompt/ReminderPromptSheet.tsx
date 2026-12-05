@@ -1,5 +1,6 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { Text } from "@promise9/ui/text/Text";
+import { getRefreshToken } from "@shared/api";
 import {
   notificationSettingsQueries,
   useUpdateNotificationSettingsMutation,
@@ -62,6 +63,8 @@ export function ReminderPromptSheet() {
     if (!latest) return;
     try {
       const permission = await getDeviceNotificationPermission();
+      // 로그인이 풀려 시트가 빠진 경우 로그인 화면 위에 띄우지 않는다(인증 가드와 같은 기준).
+      if (!(await getRefreshToken())) return;
       // 이미 떴으니 hasShownPrompt 로 '곧 뜰 안내' 조건을 뺀다.
       if (
         isReminderUndeliverable({
