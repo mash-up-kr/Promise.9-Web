@@ -200,6 +200,7 @@ module.exports = {
   SlideOutDown: layoutAnimationStub,
   LinearTransition: layoutAnimationStub,
   Keyframe: KeyframeStub,
+  ReduceMotion: { System: "system", Always: "always", Never: "never" },
   makeMutable: makeSharedValue,
   createWorkletRuntime: NOOP,
   runOnRuntime: NOOP,

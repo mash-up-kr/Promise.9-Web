@@ -10,6 +10,10 @@ jest.mock("@shared/api", () => ({
 }));
 // 루트 레이아웃이 불러오는 전역 CSS 는 jest 가 파싱하지 못한다.
 jest.mock("@/global.css", () => ({}));
+// expo-router 테스트 도구가 reanimated 를 공식 mock 으로 바꾸는데 jest 에선 그 mock 을 못 읽어 빈 객체가 된다 — 스낵바 애니메이션이 깨지지 않게 프로젝트 stub 을 쓴다.
+jest.mock("react-native-reanimated/mock", () =>
+  jest.requireActual("@/__mocks__/react-native-reanimated"),
+);
 // 루트의 업데이트 안내가 안내 기록(AsyncStorage)을 읽는다 — 네이티브 저장소 대신 공식 jest mock.
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -43,7 +47,7 @@ jest.mock("@/features/app-notice/AppNoticeGate", () => {
   };
 });
 
-import { userEvent } from "@testing-library/react-native";
+import { act, userEvent } from "@testing-library/react-native";
 import {
   clearLastNotificationResponse,
   type NotificationResponse,
@@ -56,8 +60,15 @@ import { Text } from "react-native";
 import RootLayout from "@/app/_layout";
 import NotFoundRoute from "@/app/+not-found";
 import AuthLayout from "@/app/(auth)/_layout";
-import { useAuthGate } from "@/features/auth/hooks/useAuthGate";
+import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import { appNoticeQueries } from "@/features/app-notice/api/appNotice.queries";
+import {
+  type AuthGateStatus,
+  useAuthGate,
+} from "@/features/auth/hooks/useAuthGate";
 import { useSplashPhase } from "@/features/splash/hooks/useSplashPhase";
+import { notificationQueries } from "@/lib/notifications";
+import { queryClient } from "@/lib/queryClient";
 
 const mockUseAuthGate = jest.mocked(useAuthGate);
 const mockUseSplashPhase = jest.mocked(useSplashPhase);
@@ -311,5 +322,58 @@ describe("RootLayout — 리마인드 알림 탭", () => {
     expect(await screen.findByText("login")).toBeOnTheScreen();
     expect(screen.queryByText("link")).not.toBeOnTheScreen();
     expect(clearLastNotificationResponse).toHaveBeenCalled();
+  });
+});
+
+// 세션이 끊기는 길(직접 로그아웃·탈퇴·재발급 거절)이 여럿이라 루트가 로그인 상태 전환 한 곳에서 정리한다.
+describe("RootLayout — 세션 종료 정리", () => {
+  const release = {
+    ios: { latestVersion: "1.4.0", minSupportedVersion: "1.0.0" },
+    android: { latestVersion: "1.4.0", minSupportedVersion: "1.0.0" },
+    review: { enabled: false },
+  };
+
+  afterEach(() => queryClient.clear());
+
+  test("로그인 상태가 풀리면 계정 캐시와 떠 있던 스낵바만 지우고 기기 캐시는 남긴다", async () => {
+    let setStatus: (status: AuthGateStatus) => void = () => {};
+    mockUseAuthGate.mockImplementation(() => {
+      const [status, set] = useState<AuthGateStatus>("authenticated");
+      setStatus = set;
+      return status;
+    });
+    await queryClient.prefetchQuery({
+      ...appNoticeQueries.release(),
+      queryFn: () => release,
+    });
+    await queryClient.prefetchQuery({
+      ...notificationQueries.permission(),
+      queryFn: async () => "denied" as const,
+    });
+    queryClient.setQueryData(["link", "list"], ["a"]);
+    const HomeWithWarning = () => {
+      const { show } = useSnackbar();
+      useEffect(() => show({ message: "알림이 꺼져 있어요" }), [show]);
+      return <Text>home</Text>;
+    };
+
+    await renderRouter(
+      { ...routes, "(tabs)/index": HomeWithWarning },
+      { initialUrl: "/" },
+    );
+    expect(await screen.findByText("알림이 꺼져 있어요")).toBeOnTheScreen();
+
+    await act(async () => setStatus("unauthenticated"));
+
+    expect(await screen.findByText("login")).toBeOnTheScreen();
+    expect(screen.queryByText("알림이 꺼져 있어요")).not.toBeOnTheScreen();
+    expect(queryClient.getQueryData(["link", "list"])).toBeUndefined();
+    expect(
+      queryClient.getQueryData(appNoticeQueries.release().queryKey),
+    ).toEqual(release);
+    // 로그인 중에는 푸시 토큰 동기화가 권한을 다시 읽어 값이 바뀔 수 있다 — 남아 있는지만 본다(로그아웃 뒤엔 다시 읽지 않는다).
+    expect(
+      queryClient.getQueryData(notificationQueries.permission().queryKey),
+    ).toBeDefined();
   });
 });

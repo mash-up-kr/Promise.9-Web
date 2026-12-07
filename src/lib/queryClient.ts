@@ -14,3 +14,14 @@ export function createQueryClient(): QueryClient {
 }
 
 export const queryClient = createQueryClient();
+
+/**
+ * 로그아웃·탈퇴·세션 거절 공통 — 다음 로그인이 다른 계정일 수 있어 계정 캐시를 지운다.
+ * 계정과 무관한 쿼리만 `meta: { keepOnSignOut: true }` 로 남긴다(표시를 빠뜨린 새 키는 지워지는 쪽이 안전하다).
+ */
+export function clearAccountQueries(client: QueryClient): void {
+  client.removeQueries({
+    predicate: (query) => query.meta?.keepOnSignOut !== true,
+  });
+  client.getMutationCache().clear();
+}

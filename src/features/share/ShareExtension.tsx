@@ -8,6 +8,7 @@ import { findLinkInText } from "@shared/link/link.utils";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useReducer,
   useRef,
@@ -25,6 +26,8 @@ import {
   type ReminderValue,
   toReminderAtIso,
 } from "@/features/link/reminder.utils";
+import { markReminderPromptPending } from "@/features/reminder-prompt/reminderPromptPending";
+import { markShareExtensionUsed } from "@/features/share-guide/shareExtensionUsage";
 import { createQueryClient } from "@/lib/queryClient";
 
 import { EntrySheet } from "./components/EntrySheet";
@@ -56,6 +59,10 @@ export function ShareExtension({ url, text }: { url?: string; text?: string }) {
   // 익스텐션 프로세스 전용 클라이언트 — 기본값(재시도 1회 등)은 앱과 같은 팩토리에서 온다.
   // 모듈 싱글턴이 아니라 마운트마다 새로 만들어 테스트 간 캐시가 새지 않게 한다.
   const [queryClient] = useState(createQueryClient);
+  // 확장을 한 번이라도 연 사람에겐 앱의 공유 안내를 띄우지 않는다 — 저장·로그인 여부와 무관.
+  useEffect(function recordExtensionUsed() {
+    markShareExtensionUsed();
+  }, []);
   // 로그인·저장 요청이 끝나기 전에 닫으면 그 결과(새 토큰·저장)가 프로세스와 함께 버려진다.
   const waitForPendingWork = useCallback(
     (proceed: () => void) => runAfterPendingWork(proceed, queryClient),
@@ -151,6 +158,8 @@ function ShareSaveFlow({ url, onSavingChange }: ShareFlowProps) {
         reminderAt: reminder ? toReminderAtIso(reminder) : null,
       });
       dispatch({ type: "SAVE_SUCCEEDED", linkId: created.linkId });
+      // 확장엔 게이트가 없다 — 대기만 남기면 앱이 열릴 때 안내를 판단한다.
+      if (reminder) markReminderPromptPending();
     } catch (error) {
       if (isAlreadySavedLinkError(error)) {
         dispatch({

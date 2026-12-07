@@ -8,6 +8,7 @@ import { queryClient } from "@/lib/queryClient";
 
 import { appNoticeQueries } from "./api/appNotice.queries";
 import { REVIEW_PROMPT } from "./appNotice.constants";
+import { claimNoticeSlot } from "./noticeSlot";
 import {
   getReviewState,
   increaseReviewSaveCount,
@@ -90,6 +91,10 @@ export async function requestReviewAfterSave(
     await delay(REVIEW_PROMPT.delayMs);
     // 기다리는 사이 앱이 뒤로 갔으면 창이 뜨지 않는데(Android 는 성공으로 끝난다) 이 버전의 기회만 쓴다.
     if (AppState.currentState === "background") {
+      return false;
+    }
+    // 이번 실행에 다른 안내가 떴으면 이 버전의 기회를 쓰지 않고 다음으로 미룬다.
+    if (!claimNoticeSlot("review")) {
       return false;
     }
     await StoreReview.requestReview();

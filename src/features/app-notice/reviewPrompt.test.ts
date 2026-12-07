@@ -12,6 +12,7 @@ import { queryClient } from "@/lib/queryClient";
 import { appNoticeQueries } from "./api/appNotice.queries";
 import { APP_NOTICE_STORAGE_KEYS, REVIEW_PROMPT } from "./appNotice.constants";
 import type { AppRelease } from "./appNotice.contracts";
+import { claimNoticeSlot, resetNoticeSlotForTest } from "./noticeSlot";
 import { requestReviewAfterSave } from "./reviewPrompt";
 
 const mockIsAvailable = StoreReview.isAvailableAsync as jest.Mock;
@@ -65,6 +66,7 @@ beforeEach(async () => {
   queryClient.clear();
   await AsyncStorage.clear();
   jest.clearAllMocks();
+  resetNoticeSlotForTest();
   mockIsAvailable.mockResolvedValue(true);
   mockHasAction.mockResolvedValue(true);
   mockRequestReview.mockResolvedValue(undefined);
@@ -221,4 +223,16 @@ describe("원격 설정(기준 파일 review 블록)", () => {
 
     await expect(run()).resolves.toBe(true);
   });
+});
+
+test("이번 실행에 다른 안내가 떴으면 리뷰 창도 기록도 남기지 않는다", async () => {
+  await setSaveCount(REVIEW_PROMPT.minSaveCount - 1);
+  claimNoticeSlot("reminderPrompt");
+
+  await expect(run()).resolves.toBe(false);
+
+  expect(mockRequestReview).not.toHaveBeenCalled();
+  await expect(
+    AsyncStorage.getItem(APP_NOTICE_STORAGE_KEYS.reviewRequestedAt),
+  ).resolves.toBeNull();
 });

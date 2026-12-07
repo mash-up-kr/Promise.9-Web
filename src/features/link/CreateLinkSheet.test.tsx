@@ -1,6 +1,7 @@
 import type { AnalyticsInput } from "@shared/analytics/analytics.events";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -45,15 +46,25 @@ jest.mock("@shared/api", () => ({
 jest.mock("@/features/app-notice/reviewPrompt", () => ({
   requestReviewAfterSave: jest.fn().mockResolvedValue(false),
 }));
-jest.mock("@/lib/notifications", () => ({
-  requestNotificationPermissionOnce: jest.fn(),
+jest.mock("@/features/share-guide/shareGuideStorage", () => ({
+  markShareGuidePending: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock("@/features/reminder-prompt/reminderDeliveryWarning", () => ({
+  REMINDER_UNDELIVERABLE_MESSAGE:
+    "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
+  checkReminderDelivery: jest.fn().mockResolvedValue("deliverable"),
+}));
+jest.mock("@/features/reminder-prompt/useReminderPromptGate", () => ({
+  requestReminderPrompt: jest.fn().mockResolvedValue(undefined),
 }));
 
 import { apiClient } from "@shared/api";
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 import { encodeSharedUrl } from "@/constants/routes.constants";
 import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
-import { requestNotificationPermissionOnce } from "@/lib/notifications";
+import { checkReminderDelivery } from "@/features/reminder-prompt/reminderDeliveryWarning";
+import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
+import { markShareGuidePending } from "@/features/share-guide/shareGuideStorage";
 
 import { CreateLinkSheet } from "./CreateLinkSheet";
 
@@ -259,8 +270,30 @@ describe("CreateLinkSheet", () => {
     await waitFor(() => expect(requestReviewAfterSave).toHaveBeenCalled());
   });
 
-  test("리마인드를 켜고 저장하면 기기 알림 권한을 묻는다", async () => {
-    jest.mocked(requestNotificationPermissionOnce).mockClear();
+  test("저장 성공 → 다음 실행의 공유 안내 대기를 기록한다", async () => {
+    jest.mocked(markShareGuidePending).mockClear();
+    await renderSheet();
+    await fillValidUrl();
+
+    await pressSave();
+
+    await waitFor(() => expect(markShareGuidePending).toHaveBeenCalledTimes(1));
+  });
+
+  test("저장 실패 → 공유 안내 대기를 기록하지 않는다", async () => {
+    jest.mocked(markShareGuidePending).mockClear();
+    mockPost.mockRejectedValueOnce(new Error("500"));
+    await renderSheet();
+    await fillValidUrl();
+
+    await pressSave();
+
+    await waitFor(() => expect(mockPost).toHaveBeenCalled());
+    expect(markShareGuidePending).not.toHaveBeenCalled();
+  });
+
+  test("리마인드를 켜고 저장하면 저장 뒤 푸시 안내를 요청한다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
     await renderSheet();
     await fillValidUrl();
     const user = userEvent.setup();
@@ -269,18 +302,84 @@ describe("CreateLinkSheet", () => {
     await pressSave();
 
     await waitFor(() => expect(mockPost).toHaveBeenCalled());
-    expect(requestNotificationPermissionOnce).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(requestReminderPrompt).toHaveBeenCalledTimes(1));
   });
 
-  test("리마인드 없이 저장하면 기기 알림 권한을 묻지 않는다", async () => {
-    jest.mocked(requestNotificationPermissionOnce).mockClear();
+  test("리마인드를 켜고 저장했는데 알림이 모두 꺼져 있으면 경고하고 '설정'으로 이동한다", async () => {
+    jest.mocked(checkReminderDelivery).mockResolvedValueOnce("undeliverable");
+    await renderSheet();
+    await fillValidUrl();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole("switch"));
+
+    await pressSave();
+
+    expect(
+      await screen.findByText(
+        "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("링크를 저장했어요")).toBeNull();
+    await user.press(screen.getByText("설정"));
+    expect(mockPush).toHaveBeenCalledWith("/settings");
+  });
+
+  test("리마인드를 켜고 저장해 알림 안내 시트가 뜰 차례면 저장 스낵바를 띄우지 않는다", async () => {
+    jest.mocked(checkReminderDelivery).mockResolvedValueOnce("promptComing");
+    await renderSheet();
+    await fillValidUrl();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole("switch"));
+
+    await pressSave();
+
+    await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+    await waitFor(() => expect(checkReminderDelivery).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByText("링크를 저장했어요")).toBeNull();
+    expect(
+      screen.queryByText("알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요"),
+    ).toBeNull();
+  });
+
+  test("수신 상태 확인이 끝나지 않아도 시트는 바로 닫히고 저장은 한 번만 간다", async () => {
+    jest
+      .mocked(checkReminderDelivery)
+      .mockReturnValueOnce(new Promise(() => {}));
+    mockDispatch.mockClear();
+    mockPost.mockClear();
+    await renderSheet();
+    await fillValidUrl();
+    const user = userEvent.setup();
+    await user.press(screen.getByRole("switch"));
+
+    await pressSave();
+
+    await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    expect(requestReminderPrompt).toHaveBeenCalled();
+  });
+
+  test("리마인드 없이 저장하면 알림 수신 상태를 확인하지 않는다", async () => {
+    jest.mocked(checkReminderDelivery).mockClear();
+    await renderSheet();
+    await fillValidUrl();
+
+    await pressSave();
+
+    await screen.findByText("링크를 저장했어요");
+    expect(checkReminderDelivery).not.toHaveBeenCalled();
+  });
+
+  test("리마인드 없이 저장하면 푸시 안내를 요청하지 않는다", async () => {
+    jest.mocked(requestReminderPrompt).mockClear();
     await renderSheet();
     await fillValidUrl();
 
     await pressSave();
 
     await waitFor(() => expect(mockPost).toHaveBeenCalled());
-    expect(requestNotificationPermissionOnce).not.toHaveBeenCalled();
+    expect(requestReminderPrompt).not.toHaveBeenCalled();
   });
 
   test("'폴더 추가'를 누르면 폴더 생성 화면으로 이동한다", async () => {
@@ -472,6 +571,7 @@ describe("CreateLinkSheet", () => {
   });
 
   test("중복(errorCode 930003) → 중복 스낵바, 시트 유지, linkId 없으면(구버전 응답) '보기' 없음", async () => {
+    jest.mocked(markShareGuidePending).mockClear();
     const { ApiError } = jest.requireActual("@shared/api/errors");
     mockPost.mockRejectedValueOnce(
       new ApiError({
@@ -494,6 +594,7 @@ describe("CreateLinkSheet", () => {
     expect(await screen.findByText("이미 저장된 링크예요")).toBeTruthy();
     expect(screen.queryByText("보기")).toBeNull();
     expect(mockDispatch).not.toHaveBeenCalled();
+    expect(markShareGuidePending).not.toHaveBeenCalled();
   });
 
   // 시트가 떠 있는 채로 push 하면 iOS 는 상세가 투명 모달 시트 뒤에 쌓여 보이지 않는다.

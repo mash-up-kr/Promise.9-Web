@@ -1,7 +1,9 @@
 import { AlertCircleIcon } from "@promise9/ui/icon/AlertCircleIcon";
 import { CheckCircleIcon } from "@promise9/ui/icon/CheckCircleIcon";
 import { FrownIcon } from "@promise9/ui/icon/FrownIcon";
+import { Icon } from "@promise9/ui/icon/Icon";
 import { WifiOffIcon } from "@promise9/ui/icon/WifiOffIcon";
+import { BellOff } from "lucide-react-native";
 
 import type { SnackbarOptions } from "./SnackbarProvider";
 
@@ -30,5 +32,14 @@ export const snackbarPresets = {
     message,
     icon: <WifiOffIcon />,
     ...(onRetry && { action: { label: "다시 시도", onPress: onRetry } }),
+  }),
+  // 설정 > 알림의 'OS 꺼짐' 안내와 같은 아이콘·색.
+  notificationsOff: (
+    message: string,
+    onOpenSettings: () => void,
+  ): SnackbarOptions => ({
+    message,
+    icon: <Icon iconNode={BellOff} size={20} className="text-icon-normal" />,
+    action: { label: "설정", onPress: onOpenSettings },
   }),
 };

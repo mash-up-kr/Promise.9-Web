@@ -23,11 +23,14 @@ export interface SnackbarOptions {
   action?: SnackbarAction;
   // 자동 dismiss 까지 ms. 기본 2500.
   duration?: number;
+  // 세션을 끝내며 띄운 안내 — 로그아웃 전환(hideOnSignOut)보다 먼저 떠도 닫지 않는다.
+  keepOnSignOut?: boolean;
 }
 
 interface SnackbarContextValue {
   show: (options: SnackbarOptions) => void;
   hide: () => void;
+  hideOnSignOut: () => void;
 }
 
 const DEFAULT_DURATION = 2500;
@@ -85,6 +88,10 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
   const outletIdsRef = useRef<string[]>([]);
 
   const hide = useCallback(() => setCurrent(null), []);
+  const hideOnSignOut = useCallback(
+    () => setCurrent((snackbar) => (snackbar?.keepOnSignOut ? snackbar : null)),
+    [],
+  );
 
   // 한 번에 하나만 — 새 show 는 이전 것을 대체한다.
   const show = useCallback((options: SnackbarOptions) => {
@@ -114,7 +121,10 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const value = useMemo(() => ({ show, hide }), [show, hide]);
+  const value = useMemo(
+    () => ({ show, hide, hideOnSignOut }),
+    [show, hide, hideOnSignOut],
+  );
   const outletValue = useMemo(
     () => ({
       current,

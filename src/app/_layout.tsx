@@ -17,7 +17,11 @@ import { CONTENT_MAX_WIDTH } from "@/constants/layout.constants";
 import { isWeb } from "@/constants/platform.constants";
 import { AppNoticeGate } from "@/features/app-notice/AppNoticeGate";
 import { AuthGateProvider } from "@/features/auth/AuthGateContext";
-import { useAuthGate } from "@/features/auth/hooks/useAuthGate";
+import {
+  type AuthGateStatus,
+  useAuthGate,
+} from "@/features/auth/hooks/useAuthGate";
+import { useResetOnSignOut } from "@/features/auth/hooks/useResetOnSignOut";
 import { SplashOverlay } from "@/features/splash/components/SplashOverlay";
 import { useAppFonts } from "@/features/splash/hooks/useAppFonts";
 import { useSplashPhase } from "@/features/splash/hooks/useSplashPhase";
@@ -46,8 +50,8 @@ const transparentBackgroundTheme = {
   colors: { ...DefaultTheme.colors, background: "transparent" },
 };
 
-// 오버레이 라우트(create-link · create-folder · edit-folder · move-links · app-install) 공통 옵션 —
-// 전 OS 투명 모달로 연다. 그 위에 무엇을 그릴지는 화면이 정한다: create-link·move-links·app-install 은
+// 오버레이 라우트(create-link · create-folder · edit-folder · move-links · app-install · notification-prompt · share-guide) 공통 옵션 —
+// 전 OS 투명 모달로 연다. 그 위에 무엇을 그릴지는 화면이 정한다: create-link·move-links·app-install·notification-prompt·share-guide 는
 // gorhom 바텀시트(backdrop·그래버·detent·키보드까지 그린다), 폴더 생성·편집은 화면 중앙 카드.
 const sheetScreenOptions = {
   presentation: "transparentModal" as const,
@@ -71,6 +75,12 @@ function renderScreenLayout({
       {options.presentation === "transparentModal" && <SnackbarOutlet />}
     </>
   );
+}
+
+// 떠 있던 스낵바도 닫아야 해 SnackbarProvider 안에서 부른다.
+function ResetOnSignOut({ status }: { status: AuthGateStatus }) {
+  useResetOnSignOut(status);
+  return null;
 }
 
 export default function RootLayout() {
@@ -112,6 +122,7 @@ export default function RootLayout() {
                 style={{ maxWidth: CONTENT_MAX_WIDTH }}
               >
                 <SnackbarProvider>
+                  <ResetOnSignOut status={authStatus} />
                   <HeaderScrollProvider>
                     <ThemeProvider value={transparentBackgroundTheme}>
                       <AuthGateProvider status={authStatus}>
@@ -145,6 +156,14 @@ export default function RootLayout() {
                             />
                             <Stack.Screen
                               name="app-install"
+                              options={sheetScreenOptions}
+                            />
+                            <Stack.Screen
+                              name="notification-prompt"
+                              options={sheetScreenOptions}
+                            />
+                            <Stack.Screen
+                              name="share-guide"
                               options={sheetScreenOptions}
                             />
                             <Stack.Screen name="link/[id]" />
@@ -182,7 +201,12 @@ export default function RootLayout() {
               {/* 업데이트 안내 — 스토어가 있는 네이티브에서만, 로그인 여부와 무관하게 띄운다.
                 자체 Modal 로 그려 화면 폭 제한(위 View) 밖에 두며, 스플래시 오버레이보다 위에
                 뜨므로 스플래시가 걷힌 뒤에 보인다(기준 조회는 그 전에 시작한다). */}
-              {!isWeb && <AppNoticeGate isVisible={splashPhase === "hidden"} />}
+              {!isWeb && (
+                <AppNoticeGate
+                  isVisible={splashPhase === "hidden"}
+                  isSignedIn={authStatus === "authenticated"}
+                />
+              )}
             </KeyboardProvider>
           </SafeAreaProvider>
           {isSplashEnabled && splashPhase !== "hidden" && (

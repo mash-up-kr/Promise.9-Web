@@ -22,16 +22,26 @@ import { sendLogout } from "@/lib/pendingLogout";
 
 import { useLogout } from "./useLogout";
 
-// 로그아웃·탈퇴 뒤 다음 로그인(다른 계정일 수 있다)이 이전 계정의 캐시를 보지 않도록 비운다.
+// 로그아웃·탈퇴 뒤 다음 로그인(다른 계정일 수 있다)이 이전 계정의 캐시를 보지 않도록 비운다 — 기기 캐시는 남긴다.
 const queryClient = new QueryClient();
-const clearCache = jest.spyOn(queryClient, "clear");
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(QueryClientProvider, { client: queryClient }, children);
 const renderWithClient = () => renderHook(() => useLogout(), { wrapper });
 
-beforeEach(() => {
+function expectOnlyAccountCacheCleared() {
+  expect(queryClient.getQueryData(["link", "list"])).toBeUndefined();
+  expect(queryClient.getQueryData(["device"])).toBe("kept");
+}
+
+beforeEach(async () => {
   jest.clearAllMocks();
   (getRefreshToken as jest.Mock).mockResolvedValue("rtk-1");
+  queryClient.setQueryData(["link", "list"], ["a"]);
+  await queryClient.prefetchQuery({
+    queryKey: ["device"],
+    queryFn: () => "kept",
+    meta: { keepOnSignOut: true },
+  });
 });
 
 test("이 기기의 푸시 토큰과 함께 서버 로그아웃한 뒤 토큰을 지우고 로그인으로 이동한다", async () => {
@@ -42,7 +52,7 @@ test("이 기기의 푸시 토큰과 함께 서버 로그아웃한 뒤 토큰을
     pushToken: "ExpoPushToken[a]",
   });
   expect(clearTokens).toHaveBeenCalled();
-  expect(clearCache).toHaveBeenCalled();
+  expectOnlyAccountCacheCleared();
   expect(mockReplace).toHaveBeenCalledWith("/(auth)/login");
 });
 
@@ -53,7 +63,7 @@ test("refreshToken 이 없으면 서버 호출을 건너뛰고 로그인으로 �
   expect(takePushToken).not.toHaveBeenCalled();
   expect(sendLogout).not.toHaveBeenCalled();
   expect(clearTokens).toHaveBeenCalled();
-  expect(clearCache).toHaveBeenCalled();
+  expectOnlyAccountCacheCleared();
   expect(mockReplace).toHaveBeenCalledWith("/(auth)/login");
 });
 

@@ -21,7 +21,7 @@ import {
 } from "expo-notifications";
 import { router } from "expo-router";
 import { useEffect } from "react";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import { z } from "zod";
 import { isAndroid } from "@/constants/platform.constants";
 import { linkDetailHref } from "@/constants/routes.constants";
@@ -104,6 +104,7 @@ export const notificationQueries = {
     queryOptions({
       queryKey: ["notification", "permission"] as const,
       queryFn: getDeviceNotificationPermission,
+      meta: { keepOnSignOut: true },
     }),
 };
 
@@ -117,15 +118,20 @@ export async function requestNotificationPermission(): Promise<DeviceNotificatio
   return permission;
 }
 
-/** 리마인드를 저장할 때 묻는다 — 이미 답했으면 다시 묻지 않고, 실패해도 저장 흐름으로 번지지 않는다. */
-export async function requestNotificationPermissionOnce(): Promise<void> {
-  try {
-    if ((await getDeviceNotificationPermission()) === "undetermined") {
-      await requestNotificationPermission();
-    }
-  } catch (error) {
-    console.error("[notifications] 알림 권한 요청 실패", error);
+/**
+ * 지금 OS 권한 팝업을 띄울 수 있는지. iOS 는 한 번 답하면 설정 앱에서만 바꾼다.
+ * 안드로이드 13+ 은 묻기 전에도 denied 로 내려와 canAskAgain(두 번 거부하면 false)으로 가르고, 12 이하는 팝업이 없다.
+ */
+export async function isNotificationPermissionAskable(): Promise<boolean> {
+  const permissions = await getPermissionsAsync();
+  if (isAndroid) {
+    return (
+      Number(Platform.Version) >= 33 &&
+      !permissions.granted &&
+      permissions.canAskAgain
+    );
   }
+  return toDeviceNotificationPermission(permissions, null) === "undetermined";
 }
 
 /**

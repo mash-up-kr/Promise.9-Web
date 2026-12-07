@@ -33,5 +33,6 @@ export const appNoticeQueries = {
       },
       staleTime: Number.POSITIVE_INFINITY,
       retry: 2,
+      meta: { keepOnSignOut: true },
     }),
 };
