@@ -39,6 +39,8 @@ export function ReminderPromptSheet() {
     useUpdateNotificationSettingsMutation();
   const [isBusy, setIsBusy] = useState(false);
   const hasRespondedRef = useRef(false);
+  const isPushPendingRef = useRef(false);
+  const isWarnDeferredRef = useRef(false);
 
   const isSingleButton =
     isIOS &&
@@ -57,6 +59,11 @@ export function ReminderPromptSheet() {
 
   // 시트는 다시 뜨지 않으니 닫힌 뒤 받을 채널이 없다고 확인되면 알린다. 메일 설정을 모르면 경고하지 않는다.
   const warnIfUndeliverable = async () => {
+    // 권한 요청·저장 중에 닫히면 그 결과를 알아야 판정할 수 있어 enablePush 끝으로 미룬다.
+    if (isPushPendingRef.current) {
+      isWarnDeferredRef.current = true;
+      return;
+    }
     const latest = queryClient.getQueryData(
       notificationSettingsQueries.detail().queryKey,
     );
@@ -110,6 +117,7 @@ export function ReminderPromptSheet() {
   const enablePush = async () => {
     if (isBusy) return;
     setIsBusy(true);
+    isPushPendingRef.current = true;
     let isFailed = false;
     try {
       // 캐시가 비면 오프라인 조회가 끝나지 않으니 기다리지 않는다 — PATCH 는 보낸 채널만 바꿔 다시 켜도 안전하다.
@@ -123,8 +131,10 @@ export function ReminderPromptSheet() {
       show(snackbarPresets.failed(SAVE_FAILED));
       isFailed = true;
     }
+    isPushPendingRef.current = false;
     // 실패 문구를 경고로 덮지 않는다.
     close({ shouldWarn: !isFailed });
+    if (isWarnDeferredRef.current && !isFailed) void warnIfUndeliverable();
   };
 
   return (

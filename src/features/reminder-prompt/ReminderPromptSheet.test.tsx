@@ -437,25 +437,74 @@ describe("닫힘 기록 중복 방지", () => {
     expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
   });
 
-  test("권한 요청 중에 밀어서 닫아도 한 번만 기록하고 요청이 끝나도 다시 기록하지 않는다", async () => {
-    let resolveRequest: (v: "granted") => void = () => {};
-    mockRequest.mockReturnValue(
-      new Promise((resolve) => {
-        resolveRequest = resolve;
-      }),
-    );
-    mockMutateAsync.mockResolvedValue({ email: true, push: true });
-    await renderSheet();
-    const user = userEvent.setup();
+  // 경고는 요청이 끝난 결과로 판정한다 — 닫힌 순간엔 아직 권한도 계정 푸시도 꺼져 있다.
+  describe.each([
+    {
+      how: "밀어서 닫아도",
+      closeSheetCalls: 1,
+      dismiss: () =>
+        userEvent.setup().press(screen.getByLabelText("sheet-dismiss")),
+    },
+    {
+      how: "뒤로 가기로 내려가도",
+      closeSheetCalls: 0,
+      dismiss: () => screen.unmount(),
+    },
+  ])("권한 요청 중에 $how", ({ closeSheetCalls, dismiss }) => {
+    let resolveRequest: (v: "granted" | "denied") => void = () => {};
 
-    await user.press(screen.getByRole("button", { name: "푸시 알림 받기" }));
-    await user.press(screen.getByLabelText("sheet-dismiss"));
-    expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
+    async function dismissThenAnswer(answer: "granted" | "denied") {
+      mockRequest.mockReturnValue(
+        new Promise((resolve) => {
+          resolveRequest = resolve;
+        }),
+      );
+      await renderSheet();
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "푸시 알림 받기" }));
+      await dismiss();
+      expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
 
-    await act(async () => resolveRequest("granted"));
+      mockPermission.mockResolvedValue(answer);
+      await act(async () => resolveRequest(answer));
+    }
 
-    expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
-    expect(mockCloseSheet).toHaveBeenCalledTimes(1);
+    test("한 번만 기록하고, 허용해 계정 푸시가 켜지면 경고하지 않는다", async () => {
+      await dismissThenAnswer("granted");
+
+      await waitFor(() => expect(readRefreshToken).toHaveBeenCalled());
+      expect(mockMutateAsync).toHaveBeenCalledWith({ push: true });
+      expect(mockShow).not.toHaveBeenCalled();
+      expect(markReminderPromptShown).toHaveBeenCalledTimes(1);
+      expect(mockCloseSheet).toHaveBeenCalledTimes(closeSheetCalls);
+    });
+
+    test("거부하면 한 번 경고한다", async () => {
+      await dismissThenAnswer("denied");
+
+      await waitFor(() =>
+        expect(mockShow).toHaveBeenCalledWith(
+          expect.objectContaining({ message: REMINDER_UNDELIVERABLE_MESSAGE }),
+        ),
+      );
+      expect(mockShow).toHaveBeenCalledTimes(1);
+    });
+
+    test("PATCH 가 실패하면 실패 문구만 띄운다", async () => {
+      mockMutateAsync.mockRejectedValue(new Error("500"));
+      jest.spyOn(console, "error").mockImplementation(() => {});
+
+      await dismissThenAnswer("granted");
+
+      await waitFor(() =>
+        expect(mockShow).toHaveBeenCalledWith(
+          expect.objectContaining({ message: SAVE_FAILED }),
+        ),
+      );
+      await act(async () => {});
+      expect(mockShow).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
