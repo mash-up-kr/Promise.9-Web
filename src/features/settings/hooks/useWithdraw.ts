@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import { clearAccountQueries } from "@/lib/queryClient";
 
 /**
  * 회원 탈퇴 — 파괴적이라 서버 성공을 신뢰 기준으로 삼는다.
@@ -23,8 +24,11 @@ export function useWithdraw() {
     // 재로그인이 답이라, 로컬 세션을 정리하고 로그인으로 보낸다(issue #74).
     if (!refreshToken) {
       await clearTokens();
-      queryClient.clear();
-      show({ message: "세션이 만료됐어요. 다시 로그인해주세요." });
+      clearAccountQueries(queryClient);
+      show({
+        message: "세션이 만료됐어요. 다시 로그인해주세요.",
+        keepOnSignOut: true,
+      });
       router.replace("/(auth)/login");
       return;
     }
@@ -32,7 +36,7 @@ export function useWithdraw() {
       await mutateAsync(refreshToken); // DELETE /auth/withdraw
       await clearTokens();
       // 탈퇴한 계정의 화면 캐시를 남기지 않는다.
-      queryClient.clear();
+      clearAccountQueries(queryClient);
       router.replace("/(auth)/login");
     } catch {
       show({ message: "회원 탈퇴에 실패했어요. 다시 시도해주세요." });

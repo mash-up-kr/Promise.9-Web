@@ -104,6 +104,7 @@ export const notificationQueries = {
     queryOptions({
       queryKey: ["notification", "permission"] as const,
       queryFn: getDeviceNotificationPermission,
+      meta: { keepOnSignOut: true },
     }),
 };
 
