@@ -17,8 +17,11 @@ import { CONTENT_MAX_WIDTH } from "@/constants/layout.constants";
 import { isWeb } from "@/constants/platform.constants";
 import { AppNoticeGate } from "@/features/app-notice/AppNoticeGate";
 import { AuthGateProvider } from "@/features/auth/AuthGateContext";
-import { useAuthGate } from "@/features/auth/hooks/useAuthGate";
-import { useClearQueryCacheOnSignOut } from "@/features/auth/hooks/useClearQueryCacheOnSignOut";
+import {
+  type AuthGateStatus,
+  useAuthGate,
+} from "@/features/auth/hooks/useAuthGate";
+import { useResetOnSignOut } from "@/features/auth/hooks/useResetOnSignOut";
 import { SplashOverlay } from "@/features/splash/components/SplashOverlay";
 import { useAppFonts } from "@/features/splash/hooks/useAppFonts";
 import { useSplashPhase } from "@/features/splash/hooks/useSplashPhase";
@@ -74,6 +77,12 @@ function renderScreenLayout({
   );
 }
 
+// 떠 있던 스낵바도 닫아야 해 SnackbarProvider 안에서 부른다.
+function ResetOnSignOut({ status }: { status: AuthGateStatus }) {
+  useResetOnSignOut(status);
+  return null;
+}
+
 export default function RootLayout() {
   const isFontsReady = useAppFonts();
 
@@ -84,7 +93,6 @@ export default function RootLayout() {
   // 실제 초기화가 짧아 최소 노출을 빼면 마스코트가 깜빡이는 플리커만 남는다.
   const isSplashEnabled = !isWeb;
   const authStatus = useAuthGate();
-  useClearQueryCacheOnSignOut(authStatus);
   // 아래 Stack 이 뜬 뒤에만 이동할 수 있다(폰트·인증 확인 전엔 스플래시만 그린다).
   useNotificationResponseNavigation({
     isReady: isFontsReady && authStatus === "authenticated",
@@ -114,6 +122,7 @@ export default function RootLayout() {
                 style={{ maxWidth: CONTENT_MAX_WIDTH }}
               >
                 <SnackbarProvider>
+                  <ResetOnSignOut status={authStatus} />
                   <HeaderScrollProvider>
                     <ThemeProvider value={transparentBackgroundTheme}>
                       <AuthGateProvider status={authStatus}>
