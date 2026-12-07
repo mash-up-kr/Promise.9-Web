@@ -22,17 +22,27 @@ import { createElement, type ReactNode } from "react";
 
 import { useWithdraw } from "./useWithdraw";
 
-// 로그아웃·탈퇴 뒤 다음 로그인(다른 계정일 수 있다)이 이전 계정의 캐시를 보지 않도록 비운다.
+// 로그아웃·탈퇴 뒤 다음 로그인(다른 계정일 수 있다)이 이전 계정의 캐시를 보지 않도록 비운다 — 기기 캐시는 남긴다.
 const queryClient = new QueryClient();
-const clearCache = jest.spyOn(queryClient, "clear");
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(QueryClientProvider, { client: queryClient }, children);
 const renderWithClient = () => renderHook(() => useWithdraw(), { wrapper });
 
-beforeEach(() => {
+function expectOnlyAccountCacheCleared() {
+  expect(queryClient.getQueryData(["link", "list"])).toBeUndefined();
+  expect(queryClient.getQueryData(["device"])).toBe("kept");
+}
+
+beforeEach(async () => {
   jest.clearAllMocks();
   (getRefreshToken as jest.Mock).mockResolvedValue("rtk-1");
   mockWithdraw.mockResolvedValue(undefined);
+  queryClient.setQueryData(["link", "list"], ["a"]);
+  await queryClient.prefetchQuery({
+    queryKey: ["device"],
+    queryFn: () => "kept",
+    meta: { keepOnSignOut: true },
+  });
 });
 
 test("탈퇴 성공 시 토큰을 지우고 로그인으로 이동한다", async () => {
@@ -40,7 +50,7 @@ test("탈퇴 성공 시 토큰을 지우고 로그인으로 이동한다", async
   await result.current.withdraw();
   expect(mockWithdraw).toHaveBeenCalledWith("rtk-1");
   expect(clearTokens).toHaveBeenCalled();
-  expect(clearCache).toHaveBeenCalled();
+  expectOnlyAccountCacheCleared();
   expect(mockReplace).toHaveBeenCalledWith("/(auth)/login");
 });
 
@@ -64,6 +74,7 @@ test("refreshToken 이 없으면 서버 요청 없이 세션 만료를 안내하
   await result.current.withdraw();
   expect(mockWithdraw).not.toHaveBeenCalled();
   expect(clearTokens).toHaveBeenCalled();
+  expectOnlyAccountCacheCleared();
   expect(mockShow).toHaveBeenCalledWith({
     message: "세션이 만료됐어요. 다시 로그인해주세요.",
   });

@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { takePushToken } from "@/lib/notifications";
 import { sendLogout } from "@/lib/pendingLogout";
+import { clearAccountQueries } from "@/lib/queryClient";
 
 /**
  * 로그아웃 — "빠져나가기"가 목적이라 서버 실패해도 로컬 세션은 정리하고 로그인으로 보낸다.
@@ -31,7 +32,7 @@ export function useLogout() {
       }
       await clearTokens();
       // 다음 로그인이 다른 계정일 수 있다 — 이전 계정의 화면 캐시를 남기지 않는다.
-      queryClient.clear();
+      clearAccountQueries(queryClient);
       router.replace("/(auth)/login");
     } finally {
       isRunning.current = false;
