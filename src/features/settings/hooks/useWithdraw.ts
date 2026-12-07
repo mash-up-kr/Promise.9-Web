@@ -25,7 +25,10 @@ export function useWithdraw() {
     if (!refreshToken) {
       await clearTokens();
       clearAccountQueries(queryClient);
-      show({ message: "세션이 만료됐어요. 다시 로그인해주세요." });
+      show({
+        message: "세션이 만료됐어요. 다시 로그인해주세요.",
+        keepOnSignOut: true,
+      });
       router.replace("/(auth)/login");
       return;
     }

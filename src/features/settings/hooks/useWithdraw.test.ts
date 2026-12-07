@@ -77,6 +77,7 @@ test("refreshToken 이 없으면 서버 요청 없이 세션 만료를 안내하
   expectOnlyAccountCacheCleared();
   expect(mockShow).toHaveBeenCalledWith({
     message: "세션이 만료됐어요. 다시 로그인해주세요.",
+    keepOnSignOut: true,
   });
   expect(mockReplace).toHaveBeenCalledWith("/(auth)/login");
 });

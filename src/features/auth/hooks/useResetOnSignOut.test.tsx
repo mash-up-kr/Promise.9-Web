@@ -70,6 +70,18 @@ test("세션이 끊기면 떠 있던 스낵바를 닫는다", async () => {
   expect(screen.queryByText("알림이 꺼져 있어요")).not.toBeOnTheScreen();
 });
 
+// 탈퇴의 토큰 없음 경로처럼 세션을 끝내며 띄운 안내는 전환보다 먼저 뜬다.
+test("세션을 끝내며 띄운 안내(keepOnSignOut)는 닫지 않는다", async () => {
+  const { result, rerender } = await renderWithStatus("authenticated");
+  await act(async () => {
+    result.current.show({ message: "세션이 만료됐어요", keepOnSignOut: true });
+  });
+
+  await rerender({ status: "unauthenticated" });
+
+  expect(screen.getByText("세션이 만료됐어요")).toBeOnTheScreen();
+});
+
 test("앱을 처음 켜서 로그인 안 된 상태로 확인되면 아무것도 지우지 않는다", async () => {
   const { result, rerender } = await renderWithStatus("checking");
   await act(async () => {

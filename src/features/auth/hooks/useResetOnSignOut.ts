@@ -9,7 +9,7 @@ import type { AuthGateStatus } from "./useAuthGate";
 // 스낵바는 루트 Stack 밖에 그려져 로그인 화면 위에 남고, 보호 화면으로 가는 버튼은 눌러도 들어가지 못한다.
 export function useResetOnSignOut(status: AuthGateStatus): void {
   const previousStatus = useRef(status);
-  const { hide } = useSnackbar();
+  const { hideOnSignOut } = useSnackbar();
 
   useEffect(() => {
     if (
@@ -17,8 +17,8 @@ export function useResetOnSignOut(status: AuthGateStatus): void {
       status === "unauthenticated"
     ) {
       clearAccountQueries(queryClient);
-      hide();
+      hideOnSignOut();
     }
     previousStatus.current = status;
-  }, [status, hide]);
+  }, [status, hideOnSignOut]);
 }
