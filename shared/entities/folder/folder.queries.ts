@@ -26,6 +26,7 @@ const folderListItemSchema = z.looseObject({
   // 폴더 내 링크를 5초 이상 조회한 누적 횟수. 서버 feature/folder-view-count 머지 전까지는 응답에 없다.
   viewCount: z.number().optional(),
   lastSavedAt: z.string().nullable(),
+  isShared: z.boolean().optional(),
 });
 
 /**
@@ -224,11 +225,14 @@ function useSetFolderShare() {
     folderId: string,
     shareToken: string | null,
     sharedAt: string | null,
-  ) =>
+  ) => {
     queryClient.setQueryData(
       folderQueries.detail(folderId).queryKey,
       (detail) => detail && { ...detail, shareToken, sharedAt },
     );
+    // 보관함 목록 행의 공유 아이콘(isShared).
+    queryClient.invalidateQueries({ queryKey: folderKeys.list() });
+  };
 }
 
 // PUT /folders/{folderId}/share — 공유를 켜고 토큰을 돌려준다. 이미 켜져 있으면 같은 토큰이 온다.
