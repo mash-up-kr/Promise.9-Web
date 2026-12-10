@@ -6,6 +6,9 @@ const SOURCES = {
   "empty-link": require("@/assets/images/illustration/empty-link.png"),
   error: require("@/assets/images/illustration/error.png"),
   offline: require("@/assets/images/illustration/offline.png"),
+  // 공유 폴더 저장 안내 시트(저장 전 폴더 · 저장 완료 체크).
+  "save-guide-folder": require("@/assets/images/illustration/save-guide-folder.png"),
+  "save-guide-done": require("@/assets/images/illustration/save-guide-done.png"),
 };
 
 export type IllustrationName = keyof typeof SOURCES;
