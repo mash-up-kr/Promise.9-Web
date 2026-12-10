@@ -1,4 +1,7 @@
-import { isDuplicateFolderNameError } from "@shared/entities/folder/folder.errors";
+import {
+  isDuplicateFolderNameError,
+  isFolderLimitError,
+} from "@shared/entities/folder/folder.errors";
 import { useCreateFolderMutation } from "@shared/entities/folder/folder.queries";
 import {
   DEFAULT_FOLDER_COLOR,
@@ -48,11 +51,7 @@ export function NewFolderScreen({ onCancel, onCreated }: NewFolderScreenProps) {
       onSuccess: (created) => onCreated(created.folderId),
       onError: (error) => {
         // 서버 계약 판별은 엔티티가, 사용자 문구는 화면이 정한다.
-        setErrorMessage(
-          isDuplicateFolderNameError(error)
-            ? "이미 있는 폴더 이름이에요"
-            : "폴더를 만들지 못했어요. 잠시 후 다시 시도해주세요",
-        );
+        setErrorMessage(toErrorMessage(error));
       },
     });
   };
@@ -122,6 +121,12 @@ export function NewFolderScreen({ onCancel, onCreated }: NewFolderScreenProps) {
       </div>
     </div>
   );
+}
+
+function toErrorMessage(error: unknown) {
+  if (isFolderLimitError(error)) return "폴더는 30개까지 만들 수 있어요";
+  if (isDuplicateFolderNameError(error)) return "이미 있는 폴더 이름이에요";
+  return "폴더를 만들지 못했어요. 잠시 후 다시 시도해주세요";
 }
 
 interface SwatchProps {
