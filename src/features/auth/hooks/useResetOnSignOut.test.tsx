@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/snackbar/SnackbarProvider";
 import { clearTutorialStage } from "@/features/tutorial/tutorialStorage";
 import { resetTutorial } from "@/features/tutorial/tutorialStore";
+import { resetTutorialGate } from "@/features/tutorial/useTutorialGate";
 import { queryClient } from "@/lib/queryClient";
 
 import type { AuthGateStatus } from "./useAuthGate";
@@ -17,6 +18,9 @@ jest.mock("@/features/tutorial/tutorialStorage", () => ({
 }));
 jest.mock("@/features/tutorial/tutorialStore", () => ({
   resetTutorial: jest.fn(),
+}));
+jest.mock("@/features/tutorial/useTutorialGate", () => ({
+  resetTutorialGate: jest.fn(),
 }));
 
 const DEVICE_KEY = ["device"];
@@ -73,6 +77,7 @@ test("세션이 끊기면 진행 중인 튜토리얼과 기기 진행 기록을 
   await rerender({ status: "unauthenticated" });
 
   expect(resetTutorial).toHaveBeenCalledTimes(1);
+  expect(resetTutorialGate).toHaveBeenCalledTimes(1);
   expect(clearTutorialStage).toHaveBeenCalledTimes(1);
 });
 

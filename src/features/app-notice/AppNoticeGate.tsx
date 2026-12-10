@@ -30,6 +30,7 @@ export function AppNoticeGate({ isVisible, isSignedIn }: AppNoticeGateProps) {
   const isAfterForceUpdate = isVisible && isReady && kind !== "force";
   const tutorialState = useTutorialGate({
     isEnabled: isAfterForceUpdate && isSignedIn,
+    isSignedIn,
   });
   const reminderState = useReminderPromptGate({
     isVisible: isAfterForceUpdate && isSignedIn && tutorialState === "skipped",

@@ -10,7 +10,7 @@ import { finishAppTutorial } from "./tutorial.api";
 import { TUTORIAL_LINK_URL } from "./tutorial.constants";
 import { readTutorialStage, writeTutorialStage } from "./tutorialStorage";
 import { getTutorialState, resetTutorial } from "./tutorialStore";
-import { resetTutorialGateForTest, useTutorialGate } from "./useTutorialGate";
+import { resetTutorialGate, useTutorialGate } from "./useTutorialGate";
 
 // client.ts 는 import 시 EXPO_PUBLIC_API_BASE_URL 를 요구하므로 apiClient 만 mock 한다.
 jest.mock("@shared/api", () => ({ apiClient: { get: jest.fn() } }));
@@ -64,13 +64,17 @@ function mockServer({
 }
 
 function renderGate(isEnabled = true) {
-  return renderHook(() => useTutorialGate({ isEnabled }));
+  return renderHook(
+    ({ isSignedIn }: { isSignedIn: boolean }) =>
+      useTutorialGate({ isEnabled: isEnabled && isSignedIn, isSignedIn }),
+    { initialProps: { isSignedIn: true } },
+  );
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
   resetNoticeSlotForTest();
-  resetTutorialGateForTest();
+  resetTutorialGate();
   resetTutorial();
   mockIsWeb = false;
   mockIsShareExtension = false;
@@ -182,15 +186,57 @@ it.each([
   expect(mockFetchQuery).not.toHaveBeenCalled();
 });
 
-it("홈이 아니면 홈에 올 때까지 기다린다", async () => {
+it("대상이면 홈이 아닌 화면에서 판정은 하되 홈에 올 때까지 시작을 미룬다", async () => {
   mockSegments = ["link", "[id]"];
   const { result, rerender } = await renderGate();
 
+  await waitFor(() => expect(mockFetchQuery).toHaveBeenCalled());
   expect(result.current).toBe("pending");
-  expect(mockFetchQuery).not.toHaveBeenCalled();
+  expect(getNoticeSlotOwner()).toBeNull();
 
   mockSegments = ["(tabs)"];
-  await rerender({});
+  await rerender({ isSignedIn: true });
+
+  await waitFor(() => expect(result.current).toBe("started"));
+});
+
+it("대상이 아니면 홈이 아닌 화면에서도 바로 skipped 로 다른 안내를 막지 않는다", async () => {
+  mockSegments = ["link", "[id]"];
+  mockServer({
+    profile: { email: "a", userId: 7, appTutorialFinishedAt: "2026-12-01" },
+  });
+  const { result } = await renderGate();
+
+  await waitFor(() => expect(result.current).toBe("skipped"));
+  expect(getNoticeSlotOwner()).toBeNull();
+  expect(claimNoticeSlot("recommendedUpdate")).toBe(true);
+});
+
+it("판정 뒤 홈에 오기 전에 직접 링크를 저장했으면 시작하지 않고 완료만 기록한다", async () => {
+  mockSegments = ["create-link"];
+  const { result, rerender } = await renderGate();
+  await waitFor(() => expect(mockFetchQuery).toHaveBeenCalledTimes(2));
+
+  mockServer({ linkCount: 1 });
+  mockSegments = ["(tabs)"];
+  await rerender({ isSignedIn: true });
+
+  await waitFor(() => expect(result.current).toBe("skipped"));
+  expect(getTutorialState().step).toBe(0);
+  expect(finishAppTutorial).toHaveBeenCalledTimes(1);
+});
+
+it("로그아웃하면 pending 으로 돌아가고, 되돌린 뒤 다음 계정을 다시 판정한다", async () => {
+  mockServer({ linkCount: 1 });
+  const { result, rerender } = await renderGate();
+  await waitFor(() => expect(result.current).toBe("skipped"));
+
+  await rerender({ isSignedIn: false });
+  expect(result.current).toBe("pending");
+
+  resetTutorialGate();
+  mockServer();
+  await rerender({ isSignedIn: true });
 
   await waitFor(() => expect(result.current).toBe("started"));
 });

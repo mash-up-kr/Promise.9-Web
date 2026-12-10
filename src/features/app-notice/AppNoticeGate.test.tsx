@@ -104,7 +104,9 @@ test.each([
   await renderGate();
 
   await waitFor(() =>
-    expect(mockTutorialGate).toHaveBeenLastCalledWith({ isEnabled: true }),
+    expect(mockTutorialGate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ isEnabled: true }),
+    ),
   );
   expect(mockPending).not.toHaveBeenCalled();
   expect(mockPush).not.toHaveBeenCalled();
@@ -117,7 +119,9 @@ test("강제 업데이트면 튜토리얼 판정을 켜지 않는다", async () 
   await renderGate();
 
   await screen.findByText("업데이트가 필요해요");
-  expect(mockTutorialGate).not.toHaveBeenCalledWith({ isEnabled: true });
+  expect(mockTutorialGate).not.toHaveBeenCalledWith(
+    expect.objectContaining({ isEnabled: true }),
+  );
 });
 
 test("새 버전이 있으면 안내를 띄우고, 업데이트를 누르면 스토어를 연다", async () => {
