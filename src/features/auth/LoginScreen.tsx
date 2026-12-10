@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import { isWeb } from "@/constants/platform.constants";
 import {
   LEGAL_ROUTES,
   ROUTES,
@@ -27,10 +28,12 @@ import {
 } from "./auth.errors";
 import { AgreementText } from "./components/AgreementText";
 import { ExtensionConnect } from "./components/ExtensionConnect";
+import { InAppBrowserLoginSheet } from "./components/InAppBrowserLoginSheet";
 import { LoginGraphic } from "./components/LoginGraphic";
 import { TrackedSocialLoginButton } from "./components/TrackedSocialLoginButton";
 import { canConnectExtension, isExtensionReturn } from "./extensionHandoff";
 import { useSocialAuth } from "./hooks/useSocialAuth";
+import { isGoogleBlockedInAppBrowser } from "./inAppBrowser";
 
 const LOGIN_FAILED_MESSAGE = "로그인에 실패했어요. 다시 시도해주세요.";
 
@@ -95,6 +98,7 @@ export function LoginScreen() {
   // 저장된 리프레시 토큰이 서버에서 이미 폐기된 경우. authStatus 는 토큰의 존재만 보므로
   // 연결을 시도해봐야 알 수 있고, 알고 나면 소셜 로그인으로 되돌려야 한다.
   const [isSessionExpired, setIsSessionExpired] = useState(false);
+  const [isInAppGuideOpen, setIsInAppGuideOpen] = useState(false);
 
   const handleSessionExpired = useCallback(() => {
     setIsSessionExpired(true);
@@ -102,6 +106,14 @@ export function LoginScreen() {
   }, []);
 
   const handleSocialLogin = async (provider: SocialProvider) => {
+    if (
+      provider === "google" &&
+      isWeb &&
+      isGoogleBlockedInAppBrowser(navigator.userAgent)
+    ) {
+      setIsInAppGuideOpen(true);
+      return;
+    }
     setPendingProvider(provider);
 
     let idToken: string;
@@ -199,6 +211,9 @@ export function LoginScreen() {
       </View>
       {sharedFolderToken && (
         <BackToSharedFolderButton shareToken={sharedFolderToken} />
+      )}
+      {isInAppGuideOpen && (
+        <InAppBrowserLoginSheet onClose={() => setIsInAppGuideOpen(false)} />
       )}
     </View>
   );
