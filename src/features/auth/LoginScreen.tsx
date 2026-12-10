@@ -1,15 +1,22 @@
 import type { Href } from "expo-router";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { X } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
+import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import {
   LEGAL_ROUTES,
   ROUTES,
   SHARE_LOGIN_NEXT_CREATE_LINK,
+  sharedFolderHref,
 } from "@/constants/routes.constants";
+import {
+  isShareToken,
+  SHARE_LOGIN_NEXT_SHARED_FOLDER,
+} from "@/constants/sharedFolderRoutes.constants";
+import { markSharedFolderAutoSave } from "@/lib/sharedFolderAutoSave";
 import { useAuthGateContext } from "./AuthGateContext";
 import { useSocialLoginMutation } from "./api/auth.queries";
 import { SOCIAL_PROVIDERS, type SocialProvider } from "./auth.constants";
@@ -43,16 +50,22 @@ export function LoginScreen() {
   // 크롬 익스텐션이 열었으면 `?return=extension` 이 붙어 온다 — 로그인 결과를 익스텐션에도 넘긴다.
   // 다만 받을 익스텐션이 없는 환경(확장 ID 미설정·크롬 아님)이면 인계를 건너뛰고 평범한 웹
   // 로그인으로 진행한다 — 성공할 수 없는 연결 화면에 세우면 로그인만 하고 갇힌다.
-  // 공유 익스텐션 인계는 `next`(화이트리스트 키)와 공유 URL(`share`)로 들어온다.
+  // 공유 익스텐션 인계는 `next`(화이트리스트 키)와 공유 URL(`share`)로, 공유 폴더 저장은 `next` 와 `token` 으로 들어온다.
   const {
     return: returnTo,
     next,
     share,
+    token,
   } = useLocalSearchParams<{
     return?: string;
     next?: string;
     share?: string;
+    token?: string;
   }>();
+  const sharedFolderToken =
+    next === SHARE_LOGIN_NEXT_SHARED_FOLDER && isShareToken(token)
+      ? token
+      : null;
   const isExtensionConnect =
     isExtensionReturn(returnTo) && canConnectExtension();
   // 익스텐션이 연 탭이면 기존 로그인 여부부터 본다 — 있으면 소셜 로그인 없이 바로 연결한다.
@@ -70,8 +83,13 @@ export function LoginScreen() {
   useEffect(() => {
     if (!hasLoginSucceeded || authStatus !== "authenticated") return;
     setHasLoginSucceeded(false);
+    if (sharedFolderToken) {
+      markSharedFolderAutoSave(sharedFolderToken);
+      router.replace(sharedFolderHref(sharedFolderToken));
+      return;
+    }
     router.replace(resolveLoginDestination(next, share));
-  }, [hasLoginSucceeded, authStatus, next, share, router]);
+  }, [hasLoginSucceeded, authStatus, next, share, sharedFolderToken, router]);
   // 방금 로그인에 성공한 익스텐션 탭 — authStatus 는 마운트 시점 값이라 따로 기억한다.
   const [connectAfterLogin, setConnectAfterLogin] = useState(false);
   // 저장된 리프레시 토큰이 서버에서 이미 폐기된 경우. authStatus 는 토큰의 존재만 보므로
@@ -179,7 +197,32 @@ export function LoginScreen() {
           onOpenLegal={(kind) => router.push(LEGAL_ROUTES[kind])}
         />
       </View>
+      {sharedFolderToken && (
+        <BackToSharedFolderButton shareToken={sharedFolderToken} />
+      )}
     </View>
+  );
+}
+
+// 시안 login / from-shared-folder: 상태 바 아래 10.
+const CLOSE_BUTTON_TOP = 10;
+
+// 정책 3-⑥: 닫으면 저장하지 않고 공유 폴더로 돌아간다.
+function BackToSharedFolderButton({ shareToken }: { shareToken: string }) {
+  const router = useRouter();
+  const { top } = useSafeAreaInsets();
+
+  return (
+    <IconButton
+      iconNode={X}
+      accessibilityLabel="닫기"
+      onPress={() =>
+        router.canGoBack()
+          ? router.back()
+          : router.replace(sharedFolderHref(shareToken))
+      }
+      style={{ position: "absolute", left: 20, top: top + CLOSE_BUTTON_TOP }}
+    />
   );
 }
 
