@@ -133,6 +133,8 @@ function Spotlight({ step, config, isRolled, onSkip }: SpotlightProps) {
   return (
     <Animated.View
       ref={containerRef}
+      // 화면 읽기가 뒤 요소를 실행하지 못하게 — iOS 는 형제를 읽기 목록에서 뺀다(안드로이드는 뒤 콘텐츠 쪽에서 숨김).
+      accessibilityViewIsModal
       entering={backdropIn}
       exiting={backdropOut}
       pointerEvents="box-none"
