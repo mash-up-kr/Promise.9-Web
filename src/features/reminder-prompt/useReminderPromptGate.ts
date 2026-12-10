@@ -109,6 +109,11 @@ export function useReminderPromptGate({
   return state;
 }
 
+/** 튜토리얼이 슬롯을 돌려준 직후 부른다 — 튜토리얼 저장 때 남긴 대기를 같은 실행에서 이어 띄운다. */
+export async function showPendingReminderPrompt(): Promise<void> {
+  await openReminderPromptIfNeeded();
+}
+
 /** 리마인드를 저장한 직후 부른다. 시트가 최상단이면 닫혀서 내비게이션 상태가 바뀔 때 훅이 이어서 판정한다. */
 export async function requestReminderPrompt(): Promise<void> {
   if (isWeb || isShareExtension()) {

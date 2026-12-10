@@ -24,6 +24,15 @@ jest.mock("@/features/share-guide/useShareGuideGate", () => ({
   useShareGuideGate: (...a: unknown[]) => mockShareGuideGate(...a),
 }));
 
+const mockTutorial = { state: "skipped" };
+const mockTutorialGate = jest.fn();
+jest.mock("@/features/tutorial/useTutorialGate", () => ({
+  useTutorialGate: (...a: unknown[]) => {
+    mockTutorialGate(...a);
+    return mockTutorial.state;
+  },
+}));
+
 jest.mock("@/utils/openExternalUrl", () => ({
   openExternalUrl: jest.fn().mockResolvedValue("opened"),
 }));
@@ -81,6 +90,34 @@ beforeEach(async () => {
   jest.clearAllMocks();
   resetNoticeSlotForTest();
   mockPending.mockResolvedValue(false);
+  mockTutorial.state = "skipped";
+});
+
+test.each([
+  "pending",
+  "started",
+])("튜토리얼이 %s 면 리마인드 안내·권장 업데이트를 띄우지 않는다", async (state) => {
+  mockManifest("1.3.0", "1.0.0");
+  mockPending.mockResolvedValue(true);
+  mockTutorial.state = state;
+
+  await renderGate();
+
+  await waitFor(() =>
+    expect(mockTutorialGate).toHaveBeenLastCalledWith({ isEnabled: true }),
+  );
+  expect(mockPending).not.toHaveBeenCalled();
+  expect(mockPush).not.toHaveBeenCalled();
+  expect(screen.queryByText("새 버전이 나왔어요")).not.toBeOnTheScreen();
+});
+
+test("강제 업데이트면 튜토리얼 판정을 켜지 않는다", async () => {
+  mockManifest("1.4.0", "1.3.0");
+
+  await renderGate();
+
+  await screen.findByText("업데이트가 필요해요");
+  expect(mockTutorialGate).not.toHaveBeenCalledWith({ isEnabled: true });
 });
 
 test("새 버전이 있으면 안내를 띄우고, 업데이트를 누르면 스토어를 연다", async () => {
