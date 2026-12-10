@@ -1,6 +1,5 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { useLocalSearchParams } from "expo-router";
-import { Linking } from "react-native";
 import { GuideSheet } from "@/components/ui/guide-sheet/GuideSheet";
 import { Illustration } from "@/components/ui/illustration/Illustration";
 import { useSheetRouteNavigation } from "@/components/ui/sheet-screen/useSheetRouteNavigation";
@@ -8,6 +7,7 @@ import {
   APP_SCHEME_URL,
   type SharedFolderSavedVariant,
 } from "@/constants/sharedFolderRoutes.constants";
+import { openUrlInPlace } from "@/utils/openUrlInPlace";
 
 const COPY: Record<
   SharedFolderSavedVariant,
@@ -42,7 +42,7 @@ export function SharedFolderSavedSheet() {
       illustration={<Illustration name="save-guide-done" size={160} />}
       {...copy}
     >
-      <ActionButton onPress={() => Linking.openURL(appUrl)}>
+      <ActionButton onPress={() => openUrlInPlace(appUrl)}>
         앱 열기
       </ActionButton>
       <ActionButton variant="assistive" onPress={closeSheet}>

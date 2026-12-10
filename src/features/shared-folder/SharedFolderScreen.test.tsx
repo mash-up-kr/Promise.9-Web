@@ -21,6 +21,11 @@ jest.mock("@/hooks/useIsMobileWeb", () => ({
   useIsMobileWeb: () => mockDevice.isMobileWeb,
 }));
 
+const mockOpenUrlInPlace = jest.fn();
+jest.mock("@/utils/openUrlInPlace", () => ({
+  openUrlInPlace: (...args: unknown[]) => mockOpenUrlInPlace(...args),
+}));
+
 const mockOpenExternalUrl = jest.fn();
 jest.mock("@/utils/openExternalUrl", () => ({
   openExternalUrl: (...args: unknown[]) => mockOpenExternalUrl(...args),
@@ -839,14 +844,15 @@ describe("SharedFolderScreen", () => {
     test("iOS 웹은 헤더 [앱 열기]로 앱 스킴의 같은 공유 폴더를 연다", async () => {
       mockPlatform.isWeb = true;
       setUserAgent(IOS_SAFARI);
-      const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
       await renderScreen();
 
       await userEvent
         .setup()
         .press(await screen.findByRole("button", { name: "앱 열기" }));
 
-      expect(openURL).toHaveBeenCalledWith("promise9web://shared/share-token");
+      expect(mockOpenUrlInPlace).toHaveBeenCalledWith(
+        "promise9web://shared/share-token",
+      );
     });
 
     test("안드로이드 웹·앱에서는 보이지 않는다", async () => {

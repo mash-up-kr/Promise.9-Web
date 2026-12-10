@@ -1,3 +1,7 @@
+const mockOpenUrlInPlace = jest.fn();
+jest.mock("@/utils/openUrlInPlace", () => ({
+  openUrlInPlace: (...args: unknown[]) => mockOpenUrlInPlace(...args),
+}));
 // 인앱 브라우저 안내는 웹에서만 뜬다 — 웹으로 갈아끼운 뒤 LoginScreen 을 불러온다.
 jest.mock("@/constants/platform.constants", () => ({
   isShareExtension: jest.requireActual("@/constants/platform.constants")
@@ -39,7 +43,6 @@ jest.mock("@/utils/share", () => ({
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, userEvent } from "@testing-library/react-native";
-import { Linking } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
@@ -130,7 +133,6 @@ describe("LoginScreen · 인앱 브라우저", () => {
 
   test("안드로이드는 [다른 브라우저로 열기]로 같은 주소를 크롬으로 연다", async () => {
     setUserAgent(KAKAO_ANDROID);
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await renderScreen();
     const user = userEvent.setup();
 
@@ -139,7 +141,7 @@ describe("LoginScreen · 인앱 브라우저", () => {
       screen.getByRole("button", { name: "다른 브라우저로 열기" }),
     );
 
-    expect(openURL).toHaveBeenCalledWith(
+    expect(mockOpenUrlInPlace).toHaveBeenCalledWith(
       "intent://link-ding-dong.com/login?next=shared-folder&token=abc#Intent;scheme=https;package=com.android.chrome;end",
     );
   });

@@ -1,3 +1,7 @@
+const mockOpenUrlInPlace = jest.fn();
+jest.mock("@/utils/openUrlInPlace", () => ({
+  openUrlInPlace: (...args: unknown[]) => mockOpenUrlInPlace(...args),
+}));
 const mockCloseSheet = jest.fn();
 jest.mock("@/components/ui/sheet-screen/useSheetRouteNavigation", () => ({
   useSheetRouteNavigation: () => ({ closeSheet: mockCloseSheet }),
@@ -8,7 +12,6 @@ jest.mock("expo-router", () => ({
 }));
 
 import { render, screen, userEvent } from "@testing-library/react-native";
-import { Linking } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SharedFolderSavedSheet } from "./SharedFolderSavedSheet";
@@ -53,26 +56,26 @@ describe("SharedFolderSavedSheet", () => {
   });
 
   test("[앱 열기]는 앱 스킴으로 복사된 폴더를 연다", async () => {
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await renderSheet();
 
     await userEvent
       .setup()
       .press(screen.getByRole("button", { name: "앱 열기" }));
 
-    expect(openURL).toHaveBeenCalledWith("promise9web://archive/123");
+    expect(mockOpenUrlInPlace).toHaveBeenLastCalledWith(
+      "promise9web://archive/123",
+    );
   });
 
   test("폴더 번호가 숫자가 아니면 [앱 열기]가 폴더 대신 앱만 연다", async () => {
     mockParams.mockReturnValue({ folderId: "../x", variant: "member" });
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await renderSheet();
 
     await userEvent
       .setup()
       .press(screen.getByRole("button", { name: "앱 열기" }));
 
-    expect(openURL).toHaveBeenCalledWith("promise9web://");
+    expect(mockOpenUrlInPlace).toHaveBeenLastCalledWith("promise9web://");
   });
 
   test("[브라우저에서 계속하기]는 시트만 닫는다", async () => {

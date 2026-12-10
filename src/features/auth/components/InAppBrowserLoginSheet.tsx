@@ -1,9 +1,9 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { getMobileOS } from "@shared/app-install/appInstall.utils";
-import { Linking } from "react-native";
 import { GuideSheet } from "@/components/ui/guide-sheet/GuideSheet";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
+import { openUrlInPlace } from "@/utils/openUrlInPlace";
 import { COPY_FAILED_MESSAGE, copyToClipboard } from "@/utils/share";
 import { chromeIntentUrl } from "../inAppBrowser";
 
@@ -36,7 +36,7 @@ export function InAppBrowserLoginSheet({
       }
     >
       {canOpenOtherBrowser && (
-        <ActionButton onPress={() => Linking.openURL(chromeIntentUrl(url))}>
+        <ActionButton onPress={() => openUrlInPlace(chromeIntentUrl(url))}>
           다른 브라우저로 열기
         </ActionButton>
       )}

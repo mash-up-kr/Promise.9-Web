@@ -49,6 +49,7 @@ import {
 import { useIsMobileWeb } from "@/hooks/useIsMobileWeb";
 import { consumeSharedFolderAutoSave } from "@/lib/sharedFolderAutoSave";
 import { openExternalUrl } from "@/utils/openExternalUrl";
+import { openUrlInPlace } from "@/utils/openUrlInPlace";
 import { SaveSharedFolderDialogs } from "./components/SaveSharedFolderDialogs";
 import { SharedFolderEmpty } from "./components/SharedFolderEmpty";
 import { SharedFolderSkeleton } from "./components/SharedFolderSkeleton";
@@ -470,7 +471,7 @@ function OpenInAppButton({ shareToken }: OpenInAppButtonProps) {
     <ActionButton
       size="small"
       variant="assistive"
-      onPress={() => Linking.openURL(sharedFolderAppUrl(shareToken))}
+      onPress={() => openUrlInPlace(sharedFolderAppUrl(shareToken))}
     >
       앱 열기
     </ActionButton>
