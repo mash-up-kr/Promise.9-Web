@@ -29,7 +29,15 @@ export function useSaveSharedFolder() {
   const { mutateAsync } = useSaveSharedFolderMutation();
   const isRunningRef = useRef(false);
   const [isPending, setIsPending] = useState(false);
-  const [dialog, setDialog] = useState<SaveSharedFolderDialog | null>(null);
+  const [dialog, setDialogState] = useState<SaveSharedFolderDialog | null>(
+    null,
+  );
+  // 다시 그리기 전에 같은 버튼을 두 번 눌러도 한 번만 처리하게 지금 값을 따로 든다.
+  const dialogRef = useRef<SaveSharedFolderDialog | null>(null);
+  const setDialog = (next: SaveSharedFolderDialog | null) => {
+    dialogRef.current = next;
+    setDialogState(next);
+  };
 
   const openFolder = (folderId: number) =>
     router.push(archiveDetailHref(String(folderId)));
@@ -128,16 +136,18 @@ export function useSaveSharedFolder() {
   const save = (shareToken: string) => runExclusive(() => start(shareToken));
 
   const chooseDuplicateLinks = (duplicateLinks: DuplicateLinks) => {
-    if (dialog?.type !== "duplicateLinks") return;
-    const { shareToken } = dialog;
+    const current = dialogRef.current;
+    if (current?.type !== "duplicateLinks") return;
+    const { shareToken } = current;
     setDialog(null);
     runExclusive(() => commit(shareToken, duplicateLinks));
   };
 
   const viewSavedFolder = () => {
-    if (dialog?.type !== "alreadySaved") return;
+    const current = dialogRef.current;
+    if (current?.type !== "alreadySaved") return;
     setDialog(null);
-    openFolder(dialog.folderId);
+    openFolder(current.folderId);
   };
 
   return {
