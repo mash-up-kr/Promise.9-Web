@@ -32,6 +32,7 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({ dispatch: mockDispatch, canGoBack: mockCanGoBack }),
   useRoute: () => ({ key: "create-link" }),
   useLocalSearchParams: () => mockSearchParams.current,
+  useSegments: () => ["create-link"],
 }));
 jest.mock("expo-clipboard", () => ({
   hasStringAsync: jest.fn().mockResolvedValue(false),
@@ -40,7 +41,11 @@ jest.mock("expo-clipboard", () => ({
 // LinkPreviewCard·FolderChipList 가 각각 useLinkPreview·useSuspenseQuery(folderQueries.list())
 // 로 apiClient 를 쓴다 — client.ts(env 필수) 로드를 피해 apiClient 만 목한다.
 jest.mock("@shared/api", () => ({
-  apiClient: { get: jest.fn(), post: jest.fn() },
+  apiClient: {
+    get: jest.fn(),
+    post: jest.fn(),
+    put: jest.fn().mockResolvedValue({}),
+  },
 }));
 // 저장 성공은 후기 요청을 가늠하는 시점이다 — 네이티브 모듈을 타지 않게 판단 함수만 목한다.
 jest.mock("@/features/app-notice/reviewPrompt", () => ({
@@ -56,6 +61,10 @@ jest.mock("@/features/reminder-prompt/reminderDeliveryWarning", () => ({
 }));
 jest.mock("@/features/reminder-prompt/useReminderPromptGate", () => ({
   requestReminderPrompt: jest.fn().mockResolvedValue(undefined),
+  showPendingReminderPrompt: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock("@/features/tutorial/tutorialStorage", () => ({
+  writeTutorialStage: jest.fn().mockResolvedValue(undefined),
 }));
 
 import { apiClient } from "@shared/api";
@@ -65,6 +74,12 @@ import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
 import { checkReminderDelivery } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { markShareGuidePending } from "@/features/share-guide/shareGuideStorage";
+import { writeTutorialStage } from "@/features/tutorial/tutorialStorage";
+import {
+  getTutorialState,
+  resetTutorial,
+  startTutorial,
+} from "@/features/tutorial/tutorialStore";
 
 import { CreateLinkSheet } from "./CreateLinkSheet";
 
@@ -880,5 +895,91 @@ describe("CreateLinkSheet", () => {
         }),
       ),
     );
+  });
+
+  describe("튜토리얼", () => {
+    const TUTORIAL_URL = "https://www.instagram.com/p/DgPUUjqGECQ/";
+
+    beforeEach(() => {
+      resetTutorial();
+      jest.mocked(requestReviewAfterSave).mockClear();
+      startTutorial({ userId: 7, linkUrl: TUTORIAL_URL, step: 1 });
+    });
+
+    afterEach(() => {
+      resetTutorial();
+    });
+
+    test("1단계에서 열리면 2단계로 가고 튜토리얼 링크를 채운다", async () => {
+      await renderSheet();
+
+      expect(getTutorialState().step).toBe(2);
+      expect(
+        screen.getByPlaceholderText("링크 주소를 입력해주세요").props.value,
+      ).toBe(TUTORIAL_URL);
+      expect(screen.getByText("리마인드를 켜 보세요")).toBeOnTheScreen();
+    });
+
+    test("저장하면 오전 9시 리마인드로 저장하고, 스낵바·후기 요청 없이 닫고 5단계로 간다", async () => {
+      await renderSheet();
+      const user = userEvent.setup();
+      await user.press(screen.getByRole("switch", { name: "리마인드" }));
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith("/links", {
+          url: TUTORIAL_URL,
+          folderId: null,
+          memo: null,
+          reminderAt: expect.stringMatching(/T09:00:00\+09:00$/),
+        }),
+      );
+      await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        {
+          event_name: "link_saved",
+          custom_data: { entry_point: "onboarding" },
+        },
+        { flushSoon: true },
+      );
+      expect(requestReviewAfterSave).not.toHaveBeenCalled();
+      expect(screen.queryByText("링크를 저장했어요")).toBeNull();
+      expect(getTutorialState().step).toBe(5);
+      expect(writeTutorialStage).toHaveBeenCalledWith(7, "saved");
+    });
+
+    test("이미 저장된 링크(409)면 성공으로 보고 5단계로 간다", async () => {
+      const { ApiError } = jest.requireActual("@shared/api/errors");
+      mockPost.mockRejectedValueOnce(
+        new ApiError({
+          status: 409,
+          data: {
+            success: false,
+            error: {
+              code: 409,
+              errorCode: 930003,
+              message: "이미 저장한 링크입니다.",
+              timestamp: "2026-08-26T00:00:00.000Z",
+              linkId: 77,
+            },
+          },
+        }),
+      );
+      await renderSheet();
+      await pressSave();
+
+      await waitFor(() => expect(getTutorialState().step).toBe(5));
+      expect(mockDispatch).toHaveBeenCalled();
+      expect(screen.queryByText("이미 저장된 링크예요")).toBeNull();
+    });
+
+    test("건너뛰면 저장 없이 시트를 닫는다", async () => {
+      await renderSheet();
+      await userEvent.setup().press(screen.getByText("건너뛰기"));
+
+      expect(mockDispatch).toHaveBeenCalled();
+      expect(mockPost).not.toHaveBeenCalled();
+      expect(getTutorialState().step).toBe(0);
+    });
   });
 });

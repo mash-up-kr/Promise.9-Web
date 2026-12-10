@@ -10,7 +10,7 @@ import {
 import { useCreateLinkMutation } from "@shared/entities/link/link.queries";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 import {
   type Control,
   Controller,
@@ -20,7 +20,10 @@ import {
 } from "react-hook-form";
 import { Keyboard, View } from "react-native";
 import { useAnalytics } from "@/components/analytics/AnalyticsContext";
-import { BottomSheetHeader } from "@/components/ui/bottom-sheet/BottomSheetHeader";
+import {
+  BottomSheetHeader,
+  type HeaderButtonProps,
+} from "@/components/ui/bottom-sheet/BottomSheetHeader";
 import { useSheetDismiss } from "@/components/ui/bottom-sheet/useSheetDismiss";
 import { SheetScreen } from "@/components/ui/sheet-screen/SheetScreen";
 import { useSheetRouteNavigation } from "@/components/ui/sheet-screen/useSheetRouteNavigation";
@@ -57,6 +60,14 @@ import {
 } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { markShareGuidePending } from "@/features/share-guide/shareGuideStorage";
+import { TutorialOverlay } from "@/features/tutorial/components/TutorialOverlay";
+import { TutorialReminderSection } from "@/features/tutorial/components/TutorialReminderSection";
+import {
+  advanceTutorial,
+  getTutorialState,
+  markTutorialSaved,
+} from "@/features/tutorial/tutorialStore";
+import { tutorialTargetRef } from "@/features/tutorial/tutorialTargets";
 
 // 시안: 저장 완료·중복 스낵바는 자동 dismiss 를 4초 뒤로 늦춘다(Snackbar 기본 2.5초와 다르다).
 const SAVE_SNACKBAR_DURATION = 4000;
@@ -71,9 +82,13 @@ export function CreateLinkSheet() {
     Keyboard.dismiss();
     show(options);
   };
+  // 튜토리얼 1단계의 + 로 열렸으면 연습용 링크를 채운 튜토리얼 시트다.
+  const [isTutorial] = useState(() => getTutorialState().step === 1);
   // 공유 익스텐션에서 로그인 인계로 들어오면 URL 을 이미 알고 있다 — 필드·프리뷰를 채워 시작한다.
   const { share } = useLocalSearchParams<{ share?: string }>();
-  const initialUrl = decodeSharedUrl(share) ?? "";
+  const initialUrl = isTutorial
+    ? getTutorialState().linkUrl
+    : (decodeSharedUrl(share) ?? "");
   const parsedInitialUrl = linkUrlSchema.safeParse(initialUrl);
   const { control, handleSubmit, setValue } = useForm<CreateLinkForm>({
     resolver: zodResolver(createLinkSchema),
@@ -91,7 +106,9 @@ export function CreateLinkSheet() {
       analytics.trackEvent(
         {
           event_name: ANALYTICS_EVENTS.LINK_SAVED,
-          custom_data: { entry_point: "create_link_sheet" },
+          custom_data: {
+            entry_point: isTutorial ? "onboarding" : "create_link_sheet",
+          },
         },
         { flushSoon: true },
       );
@@ -101,6 +118,13 @@ export function CreateLinkSheet() {
   // useWatch 는 구독 컴포넌트 자체 상태로 리렌더를 트리거해 컴파일러와 안전하다.
   const url = useWatch({ control, name: "url" });
   const isSaving = createLinkMutation.isPending;
+
+  useEffect(
+    function enterTutorialSheetStep() {
+      if (isTutorial) advanceTutorial(1, 2);
+    },
+    [isTutorial],
+  );
 
   // dismiss 는 gorhom 컨텍스트 안(헤더)에서만 얻을 수 있어 헤더가 이 핸들러에 주입한다.
   const save = (dismiss: () => void) =>
@@ -129,6 +153,12 @@ export function CreateLinkSheet() {
             // 알림 수신 상태 조회가 시트 닫힘·저장 잠금을 붙들지 않게 스낵바만 그 결과를 기다린다.
             dismiss();
             if (values.reminder) requestReminderPrompt();
+            // 튜토리얼 저장은 후기 요청 횟수에서 빼고, 5단계 말풍선과 겹치는 저장 스낵바도 띄우지 않는다.
+            if (isTutorial) {
+              markShareGuidePending();
+              markTutorialSaved();
+              return;
+            }
             // 저장을 끝낸 직후가 후기를 물어볼 유일한 자연스러운 시점이다 — 조건은 그쪽이 판단한다.
             requestReviewAfterSave();
             markShareGuidePending();
@@ -152,6 +182,12 @@ export function CreateLinkSheet() {
             });
           },
           onError: (error) => {
+            // 연습용 링크를 이미 저장한 계정(응답 유실 뒤 재시도 등)은 저장된 것으로 보고 이어 간다.
+            if (isTutorial && isAlreadySavedLinkError(error)) {
+              dismiss();
+              markTutorialSaved();
+              return;
+            }
             if (isAlreadySavedLinkError(error)) {
               // 409 가 담아준 기존 linkId 로 '보기'를 연결한다(서버 PR #109). 없으면(구버전) 문구만.
               const duplicateLinkId = getDuplicateLinkId(error);
@@ -177,58 +213,79 @@ export function CreateLinkSheet() {
       );
     })();
 
+  const ReminderInput = isTutorial ? TutorialReminderSection : ReminderSection;
+
   return (
-    <SheetScreen
-      onClose={closeSheet}
-      backdropPressBehavior={isSaving ? "none" : "close"}
-      isLocked={isSaving}
-      header={
-        <CreateLinkSheetHeader
-          isConfirmDisabled={url.trim().length === 0}
-          isConfirmPending={isSaving}
-          onSave={save}
-        />
-      }
-    >
-      <View pointerEvents={isSaving ? "none" : "auto"} className="gap-6">
-        <UrlPreviewField
-          control={control}
-          setValue={setValue}
-          initialUrl={initialUrl}
-        />
-        <AsyncBoundary pending={null} fallback={null}>
+    <>
+      <SheetScreen
+        onClose={closeSheet}
+        backdropPressBehavior={isSaving || isTutorial ? "none" : "close"}
+        isLocked={isSaving || isTutorial}
+        header={
+          <CreateLinkSheetHeader
+            ConfirmButton={
+              isTutorial ? TutorialSaveHeaderButton : LinkSaveHeaderButton
+            }
+            isConfirmDisabled={url.trim().length === 0}
+            isConfirmPending={isSaving}
+            onSave={save}
+          />
+        }
+      >
+        <View pointerEvents={isSaving ? "none" : "auto"} className="gap-6">
+          <UrlPreviewField
+            control={control}
+            setValue={setValue}
+            initialUrl={initialUrl}
+          />
+          <AsyncBoundary pending={null} fallback={null}>
+            <Controller
+              control={control}
+              name="folderId"
+              render={({ field }) => (
+                <FolderChipList
+                  value={field.value}
+                  onChange={field.onChange}
+                  onAddFolder={() => router.push("/create-folder")}
+                />
+              )}
+            />
+          </AsyncBoundary>
           <Controller
             control={control}
-            name="folderId"
+            name="reminder"
             render={({ field }) => (
-              <FolderChipList
-                value={field.value}
-                onChange={field.onChange}
-                onAddFolder={() => router.push("/create-folder")}
+              <ReminderInput value={field.value} onChange={field.onChange} />
+            )}
+          />
+          <Controller
+            control={control}
+            name="memo"
+            render={({ field }) => (
+              <MemoField
+                memo={field.value ?? ""}
+                onChangeMemo={field.onChange}
               />
             )}
           />
-        </AsyncBoundary>
-        <Controller
-          control={control}
-          name="reminder"
-          render={({ field }) => (
-            <ReminderSection value={field.value} onChange={field.onChange} />
-          )}
-        />
-        <Controller
-          control={control}
-          name="memo"
-          render={({ field }) => (
-            <MemoField memo={field.value ?? ""} onChangeMemo={field.onChange} />
-          )}
-        />
-      </View>
-    </SheetScreen>
+        </View>
+      </SheetScreen>
+      {isTutorial && <TutorialOverlay scope="sheet" onSkip={closeSheet} />}
+    </>
+  );
+}
+
+// 튜토리얼 4단계 스포트라이트가 저장 버튼 위치를 잴 수 있게 감싼다.
+function TutorialSaveHeaderButton(props: HeaderButtonProps) {
+  return (
+    <View ref={tutorialTargetRef("save")} collapsable={false}>
+      <LinkSaveHeaderButton {...props} />
+    </View>
   );
 }
 
 interface CreateLinkSheetHeaderProps {
+  ConfirmButton: ComponentType<HeaderButtonProps>;
   isConfirmDisabled: boolean;
   isConfirmPending: boolean;
   onSave: (dismiss: () => void) => void;
@@ -237,6 +294,7 @@ interface CreateLinkSheetHeaderProps {
 // header prop 을 통해 렌더되지만 SheetShell 이 gorhom BottomSheet 안에 그리므로
 // useSheetDismiss 를 여기서 얻어 취소·저장 핸들러에 연결할 수 있다.
 function CreateLinkSheetHeader({
+  ConfirmButton,
   isConfirmDisabled,
   isConfirmPending,
   onSave,
@@ -250,7 +308,7 @@ function CreateLinkSheetHeader({
     >
       <BottomSheetHeader
         title="링크 저장"
-        ConfirmButton={LinkSaveHeaderButton}
+        ConfirmButton={ConfirmButton}
         onCancel={dismiss}
         onConfirm={() => onSave(dismiss)}
         isConfirmDisabled={isConfirmDisabled}
