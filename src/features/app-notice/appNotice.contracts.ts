@@ -28,6 +28,11 @@ const notificationPromptSchema = z
   })
   .partial();
 
+/** 첫 진입 튜토리얼. 비우면 앱 기본값(`TUTORIAL_LINK_URL`)을 쓴다 — 게시물이 지워지면 웹 릴리즈로 바꾼다. */
+const tutorialSchema = z
+  .object({ linkUrl: z.url({ protocol: /^https$/ }) })
+  .partial();
+
 /**
  * `public/app-release.json` 의 계약 — 서버가 아니라 **우리가 정한** 파일이다.
  * 웹 배포에 실려 `https://link-ding-dong.com/app-release.json` 로 서빙되고, 앱이 실행마다 읽는다.
@@ -40,6 +45,7 @@ export const appReleaseSchema = z.object({
   review: reviewPolicySchema.optional().catch({ enabled: false }),
   // 깨져 있으면 기본 두 버튼으로 동작한다 — 업데이트 안내에 영향 없게.
   notificationPrompt: notificationPromptSchema.optional().catch(undefined),
+  tutorial: tutorialSchema.optional().catch(undefined),
 });
 
 export type AppRelease = z.infer<typeof appReleaseSchema>;

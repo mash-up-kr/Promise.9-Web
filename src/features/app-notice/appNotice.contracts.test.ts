@@ -83,3 +83,23 @@ test.each([
 test("notificationPrompt 가 없으면 undefined", () => {
   expect(appReleaseSchema.parse(VALID).notificationPrompt).toBeUndefined();
 });
+
+test("tutorial.linkUrl 을 읽는다", () => {
+  expect(
+    appReleaseSchema.parse({
+      ...VALID,
+      tutorial: { linkUrl: "https://www.instagram.com/p/abc/" },
+    }).tutorial,
+  ).toEqual({ linkUrl: "https://www.instagram.com/p/abc/" });
+});
+
+test.each([
+  ["주소가 아님", { linkUrl: "not a url" }],
+  ["https 가 아님", { linkUrl: "http://example.com/" }],
+  ["객체가 아님", "yes"],
+])("tutorial 이 깨져 있으면(%s) 무시하고 나머지는 그대로 읽는다", (_name, tutorial) => {
+  const parsed = appReleaseSchema.parse({ ...VALID, tutorial });
+
+  expect(parsed.tutorial).toBeUndefined();
+  expect(parsed.ios).toEqual(VALID.ios);
+});
