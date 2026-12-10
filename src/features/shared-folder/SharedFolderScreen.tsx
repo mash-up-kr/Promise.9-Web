@@ -390,14 +390,17 @@ function GuestSaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
     router.push(sharedFolderLoginHref(shareToken));
   };
 
+  // 시트·모달은 화면 전체를 기준으로 떠야 해서 CTA 띠 밖에 둔다.
   return (
-    <CtaContainer>
-      <ActionButton
-        disabled={!hasLinks}
-        onPress={() => (isWeb ? setIsGuideOpen(true) : goLogin())}
-      >
-        폴더 저장하기
-      </ActionButton>
+    <>
+      <CtaContainer>
+        <ActionButton
+          disabled={!hasLinks}
+          onPress={() => (isWeb ? setIsGuideOpen(true) : goLogin())}
+        >
+          폴더 저장하기
+        </ActionButton>
+      </CtaContainer>
       {isGuideOpen && (
         <GuestSaveGuide
           onClose={() => setIsGuideOpen(false)}
@@ -408,7 +411,7 @@ function GuestSaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
           }}
         />
       )}
-    </CtaContainer>
+    </>
   );
 }
 
