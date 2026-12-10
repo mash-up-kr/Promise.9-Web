@@ -15,8 +15,19 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
-import { type Href, Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { type PropsWithChildren, useEffect, useState } from "react";
+import {
+  type Href,
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
+import {
+  type PropsWithChildren,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import type { ListRenderItemInfo } from "react-native";
 import {
   ActivityIndicator,
@@ -86,6 +97,13 @@ interface SharedFolderScreenProps {
 
 export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
   const { token } = useLocalSearchParams<{ token: string }>();
+  // 로그인 화면이 남긴 표시는 이 화면이 보일 때 소비한다 — 로그인 화면 뒤에서 미리 그려져도 저장하지 않는다.
+  const [autoSaveToken, setAutoSaveToken] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (consumeSharedFolderAutoSave(token)) setAutoSaveToken(token);
+    }, [token]),
+  );
   // 홈은 보호 라우트라 로그인 안 된 사람에게는 이동이 무시된다 — 로그인으로 보낸다.
   const homeHref: Href = isSignedIn ? ROUTES.HOME : ROUTES.LOGIN;
 
@@ -111,6 +129,8 @@ export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
           shareToken={token}
           homeHref={homeHref}
           isSignedIn={isSignedIn}
+          shouldAutoSave={autoSaveToken === token}
+          onAutoSaveStart={() => setAutoSaveToken(null)}
         />
       </AsyncBoundary>
     </View>
@@ -188,7 +208,13 @@ function SharedFolderLoadError({
   );
 }
 
-interface SharedFolderContentProps {
+interface AutoSaveProps {
+  /** 로그인하고 돌아온 직후 — 한 번 저장한다(정책 5-④). */
+  shouldAutoSave: boolean;
+  onAutoSaveStart: () => void;
+}
+
+interface SharedFolderContentProps extends AutoSaveProps {
   shareToken: string;
   homeHref: Href;
   isSignedIn: boolean;
@@ -198,6 +224,8 @@ function SharedFolderContent({
   shareToken,
   homeHref,
   isSignedIn,
+  shouldAutoSave,
+  onAutoSaveStart,
 }: SharedFolderContentProps) {
   const { show } = useSnackbar();
   const scrollHandler = useHeaderAwareScrollHandler(SCROLL_SCOPE);
@@ -232,7 +260,12 @@ function SharedFolderContent({
   );
   const hasLinks = links.length > 0;
   const saveCta = isSignedIn ? (
-    <SaveFolderCta shareToken={shareToken} hasLinks={hasLinks} />
+    <SaveFolderCta
+      shareToken={shareToken}
+      hasLinks={hasLinks}
+      shouldAutoSave={shouldAutoSave}
+      onAutoSaveStart={onAutoSaveStart}
+    />
   ) : (
     <GuestSaveFolderCta shareToken={shareToken} hasLinks={hasLinks} />
   );
@@ -340,15 +373,20 @@ function CtaContainer({ children }: PropsWithChildren) {
 }
 
 // 시안 shared-folder / owner · empty — 본인이면 [내 폴더에서 보기], 링크가 없으면 비활성.
-function SaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
+function SaveFolderCta({
+  shareToken,
+  hasLinks,
+  shouldAutoSave,
+  onAutoSaveStart,
+}: SaveFolderCtaProps & AutoSaveProps) {
   const { save, isPending, ...dialogs } = useSaveSharedFolder();
-  // 로그인 화면이 남긴 표시를 소비해 한 번만 저장한다(정책 5-④).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 들어온 순간 한 번만 판단한다
+  // 빈 폴더면 저장 없이 표시만 끝낸다.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 표시가 켜질 때만 판단한다
   useEffect(() => {
-    if (hasLinks && consumeSharedFolderAutoSave(shareToken)) {
-      save(shareToken, { isAfterLogin: true });
-    }
-  }, []);
+    if (!shouldAutoSave) return;
+    onAutoSaveStart();
+    if (hasLinks) save(shareToken, { isAfterLogin: true });
+  }, [shouldAutoSave]);
   // 첫 조회가 실패했어도 저장 시도로 다시 읽히면 경계를 풀어 본인 버튼으로 바꾼다.
   const { dataUpdatedAt } = useQuery({
     ...sharedFolderQueries.saveStatus(shareToken),

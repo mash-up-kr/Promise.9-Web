@@ -11,11 +11,11 @@ describe("sharedFolderAutoSave", () => {
     expect(consumeSharedFolderAutoSave("abc")).toBe(false);
   });
 
-  test("다른 토큰으로는 소비되지 않고 표시도 지우지 않는다", () => {
+  test("다른 토큰으로 소비하면 저장하지 않고 표시도 지운다", () => {
     markSharedFolderAutoSave("abc");
 
     expect(consumeSharedFolderAutoSave("other")).toBe(false);
-    expect(consumeSharedFolderAutoSave("abc")).toBe(true);
+    expect(consumeSharedFolderAutoSave("abc")).toBe(false);
   });
 
   test("표시가 없으면 저장하지 않는다", () => {

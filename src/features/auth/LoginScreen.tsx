@@ -88,7 +88,9 @@ export function LoginScreen() {
     setHasLoginSucceeded(false);
     if (sharedFolderToken) {
       markSharedFolderAutoSave(sharedFolderToken);
-      router.replace(sharedFolderHref(sharedFolderToken));
+      // 공유 폴더에서 들어왔으면 그 화면으로 돌아간다 — 같은 화면이 두 겹 쌓이지 않게.
+      if (router.canGoBack()) router.back();
+      else router.replace(sharedFolderHref(sharedFolderToken));
       return;
     }
     router.replace(resolveLoginDestination(next, share));

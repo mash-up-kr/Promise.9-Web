@@ -54,6 +54,8 @@ jest.mock("expo-router", () => ({
         : (options?.header?.() ?? null);
     },
   },
+  useFocusEffect: (effect: () => void) =>
+    require("react").useEffect(effect, [effect]),
   useLocalSearchParams: () => ({ token: "share-token" }),
   useRouter: () => ({
     replace: mockReplace,
@@ -433,6 +435,31 @@ describe("SharedFolderScreen", () => {
       });
       expect(await screen.findByText("폴더를 저장했어요")).toBeOnTheScreen();
       // 표시는 소비됐다 — 새로고침·재진입으로 다시 그려도 저장하지 않는다.
+      expect(consumeSharedFolderAutoSave("share-token")).toBe(false);
+    });
+
+    test("빈 폴더면 저장하지 않고 표시만 지운다", async () => {
+      mockApi({ links: [], status: saveStatus({ linkCount: 0 }) });
+      markSharedFolderAutoSave("share-token");
+      await renderScreen({ isSignedIn: true });
+
+      expect(
+        await screen.findByText("아직 담긴 링크가 없어요"),
+      ).toBeOnTheScreen();
+      await act(async () => {});
+      expect(mockPost).not.toHaveBeenCalled();
+      expect(consumeSharedFolderAutoSave("share-token")).toBe(false);
+    });
+
+    test("열람 불가 화면이어도 표시를 지워 나중에 저장되지 않게 한다", async () => {
+      mockGet.mockRejectedValue(apiError(404, 920004));
+      markSharedFolderAutoSave("share-token");
+      await renderScreen({ isSignedIn: true });
+
+      expect(
+        await screen.findByText("더 이상 열람할 수 없는 폴더예요"),
+      ).toBeOnTheScreen();
+      expect(mockPost).not.toHaveBeenCalled();
       expect(consumeSharedFolderAutoSave("share-token")).toBe(false);
     });
 

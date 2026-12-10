@@ -712,19 +712,30 @@ describe("LoginScreen", () => {
       mockCanGoBack.mockReturnValue(true);
     });
 
-    test("로그인하면 그 공유 폴더로 돌아가고, 돌아간 화면이 한 번만 저장하게 표시한다", async () => {
+    test("로그인하면 들어온 공유 폴더로 돌아가고, 돌아간 화면이 한 번만 저장하게 표시한다", async () => {
       mockParams.mockReturnValue({ next: "shared-folder", token: "abc_-1" });
+
+      await loginWithGoogle();
+
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockReplace).not.toHaveBeenCalled();
+      expect(consumeSharedFolderAutoSave("abc_-1")).toBe(true);
+      expect(consumeSharedFolderAutoSave("abc_-1")).toBe(false);
+    });
+
+    test("돌아갈 화면이 없으면 로그인 뒤 공유 폴더를 연다", async () => {
+      mockCanGoBack.mockReturnValue(false);
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
 
       await loginWithGoogle();
 
       await waitFor(() =>
         expect(mockReplace).toHaveBeenCalledWith({
           pathname: "/shared/[token]",
-          params: { token: "abc_-1" },
+          params: { token: "abc" },
         }),
       );
-      expect(consumeSharedFolderAutoSave("abc_-1")).toBe(true);
-      expect(consumeSharedFolderAutoSave("abc_-1")).toBe(false);
+      expect(consumeSharedFolderAutoSave("abc")).toBe(true);
     });
 
     test("토큰이 형식에 맞지 않으면 저장 표시 없이 홈으로 간다", async () => {

@@ -6,8 +6,9 @@ export function markSharedFolderAutoSave(shareToken: string) {
   pendingToken = shareToken;
 }
 
+// 어느 공유 폴더에서 소비하든 표시는 지운다 — 남겨 두면 나중에 그 폴더를 열 때 묻지 않고 저장된다.
 export function consumeSharedFolderAutoSave(shareToken: string): boolean {
-  if (pendingToken !== shareToken) return false;
+  const isMatched = pendingToken === shareToken;
   pendingToken = null;
-  return true;
+  return isMatched;
 }
