@@ -6,12 +6,13 @@ import type { Link } from "@shared/types/link.types";
 import { chunk } from "es-toolkit";
 import { useRouter } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
-import { Pressable, ScrollView } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { LinkListItem } from "@/components/ui/link-card/LinkListItem";
 import {
   archiveDetailHref,
   linkDetailHref,
 } from "@/constants/routes.constants";
+import { tutorialTargetRef } from "@/features/tutorial/tutorialTargets";
 
 /** 한 페이지에 세로로 쌓는 카드 수 (Figma 스펙) */
 const PAGE_SIZE = 3;
@@ -45,17 +46,27 @@ export function RecentSaveSection({ links }: RecentSaveSectionProps) {
       </Pressable>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <HStack className="gap-3 px-5">
-          {pages.map((page) => (
+          {pages.map((page, pageIndex) => (
             <VStack key={page[0].linkId} className="gap-2">
-              {page.map((link) => (
-                <LinkListItem
+              {page.map((link, index) => (
+                // 튜토리얼 5단계는 방금 저장한 맨 앞 카드를 강조한다.
+                <View
                   key={link.linkId}
-                  link={link}
-                  showMeta={false}
-                  onPress={() =>
-                    router.push(linkDetailHref(String(link.linkId)))
+                  ref={
+                    pageIndex === 0 && index === 0
+                      ? tutorialTargetRef("recentCard")
+                      : undefined
                   }
-                />
+                  collapsable={false}
+                >
+                  <LinkListItem
+                    link={link}
+                    showMeta={false}
+                    onPress={() =>
+                      router.push(linkDetailHref(String(link.linkId)))
+                    }
+                  />
+                </View>
               ))}
             </VStack>
           ))}
