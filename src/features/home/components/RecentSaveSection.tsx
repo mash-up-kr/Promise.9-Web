@@ -12,7 +12,10 @@ import {
   archiveDetailHref,
   linkDetailHref,
 } from "@/constants/routes.constants";
-import { tutorialTargetRef } from "@/features/tutorial/tutorialTargets";
+import {
+  isTutorialCard,
+  tutorialTargetRef,
+} from "@/features/tutorial/tutorialTargets";
 
 /** 한 페이지에 세로로 쌓는 카드 수 (Figma 스펙) */
 const PAGE_SIZE = 3;
@@ -49,11 +52,11 @@ export function RecentSaveSection({ links }: RecentSaveSectionProps) {
           {pages.map((page, pageIndex) => (
             <VStack key={page[0].linkId} className="gap-2">
               {page.map((link, index) => (
-                // 튜토리얼 5단계는 방금 저장한 맨 앞 카드를 강조한다.
+                // 튜토리얼 5단계는 방금 저장한 링크 카드를 강조한다.
                 <View
                   key={link.linkId}
                   ref={
-                    pageIndex === 0 && index === 0
+                    isTutorialCard(link.linkId, pageIndex === 0 && index === 0)
                       ? tutorialTargetRef("recentCard")
                       : undefined
                   }

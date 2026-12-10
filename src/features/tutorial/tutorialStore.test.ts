@@ -17,6 +17,7 @@ import {
   resetTutorial,
   startTutorial,
 } from "./tutorialStore";
+import { isTutorialCard } from "./tutorialTargets";
 
 jest.mock("./tutorial.api", () => ({ finishAppTutorial: jest.fn() }));
 jest.mock("./tutorialStorage", () => ({ writeTutorialStage: jest.fn() }));
@@ -59,15 +60,17 @@ it("주사위를 굴리면 기억한다", () => {
   expect(getTutorialState().hasRolled).toBe(true);
 });
 
-it("저장하면 5단계로 가고 기기에 저장 후로 남긴다", () => {
+it("저장하면 5단계로 가고 기기에 저장 후로 남기며 그 링크 카드를 대상으로 삼는다", () => {
   startTutorial({ userId: 7, linkUrl: URL, step: 1 });
   advanceTutorial(1, 2);
   advanceTutorial(2, 3);
   advanceTutorial(3, 4);
 
-  markTutorialSaved();
+  markTutorialSaved(31);
 
   expect(getTutorialState().step).toBe(5);
+  expect(isTutorialCard(31, false)).toBe(true);
+  expect(isTutorialCard(1, true)).toBe(false);
   expect(writeTutorialStage).toHaveBeenCalledWith(7, "saved");
 });
 
@@ -84,6 +87,14 @@ it("끝나면 완료를 남기고 슬롯을 돌려준 뒤 알림 안내를 판�
   expect(getNoticeSlotOwner()).toBeNull();
   expect(claimNoticeSlot("recommendedUpdate")).toBe(false);
   expect(showPendingReminderPrompt).toHaveBeenCalledTimes(1);
+});
+
+it("링크를 모르면 맨 앞 카드를 대상으로 삼는다", () => {
+  startTutorial({ userId: 7, linkUrl: URL, step: 1 });
+  markTutorialSaved(null);
+
+  expect(isTutorialCard(1, true)).toBe(true);
+  expect(isTutorialCard(2, false)).toBe(false);
 });
 
 it("진행 중이 아니면 끝내기는 아무것도 하지 않는다", () => {

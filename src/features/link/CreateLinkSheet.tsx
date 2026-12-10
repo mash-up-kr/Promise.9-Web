@@ -7,7 +7,11 @@ import {
   getDuplicateLinkId,
   isAlreadySavedLinkError,
 } from "@shared/entities/link/link.errors";
-import { useCreateLinkMutation } from "@shared/entities/link/link.queries";
+import {
+  linkQueries,
+  useCreateLinkMutation,
+} from "@shared/entities/link/link.queries";
+import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentType, useEffect, useState } from "react";
@@ -74,6 +78,7 @@ const SAVE_SNACKBAR_DURATION = 4000;
 
 export function CreateLinkSheet() {
   const analytics = useAnalytics();
+  const queryClient = useQueryClient();
   const router = useRouter();
   const { closeSheet, navigateFromSheet } = useSheetRouteNavigation();
   const { show } = useSnackbar();
@@ -83,9 +88,9 @@ export function CreateLinkSheet() {
     show(options);
   };
   // 튜토리얼 1단계의 + 로 열렸으면 연습용 링크를 채운 튜토리얼 시트다.
-  const [isTutorial] = useState(() => getTutorialState().step === 1);
   // 공유 익스텐션에서 로그인 인계로 들어오면 URL 을 이미 알고 있다 — 필드·프리뷰를 채워 시작한다.
   const { share } = useLocalSearchParams<{ share?: string }>();
+  const [isTutorial] = useState(() => getTutorialState().step === 1 && !share);
   const initialUrl = isTutorial
     ? getTutorialState().linkUrl
     : (decodeSharedUrl(share) ?? "");
@@ -153,14 +158,10 @@ export function CreateLinkSheet() {
             // 알림 수신 상태 조회가 시트 닫힘·저장 잠금을 붙들지 않게 스낵바만 그 결과를 기다린다.
             dismiss();
             if (values.reminder) requestReminderPrompt();
-            // 튜토리얼 저장은 후기 요청 횟수에서 빼고, 5단계 말풍선과 겹치는 저장 스낵바도 띄우지 않는다.
-            if (isTutorial) {
-              markShareGuidePending();
-              markTutorialSaved();
-              return;
-            }
             // 저장을 끝낸 직후가 후기를 물어볼 유일한 자연스러운 시점이다 — 조건은 그쪽이 판단한다.
-            requestReviewAfterSave();
+            // 튜토리얼 저장은 후기 요청 횟수에서 뺀다.
+            if (isTutorial) markTutorialSaved(created.linkId);
+            else requestReviewAfterSave();
             markShareGuidePending();
             (values.reminder
               ? checkReminderDelivery()
@@ -168,6 +169,8 @@ export function CreateLinkSheet() {
             ).then((status) => {
               // 곧 뜰 알림 안내 시트의 버튼을 가리지 않게 저장 스낵바를 생략한다.
               if (status === "promptComing") return;
+              // 튜토리얼은 5단계 말풍선과 겹치는 완료 스낵바 대신 알림이 닿지 않는다는 경고만 띄운다.
+              if (isTutorial && status !== "undeliverable") return;
               show({
                 ...(status === "undeliverable"
                   ? snackbarPresets.notificationsOff(
@@ -185,7 +188,10 @@ export function CreateLinkSheet() {
             // 연습용 링크를 이미 저장한 계정(응답 유실 뒤 재시도 등)은 저장된 것으로 보고 이어 간다.
             if (isTutorial && isAlreadySavedLinkError(error)) {
               dismiss();
-              markTutorialSaved();
+              queryClient.invalidateQueries({
+                queryKey: linkQueries.keys.lists(),
+              });
+              markTutorialSaved(getDuplicateLinkId(error));
               return;
             }
             if (isAlreadySavedLinkError(error)) {
@@ -215,61 +221,72 @@ export function CreateLinkSheet() {
 
   const ReminderInput = isTutorial ? TutorialReminderSection : ReminderSection;
 
-  return (
-    <>
-      <SheetScreen
-        onClose={closeSheet}
-        backdropPressBehavior={isSaving || isTutorial ? "none" : "close"}
-        isLocked={isSaving || isTutorial}
-        header={
-          <CreateLinkSheetHeader
-            ConfirmButton={
-              isTutorial ? TutorialSaveHeaderButton : LinkSaveHeaderButton
-            }
-            isConfirmDisabled={url.trim().length === 0}
-            isConfirmPending={isSaving}
-            onSave={save}
-          />
-        }
-      >
-        <View pointerEvents={isSaving ? "none" : "auto"} className="gap-6">
-          <UrlPreviewField
-            control={control}
-            setValue={setValue}
-            initialUrl={initialUrl}
-          />
-          <AsyncBoundary pending={null} fallback={null}>
-            <Controller
-              control={control}
-              name="folderId"
-              render={({ field }) => (
-                <FolderChipList
-                  value={field.value}
-                  onChange={field.onChange}
-                  onAddFolder={() => router.push("/create-folder")}
-                />
-              )}
-            />
-          </AsyncBoundary>
+  const sheet = (
+    <SheetScreen
+      onClose={closeSheet}
+      backdropPressBehavior={isSaving || isTutorial ? "none" : "close"}
+      isLocked={isSaving || isTutorial}
+      header={
+        <CreateLinkSheetHeader
+          ConfirmButton={
+            isTutorial ? TutorialSaveHeaderButton : LinkSaveHeaderButton
+          }
+          isConfirmDisabled={url.trim().length === 0}
+          isConfirmPending={isSaving}
+          onSave={save}
+        />
+      }
+    >
+      <View pointerEvents={isSaving ? "none" : "auto"} className="gap-6">
+        <UrlPreviewField
+          control={control}
+          setValue={setValue}
+          initialUrl={initialUrl}
+        />
+        <AsyncBoundary pending={null} fallback={null}>
           <Controller
             control={control}
-            name="reminder"
+            name="folderId"
             render={({ field }) => (
-              <ReminderInput value={field.value} onChange={field.onChange} />
-            )}
-          />
-          <Controller
-            control={control}
-            name="memo"
-            render={({ field }) => (
-              <MemoField
-                memo={field.value ?? ""}
-                onChangeMemo={field.onChange}
+              <FolderChipList
+                value={field.value}
+                onChange={field.onChange}
+                onAddFolder={() => router.push("/create-folder")}
               />
             )}
           />
+        </AsyncBoundary>
+        <Controller
+          control={control}
+          name="reminder"
+          render={({ field }) => (
+            <ReminderInput value={field.value} onChange={field.onChange} />
+          )}
+        />
+        <Controller
+          control={control}
+          name="memo"
+          render={({ field }) => (
+            <MemoField memo={field.value ?? ""} onChangeMemo={field.onChange} />
+          )}
+        />
+      </View>
+    </SheetScreen>
+  );
+
+  return (
+    <>
+      {isTutorial ? (
+        // 튜토리얼 중엔 화면 읽기가 시트 뒤 요소를 실행하지 못하게 숨긴다(iOS 는 오버레이의 accessibilityViewIsModal).
+        <View
+          className="flex-1"
+          importantForAccessibility="no-hide-descendants"
+        >
+          {sheet}
         </View>
-      </SheetScreen>
+      ) : (
+        sheet
+      )}
       {isTutorial && <TutorialOverlay scope="sheet" onSkip={closeSheet} />}
     </>
   );

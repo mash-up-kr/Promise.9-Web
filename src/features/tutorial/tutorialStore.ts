@@ -5,6 +5,7 @@ import { showPendingReminderPrompt } from "@/features/reminder-prompt/useReminde
 import { markShareGuidePending } from "@/features/share-guide/shareGuideStorage";
 import { finishAppTutorial } from "./tutorial.api";
 import { writeTutorialStage } from "./tutorialStorage";
+import { setTutorialCardLinkId } from "./tutorialTargets";
 
 /** 0 은 진행 중이 아님. 1 홈 + → 2~4 저장 시트 → 5 홈 카드. */
 export type TutorialStep = 0 | 1 | 2 | 3 | 4 | 5;
@@ -63,8 +64,10 @@ export function markTutorialRolled() {
   if (!state.hasRolled) setState({ hasRolled: true });
 }
 
-export function markTutorialSaved() {
+/** 저장한(또는 이미 있던) 링크 카드를 5단계 대상으로 삼는다. 모르면 최근 저장 맨 앞 카드. */
+export function markTutorialSaved(linkId: number | null) {
   if (state.userId === null) return;
+  setTutorialCardLinkId(linkId);
   writeTutorialStage(state.userId, "saved");
   setState({ step: 5 });
 }
@@ -74,6 +77,7 @@ export function finishTutorial() {
   const { step, userId } = state;
   if (step === 0 || userId === null) return;
   setState(INITIAL);
+  setTutorialCardLinkId(null);
   writeTutorialStage(userId, "done");
   finishAppTutorial().catch((error) => {
     console.error("[tutorial] 완료 기록 전송 실패", error);
@@ -85,5 +89,6 @@ export function finishTutorial() {
 
 export function resetTutorial() {
   releaseNoticeSlot("tutorial");
+  setTutorialCardLinkId(null);
   setState(INITIAL);
 }

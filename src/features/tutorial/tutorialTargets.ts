@@ -23,3 +23,14 @@ export function tutorialTargetRef(key: TutorialTargetKey) {
 export function getTutorialTarget(key: TutorialTargetKey): View | undefined {
   return targets.get(key);
 }
+
+let cardLinkId: number | null = null;
+
+export function setTutorialCardLinkId(linkId: number | null) {
+  cardLinkId = linkId;
+}
+
+/** 5단계 강조 카드인지. 저장한 링크를 모르면(재개 등) 최근 저장 맨 앞 카드. */
+export function isTutorialCard(linkId: number, isFirst: boolean): boolean {
+  return cardLinkId === null ? isFirst : linkId === cardLinkId;
+}

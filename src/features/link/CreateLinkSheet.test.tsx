@@ -2,6 +2,7 @@ import type { AnalyticsInput } from "@shared/analytics/analytics.events";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
+  configure,
   fireEvent,
   render,
   screen,
@@ -80,6 +81,7 @@ import {
   resetTutorial,
   startTutorial,
 } from "@/features/tutorial/tutorialStore";
+import { isTutorialCard } from "@/features/tutorial/tutorialTargets";
 
 import { CreateLinkSheet } from "./CreateLinkSheet";
 
@@ -901,12 +903,15 @@ describe("CreateLinkSheet", () => {
     const TUTORIAL_URL = "https://www.instagram.com/p/DgPUUjqGECQ/";
 
     beforeEach(() => {
+      // 튜토리얼 시트는 안드로이드 화면 읽기에서 뒤를 숨긴다 — 조작 대상은 그대로 찾는다.
+      configure({ defaultIncludeHiddenElements: true });
       resetTutorial();
       jest.mocked(requestReviewAfterSave).mockClear();
       startTutorial({ userId: 7, linkUrl: TUTORIAL_URL, step: 1 });
     });
 
     afterEach(() => {
+      configure({ defaultIncludeHiddenElements: false });
       resetTutorial();
     });
 
@@ -948,7 +953,11 @@ describe("CreateLinkSheet", () => {
       expect(writeTutorialStage).toHaveBeenCalledWith(7, "saved");
     });
 
-    test("이미 저장된 링크(409)면 성공으로 보고 5단계로 간다", async () => {
+    test("이미 저장된 링크(409)면 성공으로 보고 목록을 다시 불러와 그 링크 카드로 5단계를 간다", async () => {
+      const invalidateSpy = jest.spyOn(
+        QueryClient.prototype,
+        "invalidateQueries",
+      );
       const { ApiError } = jest.requireActual("@shared/api/errors");
       mockPost.mockRejectedValueOnce(
         new ApiError({
@@ -971,6 +980,38 @@ describe("CreateLinkSheet", () => {
       await waitFor(() => expect(getTutorialState().step).toBe(5));
       expect(mockDispatch).toHaveBeenCalled();
       expect(screen.queryByText("이미 저장된 링크예요")).toBeNull();
+      expect(isTutorialCard(77, false)).toBe(true);
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: ["link", "list"],
+      });
+    });
+
+    test("알림이 닿지 않으면 완료 스낵바 대신 경고는 띄운다", async () => {
+      jest.mocked(checkReminderDelivery).mockResolvedValueOnce("undeliverable");
+      await renderSheet();
+      await userEvent
+        .setup()
+        .press(screen.getByRole("switch", { name: "리마인드" }));
+      await pressSave();
+
+      expect(
+        await screen.findByText(
+          "알림이 모두 꺼져 있어 리마인드를 알려드릴 수 없어요",
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText("링크를 저장했어요")).toBeNull();
+    });
+
+    test("공유 확장 직접 입력으로 열리면 튜토리얼 시트가 아니다", async () => {
+      mockSearchParams.current = {
+        share: encodeSharedUrl("https://shared.example.com"),
+      };
+      await renderSheet();
+
+      expect(getTutorialState().step).toBe(1);
+      expect(
+        screen.getByPlaceholderText("링크 주소를 입력해주세요").props.value,
+      ).toBe("https://shared.example.com");
     });
 
     test("건너뛰면 저장 없이 시트를 닫는다", async () => {
