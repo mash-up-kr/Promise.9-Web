@@ -9,6 +9,7 @@ import {
 import type { Link } from "@shared/types/link.types";
 import {
   type InfiniteData,
+  useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
 } from "@tanstack/react-query";
@@ -303,6 +304,11 @@ interface SaveFolderCtaProps {
 function SaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
   const { save, isPending, ...dialogs } = useSaveSharedFolder();
   const paddingBottom = useSaveFolderCtaBottomPadding();
+  // 첫 조회가 실패했어도 저장 시도로 다시 읽히면 경계를 풀어 본인 버튼으로 바꾼다.
+  const { dataUpdatedAt } = useQuery({
+    ...sharedFolderQueries.saveStatus(shareToken),
+    enabled: false,
+  });
   const onPress = () => save(shareToken);
   const saveButton = (
     <ActionButton disabled={isPending || !hasLinks} onPress={onPress}>
@@ -323,7 +329,7 @@ function SaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
       />
       {/* save-status 를 못 읽어도 저장은 누를 때 다시 조회하므로 버튼은 그대로 둔다. */}
       <AsyncBoundary
-        resetKeys={[shareToken]}
+        resetKeys={[shareToken, dataUpdatedAt]}
         pending={<ActionButton disabled>폴더 저장하기</ActionButton>}
         fallback={saveButton}
       >

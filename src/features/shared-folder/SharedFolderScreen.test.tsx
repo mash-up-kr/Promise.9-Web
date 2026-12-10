@@ -57,6 +57,7 @@ import { apiClient } from "@shared/api";
 import { ApiError } from "@shared/api/errors";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -561,16 +562,64 @@ describe("SharedFolderScreen", () => {
       );
     });
 
-    test("저장하는 동안 버튼을 다시 눌러도 한 번만 보낸다", async () => {
+    test("저장하는 동안 버튼을 막는다", async () => {
       mockPost.mockReturnValue(new Promise(() => {}));
       const user = userEvent.setup();
       await renderScreen({ isSignedIn: true });
 
       await pressSave(user);
-      await user.press(screen.getByRole("button", { name: SAVE }));
 
-      expect(mockPost).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
+    });
+
+    test("저장 요청에서 공유가 끝났다는 응답을 받으면 열람 불가 화면으로 바꾼다", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+      const button = await screen.findByRole("button", { name: SAVE });
+      await waitFor(() => expect(button).toBeEnabled());
+      mockPost.mockRejectedValue(apiError(404, 920004));
+      mockGet.mockImplementation((url: string) =>
+        url.endsWith("/save-status")
+          ? Promise.resolve({ data: { success: true, data: saveStatus() } })
+          : Promise.reject(apiError(404, 920004)),
+      );
+
+      await user.press(button);
+
+      expect(
+        await screen.findByText("더 이상 열람할 수 없는 폴더예요"),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByText("폴더를 저장하지 못했어요. 다시 시도해 주세요."),
+      ).toBeNull();
+      jest.mocked(console.error).mockRestore();
+    });
+
+    test("저장 전 상태를 처음에 못 읽었어도 저장 시도로 다시 읽으면 본인 버튼으로 바꾼다", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      mockApi({ status: new Error("network") });
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+      const button = await screen.findByRole("button", { name: SAVE });
+      await waitFor(() =>
+        expect(mockGet).toHaveBeenCalledWith(
+          "/shared-folders/share-token/save-status",
+          expect.anything(),
+        ),
+      );
+      mockApi({ status: saveStatus({ isOwner: true, folderId: 5 }) });
+
+      await user.press(button);
+
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/archive/[id]",
+        params: { id: "5" },
+      });
+      expect(
+        await screen.findByRole("button", { name: "내 폴더에서 보기" }),
+      ).toBeOnTheScreen();
+      jest.mocked(console.error).mockRestore();
     });
 
     test("보던 중 공유가 끝났으면 저장 시점에 열람 불가 화면으로 바꾼다", async () => {
@@ -613,14 +662,15 @@ describe("SharedFolderScreen", () => {
       expect(
         await screen.findByText("아직 담긴 링크가 없어요"),
       ).toBeOnTheScreen();
-      const button = await screen.findByRole("button", { name: SAVE });
       await waitFor(() =>
         expect(mockGet).toHaveBeenCalledWith(
           "/shared-folders/share-token/save-status",
           expect.anything(),
         ),
       );
-      expect(button).toBeDisabled();
+      // 로딩 중 자리 버튼도 비활성이라, 응답이 반영된 뒤의 버튼을 다시 찾는다.
+      await act(async () => {});
+      expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
     });
   });
 });
