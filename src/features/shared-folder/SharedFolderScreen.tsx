@@ -1,3 +1,4 @@
+import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
 import { Text } from "@promise9/ui/text/Text";
 import { isSharedFolderUnavailableError } from "@shared/entities/shared-folder/shared-folder.errors";
@@ -9,7 +10,9 @@ import type { Link } from "@shared/types/link.types";
 import {
   type InfiniteData,
   useSuspenseInfiniteQuery,
+  useSuspenseQuery,
 } from "@tanstack/react-query";
+import { LinearGradient } from "expo-linear-gradient";
 import { type Href, Stack, useLocalSearchParams } from "expo-router";
 import type { PropsWithChildren } from "react";
 import type { ListRenderItemInfo } from "react-native";
@@ -21,6 +24,7 @@ import {
   View,
 } from "react-native";
 import Animated from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Header, useHeaderHeight } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { useHeaderAwareScrollHandler } from "@/components/ui/header/useHeaderAwareScrollHandler";
@@ -36,9 +40,11 @@ import { isWeb } from "@/constants/platform.constants";
 import { ROUTES, sharedFolderUrl } from "@/constants/routes.constants";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { openExternalUrl } from "@/utils/openExternalUrl";
+import { SaveSharedFolderDialogs } from "./components/SaveSharedFolderDialogs";
 import { SharedFolderEmpty } from "./components/SharedFolderEmpty";
 import { SharedFolderSkeleton } from "./components/SharedFolderSkeleton";
 import { SharedFolderUnavailable } from "./components/SharedFolderUnavailable";
+import { useSaveSharedFolder } from "./hooks/useSaveSharedFolder";
 
 const SCROLL_SCOPE = "shared-folder";
 
@@ -91,7 +97,11 @@ export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
           )
         }
       >
-        <SharedFolderContent shareToken={token} homeHref={homeHref} />
+        <SharedFolderContent
+          shareToken={token}
+          homeHref={homeHref}
+          isSignedIn={isSignedIn}
+        />
       </AsyncBoundary>
     </View>
   );
@@ -165,16 +175,20 @@ function SharedFolderLoadError({
 interface SharedFolderContentProps {
   shareToken: string;
   homeHref: Href;
+  isSignedIn: boolean;
 }
 
 function SharedFolderContent({
   shareToken,
   homeHref,
+  isSignedIn,
 }: SharedFolderContentProps) {
   const { show } = useSnackbar();
   const scrollHandler = useHeaderAwareScrollHandler(SCROLL_SCOPE);
   const headerHeight = useHeaderHeight();
-  const bottomPadding = useScreenBottomPadding();
+  const screenBottomPadding = useScreenBottomPadding();
+  const ctaHeight = useSaveFolderCtaHeight();
+  const bottomPadding = isSignedIn ? ctaHeight : screenBottomPadding;
   const {
     data: { folderName, links },
     fetchNextPage,
@@ -196,6 +210,10 @@ function SharedFolderContent({
   };
 
   const header = <SharedFolderHeader title={folderName} homeHref={homeHref} />;
+  // 비로그인 저장은 다음 단계에서 붙인다 — 그때까지 눌러도 아무 일 없는 버튼은 두지 않는다.
+  const saveCta = isSignedIn ? (
+    <SaveFolderCta shareToken={shareToken} hasLinks={links.length > 0} />
+  ) : null;
 
   if (links.length === 0) {
     return (
@@ -204,6 +222,7 @@ function SharedFolderContent({
         <SharedFolderEmpty>
           <ReportNotice shareToken={shareToken} folderName={folderName} />
         </SharedFolderEmpty>
+        {saveCta}
       </>
     );
   }
@@ -255,7 +274,91 @@ function SharedFolderContent({
           },
         ]}
       />
+      {saveCta}
     </>
+  );
+}
+
+const CTA_TOP_PADDING = 38;
+const CTA_BUTTON_HEIGHT = 48;
+const CTA_MIN_BOTTOM_PADDING = 20;
+// 시안 Bottom CTA dim — 콘텐츠가 배경색으로 페이드한다(ArchiveDetailScreen 선택 바와 같은 값).
+const CTA_GRADIENT = ["rgba(14, 14, 19, 0)", "rgb(14, 14, 19)"] as const;
+
+function useSaveFolderCtaBottomPadding() {
+  const { bottom } = useSafeAreaInsets();
+  return Math.max(bottom, CTA_MIN_BOTTOM_PADDING);
+}
+
+function useSaveFolderCtaHeight() {
+  return CTA_TOP_PADDING + CTA_BUTTON_HEIGHT + useSaveFolderCtaBottomPadding();
+}
+
+interface SaveFolderCtaProps {
+  shareToken: string;
+  hasLinks: boolean;
+}
+
+// 시안 shared-folder / owner · empty — 본인이면 [내 폴더에서 보기], 링크가 없으면 비활성.
+function SaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
+  const { save, isPending, ...dialogs } = useSaveSharedFolder();
+  const paddingBottom = useSaveFolderCtaBottomPadding();
+  const onPress = () => save(shareToken);
+  const saveButton = (
+    <ActionButton disabled={isPending || !hasLinks} onPress={onPress}>
+      폴더 저장하기
+    </ActionButton>
+  );
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{ paddingTop: CTA_TOP_PADDING, paddingBottom }}
+      className="absolute right-0 bottom-0 left-0 px-5"
+    >
+      <LinearGradient
+        colors={CTA_GRADIENT}
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+      />
+      {/* save-status 를 못 읽어도 저장은 누를 때 다시 조회하므로 버튼은 그대로 둔다. */}
+      <AsyncBoundary
+        resetKeys={[shareToken]}
+        pending={<ActionButton disabled>폴더 저장하기</ActionButton>}
+        fallback={saveButton}
+      >
+        <SaveStatusButton
+          shareToken={shareToken}
+          isPending={isPending}
+          onPress={onPress}
+        >
+          {saveButton}
+        </SaveStatusButton>
+      </AsyncBoundary>
+      <SaveSharedFolderDialogs {...dialogs} />
+    </View>
+  );
+}
+
+interface SaveStatusButtonProps extends PropsWithChildren {
+  shareToken: string;
+  isPending: boolean;
+  onPress: () => void;
+}
+
+function SaveStatusButton({
+  shareToken,
+  isPending,
+  onPress,
+  children,
+}: SaveStatusButtonProps) {
+  const { data } = useSuspenseQuery(sharedFolderQueries.saveStatus(shareToken));
+  if (!data.isOwner) return children;
+
+  return (
+    <ActionButton disabled={isPending} onPress={onPress}>
+      내 폴더에서 보기
+    </ActionButton>
   );
 }
 

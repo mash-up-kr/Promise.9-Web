@@ -1,4 +1,6 @@
-jest.mock("@shared/api", () => ({ apiClient: { get: jest.fn() } }));
+jest.mock("@shared/api", () => ({
+  apiClient: { get: jest.fn(), post: jest.fn() },
+}));
 
 const mockPlatform = { isWeb: false };
 jest.mock("@/constants/platform.constants", () => ({
@@ -20,6 +22,7 @@ jest.mock("@/utils/openExternalUrl", () => ({
 }));
 
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 const mockStackOptions: {
   current?: { headerShown?: boolean; headerTransparent?: boolean };
 } = {};
@@ -44,6 +47,7 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ token: "share-token" }),
   useRouter: () => ({
     replace: mockReplace,
+    push: mockPush,
     back: jest.fn(),
     canGoBack: () => false,
   }),
@@ -57,6 +61,7 @@ import {
   render,
   screen,
   userEvent,
+  waitFor,
 } from "@testing-library/react-native";
 import type { AxiosResponse } from "axios";
 import { Linking } from "react-native";
@@ -66,6 +71,7 @@ import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 import { SharedFolderScreen } from "./SharedFolderScreen";
 
 const mockGet = apiClient.get as jest.Mock;
+const mockPost = apiClient.post as jest.Mock;
 
 const sampleLink = {
   linkId: 11,
@@ -344,5 +350,277 @@ describe("SharedFolderScreen", () => {
 
     expect(await screen.findByText(sampleLink.title)).toBeOnTheScreen();
     jest.mocked(console.error).mockRestore();
+  });
+
+  describe("폴더 저장(로그인)", () => {
+    const SAVE = "폴더 저장하기";
+
+    const saveStatus = (overrides: Record<string, unknown> = {}) => ({
+      isOwner: false,
+      folderId: null,
+      savedFolderId: null,
+      linkCount: 1,
+      duplicateLinkCount: 0,
+      folderLimitReached: false,
+      ...overrides,
+    });
+
+    const saveResult = (overrides: Record<string, unknown> = {}) => ({
+      data: {
+        success: true,
+        data: {
+          folderId: 123,
+          isOwner: false,
+          alreadySaved: false,
+          savedToUnclassified: false,
+          savedLinkCount: 1,
+          skippedLinkCount: 0,
+          movedLinkCount: 0,
+          ...overrides,
+        },
+      },
+    });
+
+    const mockApi = ({
+      links = [sampleLink] as unknown[],
+      status = saveStatus() as unknown,
+    } = {}) => {
+      mockGet.mockImplementation((url: string) => {
+        if (!url.endsWith("/save-status")) {
+          return Promise.resolve(folderResponse(links));
+        }
+        return status instanceof Error
+          ? Promise.reject(status)
+          : Promise.resolve({ data: { success: true, data: status } });
+      });
+    };
+
+    const pressSave = async (user: ReturnType<typeof userEvent.setup>) => {
+      const button = await screen.findByRole("button", { name: SAVE });
+      await waitFor(() => expect(button).toBeEnabled());
+      await user.press(button);
+    };
+
+    beforeEach(() => {
+      mockApi();
+      mockPost.mockReset().mockResolvedValue(saveResult());
+      mockPush.mockClear();
+    });
+
+    test("로그인 안 된 사람에게는 저장 버튼이 없다(비로그인 저장은 따로 다룬다)", async () => {
+      await renderScreen({ isSignedIn: false });
+
+      expect(await screen.findByText(sampleLink.title)).toBeOnTheScreen();
+      expect(screen.queryByRole("button", { name: SAVE })).toBeNull();
+    });
+
+    test("겹치는 링크가 없으면 바로 저장하고 복사된 폴더로 이동해 스낵바로 알린다", async () => {
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+
+      await pressSave(user);
+
+      expect(mockPost).toHaveBeenCalledWith(
+        "/shared-folders/share-token/save",
+        { duplicateLinks: "skip" },
+      );
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/archive/[id]",
+        params: { id: "123" },
+      });
+      expect(await screen.findByText("폴더를 저장했어요")).toBeOnTheScreen();
+    });
+
+    test("겹치는 링크가 있으면 먼저 묻고, [옮기기]면 옮겨서 저장한다", async () => {
+      mockApi({ status: saveStatus({ duplicateLinkCount: 2 }) });
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+
+      await pressSave(user);
+
+      expect(
+        await screen.findByText("이미 저장된 링크가 2개 있어요"),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          "이 링크를 새 폴더로 옮길까요?\n옮기지 않으면 나머지 링크만 저장돼요.",
+        ),
+      ).toBeOnTheScreen();
+      expect(mockPost).not.toHaveBeenCalled();
+
+      await user.press(screen.getByRole("button", { name: "옮기기" }));
+
+      expect(mockPost).toHaveBeenCalledWith(
+        "/shared-folders/share-token/save",
+        { duplicateLinks: "move" },
+      );
+    });
+
+    test("겹치는 링크 안내에서 [건너뛰기]면 나머지만 저장한다", async () => {
+      mockApi({ status: saveStatus({ duplicateLinkCount: 2 }) });
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+
+      await pressSave(user);
+      await user.press(await screen.findByRole("button", { name: "건너뛰기" }));
+
+      expect(mockPost).toHaveBeenCalledWith(
+        "/shared-folders/share-token/save",
+        { duplicateLinks: "skip" },
+      );
+    });
+
+    // 복사본의 링크는 모두 "이미 저장된 링크"로 세어지므로 겹침 안내보다 먼저 본다.
+    test("이미 저장한 폴더면 저장하지 않고 안내하며, [폴더 보기]로 복사본을 연다", async () => {
+      mockApi({
+        status: saveStatus({ savedFolderId: 77, duplicateLinkCount: 1 }),
+      });
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+
+      await pressSave(user);
+
+      expect(await screen.findByText("이미 저장한 폴더예요")).toBeOnTheScreen();
+      expect(
+        screen.getByText("저장된 폴더에서 링크를 확인해 보세요."),
+      ).toBeOnTheScreen();
+      expect(mockPost).not.toHaveBeenCalled();
+
+      await user.press(screen.getByRole("button", { name: "폴더 보기" }));
+
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/archive/[id]",
+        params: { id: "77" },
+      });
+    });
+
+    test("저장 응답이 이미 저장이면 같은 안내를 띄운다", async () => {
+      mockPost.mockResolvedValue(
+        saveResult({ folderId: 77, alreadySaved: true }),
+      );
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+
+      await pressSave(user);
+
+      expect(await screen.findByText("이미 저장한 폴더예요")).toBeOnTheScreen();
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    test("폴더가 30개면 묻지 않고 미분류에 저장한 뒤 [보기]로 미분류를 연다", async () => {
+      mockApi({
+        status: saveStatus({ duplicateLinkCount: 2, folderLimitReached: true }),
+      });
+      mockPost.mockResolvedValue(
+        saveResult({ folderId: null, savedToUnclassified: true }),
+      );
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+
+      await pressSave(user);
+
+      expect(
+        await screen.findByText("폴더가 30개라 링크만 미분류에 저장했어요"),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText("이미 저장된 링크가 2개 있어요")).toBeNull();
+      expect(mockPost).toHaveBeenCalledWith(
+        "/shared-folders/share-token/save",
+        { duplicateLinks: "skip" },
+      );
+      expect(mockPush).not.toHaveBeenCalled();
+
+      await user.press(screen.getByRole("button", { name: "보기" }));
+
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/archive/[id]",
+        params: { id: "uncategorized", name: "미분류" },
+      });
+    });
+
+    test("저장에 실패하면 스낵바로 알리고 [다시 시도]로 같은 선택을 다시 보낸다", async () => {
+      mockApi({ status: saveStatus({ duplicateLinkCount: 2 }) });
+      mockPost.mockRejectedValueOnce(apiError(500, 990001));
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+
+      await pressSave(user);
+      await user.press(await screen.findByRole("button", { name: "옮기기" }));
+
+      expect(
+        await screen.findByText(
+          "폴더를 저장하지 못했어요. 다시 시도해 주세요.",
+        ),
+      ).toBeOnTheScreen();
+
+      await user.press(screen.getByRole("button", { name: "다시 시도" }));
+
+      await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2));
+      expect(mockPost).toHaveBeenLastCalledWith(
+        "/shared-folders/share-token/save",
+        { duplicateLinks: "move" },
+      );
+    });
+
+    test("저장하는 동안 버튼을 다시 눌러도 한 번만 보낸다", async () => {
+      mockPost.mockReturnValue(new Promise(() => {}));
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+
+      await pressSave(user);
+      await user.press(screen.getByRole("button", { name: SAVE }));
+
+      expect(mockPost).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
+    });
+
+    test("보던 중 공유가 끝났으면 저장 시점에 열람 불가 화면으로 바꾼다", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+      const button = await screen.findByRole("button", { name: SAVE });
+      await waitFor(() => expect(button).toBeEnabled());
+      mockGet.mockRejectedValue(apiError(404, 920004));
+
+      await user.press(button);
+
+      expect(
+        await screen.findByText("더 이상 열람할 수 없는 폴더예요"),
+      ).toBeOnTheScreen();
+      expect(mockPost).not.toHaveBeenCalled();
+      jest.mocked(console.error).mockRestore();
+    });
+
+    test("공유한 본인이면 [내 폴더에서 보기]로 원본 폴더를 연다", async () => {
+      mockApi({ status: saveStatus({ isOwner: true, folderId: 5 }) });
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn: true });
+
+      await user.press(
+        await screen.findByRole("button", { name: "내 폴더에서 보기" }),
+      );
+
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/archive/[id]",
+        params: { id: "5" },
+      });
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+
+    test("링크가 없는 폴더는 저장 버튼을 막는다", async () => {
+      mockApi({ links: [], status: saveStatus({ linkCount: 0 }) });
+      await renderScreen({ isSignedIn: true });
+
+      expect(
+        await screen.findByText("아직 담긴 링크가 없어요"),
+      ).toBeOnTheScreen();
+      const button = await screen.findByRole("button", { name: SAVE });
+      await waitFor(() =>
+        expect(mockGet).toHaveBeenCalledWith(
+          "/shared-folders/share-token/save-status",
+          expect.anything(),
+        ),
+      );
+      expect(button).toBeDisabled();
+    });
   });
 });
