@@ -83,6 +83,7 @@ import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 import {
   consumeSharedFolderAutoSave,
   markSharedFolderAutoSave,
+  requestSharedFolderAutoSave,
 } from "@/lib/sharedFolderAutoSave";
 
 import { SharedFolderScreen } from "./SharedFolderScreen";
@@ -425,6 +426,7 @@ describe("SharedFolderScreen", () => {
     });
 
     test("로그인하고 돌아온 화면은 표시가 있으면 한 번만 바로 저장한다", async () => {
+      requestSharedFolderAutoSave("share-token");
       markSharedFolderAutoSave("share-token");
       await renderScreen({ isSignedIn: true });
 
@@ -440,6 +442,7 @@ describe("SharedFolderScreen", () => {
 
     test("빈 폴더면 저장하지 않고 표시만 지운다", async () => {
       mockApi({ links: [], status: saveStatus({ linkCount: 0 }) });
+      requestSharedFolderAutoSave("share-token");
       markSharedFolderAutoSave("share-token");
       await renderScreen({ isSignedIn: true });
 
@@ -453,6 +456,7 @@ describe("SharedFolderScreen", () => {
 
     test("열람 불가 화면이어도 표시를 지워 나중에 저장되지 않게 한다", async () => {
       mockGet.mockRejectedValue(apiError(404, 920004));
+      requestSharedFolderAutoSave("share-token");
       markSharedFolderAutoSave("share-token");
       await renderScreen({ isSignedIn: true });
 
@@ -502,6 +506,7 @@ describe("SharedFolderScreen", () => {
       });
 
       test("로그인하고 바로 저장했으면 저장 완료 문구의 시트를 연다", async () => {
+        requestSharedFolderAutoSave("share-token");
         markSharedFolderAutoSave("share-token");
         await renderScreen({ isSignedIn: true });
 
@@ -797,6 +802,8 @@ describe("SharedFolderScreen", () => {
         params: { next: "shared-folder", token: "share-token" },
       });
       expect(screen.queryByText(GUIDE_TITLE)).toBeNull();
+      markSharedFolderAutoSave("share-token");
+      expect(consumeSharedFolderAutoSave("share-token")).toBe(true);
     });
 
     test("모바일 웹은 안내 시트를 띄우고 [로그인]으로 로그인에 간다", async () => {

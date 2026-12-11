@@ -38,7 +38,11 @@ import type { PropsWithChildren } from "react";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
-import { consumeSharedFolderAutoSave } from "@/lib/sharedFolderAutoSave";
+import {
+  consumeSharedFolderAutoSave,
+  requestSharedFolderAutoSave,
+  resetSharedFolderAutoSaveForTest,
+} from "@/lib/sharedFolderAutoSave";
 import { AuthGateProvider } from "./AuthGateContext";
 import { AUTH_ERROR_CODE } from "./auth.errors";
 import { type AuthGateStatus, useAuthGate } from "./hooks/useAuthGate";
@@ -710,9 +714,11 @@ describe("LoginScreen", () => {
     beforeEach(() => {
       mockBack.mockClear();
       mockCanGoBack.mockReturnValue(true);
+      resetSharedFolderAutoSaveForTest();
     });
 
     test("로그인하면 들어온 공유 폴더로 돌아가고, 돌아간 화면이 한 번만 저장하게 표시한다", async () => {
+      requestSharedFolderAutoSave("abc_-1");
       mockParams.mockReturnValue({ next: "shared-folder", token: "abc_-1" });
 
       await loginWithGoogle();
@@ -724,6 +730,7 @@ describe("LoginScreen", () => {
     });
 
     test("돌아갈 화면이 없으면 로그인 뒤 공유 폴더를 연다", async () => {
+      requestSharedFolderAutoSave("abc");
       mockCanGoBack.mockReturnValue(false);
       mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
 
@@ -736,6 +743,21 @@ describe("LoginScreen", () => {
         }),
       );
       expect(consumeSharedFolderAutoSave("abc")).toBe(true);
+    });
+
+    test("저장을 누르지 않고 로그인 주소로만 들어오면 공유 폴더로 가되 저장하지 않는다", async () => {
+      mockCanGoBack.mockReturnValue(false);
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
+
+      await loginWithGoogle();
+
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith({
+          pathname: "/shared/[token]",
+          params: { token: "abc" },
+        }),
+      );
+      expect(consumeSharedFolderAutoSave("abc")).toBe(false);
     });
 
     test("토큰이 형식에 맞지 않으면 저장 표시 없이 홈으로 간다", async () => {

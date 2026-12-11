@@ -58,7 +58,10 @@ import {
   sharedFolderLoginHref,
 } from "@/constants/sharedFolderRoutes.constants";
 import { useIsMobileWeb } from "@/hooks/useIsMobileWeb";
-import { consumeSharedFolderAutoSave } from "@/lib/sharedFolderAutoSave";
+import {
+  consumeSharedFolderAutoSave,
+  requestSharedFolderAutoSave,
+} from "@/lib/sharedFolderAutoSave";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import { openUrlInPlace } from "@/utils/openUrlInPlace";
 import { SaveSharedFolderDialogs } from "./components/SaveSharedFolderDialogs";
@@ -426,6 +429,7 @@ function GuestSaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const goLogin = () => {
     setIsGuideOpen(false);
+    requestSharedFolderAutoSave(shareToken);
     router.push(sharedFolderLoginHref(shareToken));
   };
 

@@ -47,6 +47,7 @@ import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 import { AuthGateProvider } from "@/features/auth/AuthGateContext";
 import { useAuthGate } from "@/features/auth/hooks/useAuthGate";
 import { LoginScreen } from "@/features/auth/LoginScreen";
+import { requestSharedFolderAutoSave } from "@/lib/sharedFolderAutoSave";
 
 import { SharedFolderScreen } from "./SharedFolderScreen";
 
@@ -178,7 +179,11 @@ describe("비로그인 공유 폴더 저장 흐름", () => {
     setTokenPersistence(null);
   });
 
-  test("로그인하면 공유 폴더로 돌아가 한 번만 저장하고, 다시 들어와도 또 저장하지 않는다", async () => {
+  test("저장을 누르고 로그인하면 공유 폴더로 돌아가 한 번만 저장하고, 다시 들어와도 또 저장하지 않는다", async () => {
+    // 비로그인 화면의 [폴더 저장하기]가 남기는 요청 — 버튼 동작은 SharedFolderScreen.test 가 본다.
+    // 세 화면을 한 테스트에 그리면 RNTL 렌더 트리가 비어 버려 여기서는 직접 남긴다.
+    requestSharedFolderAutoSave("share-token");
+
     mockParams = { next: "shared-folder", token: "share-token" };
     const login = await renderWithProviders(
       <AuthGateFromStorage>
