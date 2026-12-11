@@ -17,7 +17,10 @@ import {
   isShareToken,
   SHARE_LOGIN_NEXT_SHARED_FOLDER,
 } from "@/constants/sharedFolderRoutes.constants";
-import { markSharedFolderAutoSave } from "@/lib/sharedFolderAutoSave";
+import {
+  cancelSharedFolderAutoSaveRequest,
+  markSharedFolderAutoSave,
+} from "@/lib/sharedFolderAutoSave";
 import { useAuthGateContext } from "./AuthGateContext";
 import { useSocialLoginMutation } from "./api/auth.queries";
 import { SOCIAL_PROVIDERS, type SocialProvider } from "./auth.constants";
@@ -36,6 +39,7 @@ import { useSocialAuth } from "./hooks/useSocialAuth";
 import { isGoogleBlockedInAppBrowser } from "./inAppBrowser";
 
 const LOGIN_FAILED_MESSAGE = "로그인에 실패했어요. 다시 시도해주세요.";
+const SAVE_AGAIN_MESSAGE = "로그인했어요. 폴더 저장하기를 눌러 저장해 주세요.";
 
 // 서버 검증 실패는 원인이 달라도 대부분 같은 문구다 — 사용자가 스스로 고칠 수 있는 경우만 구분해 안내한다.
 function toLoginErrorMessage(error: unknown): string {
@@ -87,14 +91,25 @@ export function LoginScreen() {
     if (!hasLoginSucceeded || authStatus !== "authenticated") return;
     setHasLoginSucceeded(false);
     if (sharedFolderToken) {
-      markSharedFolderAutoSave(sharedFolderToken);
+      if (!markSharedFolderAutoSave(sharedFolderToken)) {
+        show({ message: SAVE_AGAIN_MESSAGE });
+      }
       // 공유 폴더에서 들어왔으면 그 화면으로 돌아간다 — 같은 화면이 두 겹 쌓이지 않게.
       if (router.canGoBack()) router.back();
       else router.replace(sharedFolderHref(sharedFolderToken));
       return;
     }
+    cancelSharedFolderAutoSaveRequest();
     router.replace(resolveLoginDestination(next, share));
-  }, [hasLoginSucceeded, authStatus, next, share, sharedFolderToken, router]);
+  }, [
+    hasLoginSucceeded,
+    authStatus,
+    next,
+    share,
+    sharedFolderToken,
+    router,
+    show,
+  ]);
   // 방금 로그인에 성공한 익스텐션 탭 — authStatus 는 마운트 시점 값이라 따로 기억한다.
   const [connectAfterLogin, setConnectAfterLogin] = useState(false);
   // 저장된 리프레시 토큰이 서버에서 이미 폐기된 경우. authStatus 는 토큰의 존재만 보므로
@@ -233,11 +248,11 @@ function BackToSharedFolderButton({ shareToken }: { shareToken: string }) {
     <IconButton
       iconNode={X}
       accessibilityLabel="닫기"
-      onPress={() =>
-        router.canGoBack()
-          ? router.back()
-          : router.replace(sharedFolderHref(shareToken))
-      }
+      onPress={() => {
+        cancelSharedFolderAutoSaveRequest();
+        if (router.canGoBack()) router.back();
+        else router.replace(sharedFolderHref(shareToken));
+      }}
       style={{ position: "absolute", left: 20, top: top + CLOSE_BUTTON_TOP }}
     />
   );

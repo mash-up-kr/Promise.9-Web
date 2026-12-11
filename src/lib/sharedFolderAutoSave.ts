@@ -7,8 +7,15 @@ export function requestSharedFolderAutoSave(shareToken: string) {
   requestedToken = shareToken;
 }
 
-export function markSharedFolderAutoSave(shareToken: string) {
-  if (requestedToken === shareToken) pendingToken = shareToken;
+/** 요청과 같은 토큰이면 표시하고 true. 다른 브라우저로 넘어와 로그인한 경우처럼 요청이 없으면 false. */
+export function markSharedFolderAutoSave(shareToken: string): boolean {
+  const isRequested = requestedToken === shareToken;
+  if (isRequested) pendingToken = shareToken;
+  requestedToken = null;
+  return isRequested;
+}
+
+export function cancelSharedFolderAutoSaveRequest() {
   requestedToken = null;
 }
 

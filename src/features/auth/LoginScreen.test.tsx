@@ -40,6 +40,7 @@ import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 import {
   consumeSharedFolderAutoSave,
+  markSharedFolderAutoSave,
   requestSharedFolderAutoSave,
   resetSharedFolderAutoSaveForTest,
 } from "@/lib/sharedFolderAutoSave";
@@ -711,6 +712,9 @@ describe("LoginScreen", () => {
       );
     };
 
+    const SAVE_AGAIN_MESSAGE =
+      "로그인했어요. 폴더 저장하기를 눌러 저장해 주세요.";
+
     beforeEach(() => {
       mockBack.mockClear();
       mockCanGoBack.mockReturnValue(true);
@@ -758,6 +762,28 @@ describe("LoginScreen", () => {
         }),
       );
       expect(consumeSharedFolderAutoSave("abc")).toBe(false);
+      expect(await screen.findByText(SAVE_AGAIN_MESSAGE)).toBeOnTheScreen();
+    });
+
+    test("저장을 누르고 들어왔으면 다시 누르라는 안내를 띄우지 않는다", async () => {
+      requestSharedFolderAutoSave("abc");
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
+
+      await loginWithGoogle();
+
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText(SAVE_AGAIN_MESSAGE)).toBeNull();
+    });
+
+    test("공유 폴더 밖에서 로그인하면 남아 있던 저장 요청을 지운다", async () => {
+      requestSharedFolderAutoSave("abc");
+      mockParams.mockReturnValue({});
+
+      await loginWithGoogle();
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
+      markSharedFolderAutoSave("abc");
+      expect(consumeSharedFolderAutoSave("abc")).toBe(false);
     });
 
     test("토큰이 형식에 맞지 않으면 저장 표시 없이 홈으로 간다", async () => {
@@ -781,6 +807,19 @@ describe("LoginScreen", () => {
         .press(screen.getByRole("button", { name: "닫기" }));
 
       expect(mockBack).toHaveBeenCalledTimes(1);
+      expect(consumeSharedFolderAutoSave("abc")).toBe(false);
+    });
+
+    test("닫으면 저장 요청도 지운다", async () => {
+      requestSharedFolderAutoSave("abc");
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
+      await renderScreen("unauthenticated");
+
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "닫기" }));
+
+      markSharedFolderAutoSave("abc");
       expect(consumeSharedFolderAutoSave("abc")).toBe(false);
     });
 
