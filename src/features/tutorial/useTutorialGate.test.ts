@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react-native";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
 
 import {
   claimNoticeSlot,
@@ -246,4 +246,67 @@ it("꺼져 있으면 판정하지 않는다", async () => {
 
   expect(result.current).toBe("pending");
   expect(mockFetchQuery).not.toHaveBeenCalled();
+});
+
+it("판정이 5초 안에 끝나지 않으면 이번 실행은 건너뛴다", async () => {
+  jest.useFakeTimers();
+  try {
+    mockFetchQuery.mockReturnValue(new Promise(() => {}));
+    const { result } = await renderGate();
+    expect(result.current).toBe("pending");
+
+    await act(() => jest.advanceTimersByTimeAsync(5000));
+
+    expect(result.current).toBe("skipped");
+    expect(getTutorialState().step).toBe(0);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+function signOut(rerender: (props: { isSignedIn: boolean }) => unknown) {
+  resetTutorial();
+  resetTutorialGate();
+  return rerender({ isSignedIn: false });
+}
+
+it("시작 기록을 쓰는 중에 로그아웃하면 그 계정 튜토리얼을 시작하지 않는다", async () => {
+  let finishWrite = () => {};
+  (writeTutorialStage as jest.Mock).mockReturnValue(
+    new Promise<void>((resolve) => {
+      finishWrite = resolve;
+    }),
+  );
+  const { result, rerender } = await renderGate();
+  await waitFor(() => expect(writeTutorialStage).toHaveBeenCalled());
+
+  await signOut(rerender);
+  await act(async () => finishWrite());
+
+  expect(getTutorialState().step).toBe(0);
+  expect(getNoticeSlotOwner()).toBeNull();
+  expect(result.current).toBe("pending");
+});
+
+it("판정 중에 로그아웃하면 늦게 온 결과를 다음 계정에 쓰지 않는다", async () => {
+  let resolveProfile = (_: unknown) => {};
+  mockFetchQuery.mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveProfile = resolve;
+    }),
+  );
+  const { result, rerender } = await renderGate();
+  await waitFor(() => expect(mockFetchQuery).toHaveBeenCalledTimes(1));
+
+  await signOut(rerender);
+  mockServer({
+    profile: { email: "b", userId: 8, appTutorialFinishedAt: "2026-12-01" },
+  });
+  await act(async () =>
+    resolveProfile({ email: "a", userId: 7, appTutorialFinishedAt: null }),
+  );
+  await rerender({ isSignedIn: true });
+
+  await waitFor(() => expect(result.current).toBe("skipped"));
+  expect(getTutorialState().step).toBe(0);
 });

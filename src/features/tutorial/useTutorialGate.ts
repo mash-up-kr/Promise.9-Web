@@ -1,4 +1,5 @@
 import { linkQueries } from "@shared/entities/link/link.queries";
+import { withTimeout } from "es-toolkit";
 import { useSegments } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
@@ -25,9 +26,15 @@ interface Eligibility {
 
 // 계정당(로그인 한 번) 한 번만 판정한다 — 로그아웃하면 되돌린다.
 let hasEvaluated = false;
+// 로그아웃마다 올린다. 로그아웃 전에 시작한 판정·시작의 늦은 결과를 버리는 데 쓴다.
+let generation = 0;
+
+// 뒤 순서 안내가 판정을 기다리므로, 넘으면 이번 실행은 건너뛴다. 다음 실행에 다시 판정한다.
+const EVALUATE_TIMEOUT_MS = 5000;
 
 export function resetTutorialGate() {
   hasEvaluated = false;
+  generation += 1;
 }
 
 function sendFinished() {
@@ -47,34 +54,39 @@ async function hasAnyLink(): Promise<boolean> {
 /** 대상이면 계정·기기 기록을, 아니면 null. 화면과 무관하게 판정한다. */
 async function evaluateTutorial(): Promise<Eligibility | null> {
   try {
-    const { userId, appTutorialFinishedAt } = await queryClient.fetchQuery({
-      ...settingsQueries.profile(),
-      staleTime: 0,
-    });
-    // 필드가 없는 구 서버는 대상이 아니다.
-    if (userId === undefined || appTutorialFinishedAt !== null) return null;
-
-    const stage = await readTutorialStage(userId);
-    if (stage === "done") {
-      sendFinished();
-      return null;
-    }
-    // 링크 수는 시작 전에만 본다 — 재개 때는 튜토리얼 링크가 이미 있을 수 있다.
-    if (stage === null && (await hasAnyLink())) {
-      sendFinished();
-      return null;
-    }
-    return { userId, stage };
+    return await withTimeout(evaluateEligibility, EVALUATE_TIMEOUT_MS);
   } catch (error) {
     console.error("[tutorial] 대상 판정 실패", error);
     return null;
   }
 }
 
+async function evaluateEligibility(): Promise<Eligibility | null> {
+  const { userId, appTutorialFinishedAt } = await queryClient.fetchQuery({
+    ...settingsQueries.profile(),
+    staleTime: 0,
+  });
+  // 필드가 없는 구 서버는 대상이 아니다.
+  if (userId === undefined || appTutorialFinishedAt !== null) return null;
+
+  const stage = await readTutorialStage(userId);
+  if (stage === "done") {
+    sendFinished();
+    return null;
+  }
+  // 링크 수는 시작 전에만 본다 — 재개 때는 튜토리얼 링크가 이미 있을 수 있다.
+  if (stage === null && (await hasAnyLink())) {
+    sendFinished();
+    return null;
+  }
+  return { userId, stage };
+}
+
 /** 홈에서만 시작한다. 판정 뒤 홈에 오기 전에 직접 저장했을 수 있어 처음 시작이면 링크 수를 다시 본다. */
 async function startEligibleTutorial(
   { userId, stage }: Eligibility,
   isHomeNow: () => boolean,
+  isSameAccount: () => boolean,
 ): Promise<TutorialGateState> {
   try {
     if (stage === null && (await hasAnyLink())) {
@@ -89,6 +101,8 @@ async function startEligibleTutorial(
   if (!claimNoticeSlot("tutorial")) return "skipped";
 
   if (stage === null) await writeTutorialStage(userId, "started");
+  // 기록을 쓰는 사이 로그아웃했으면 슬롯은 로그아웃이 이미 돌려줬다.
+  if (!isSameAccount()) return "skipped";
   const remoteUrl = queryClient.getQueryData(
     appNoticeQueries.release().queryKey,
   )?.tutorial?.linkUrl;
@@ -137,7 +151,9 @@ export function useTutorialGate({
     function evaluateOncePerAccount() {
       if (!isEnabled || isUnsupported || hasEvaluated) return;
       hasEvaluated = true;
+      const startedGeneration = generation;
       evaluateTutorial().then((result) => {
+        if (startedGeneration !== generation) return;
         if (result === null) setState("skipped");
         else setEligibility(result);
       });
@@ -149,13 +165,18 @@ export function useTutorialGate({
     function startAtHome() {
       if (!eligibility || !isHome || isStartingRef.current) return;
       isStartingRef.current = true;
-      startEligibleTutorial(eligibility, () => isHomeRef.current).then(
-        (next) => {
-          if (next === "pending") isStartingRef.current = false;
-          else setEligibility(null);
-          setState(next);
-        },
-      );
+      const startedGeneration = generation;
+      const isSameAccount = () => startedGeneration === generation;
+      startEligibleTutorial(
+        eligibility,
+        () => isHomeRef.current,
+        isSameAccount,
+      ).then((next) => {
+        if (!isSameAccount()) return;
+        if (next === "pending") isStartingRef.current = false;
+        else setEligibility(null);
+        setState(next);
+      });
     },
     [eligibility, isHome],
   );
