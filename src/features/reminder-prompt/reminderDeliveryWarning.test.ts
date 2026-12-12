@@ -90,6 +90,8 @@ describe("isReminderUndeliverable", () => {
   test.each([
     [null, false],
     ["reminderPrompt", false],
+    // 튜토리얼은 끝날 때 슬롯을 알림 안내에 넘긴다.
+    ["tutorial", false],
     ["recommendedUpdate", true],
     ["forceUpdate", true],
   ] as const)("물을 수 있고 안내 전 · email 꺼짐 · 슬롯 주인 %s → %s", (slotOwner, expected) => {

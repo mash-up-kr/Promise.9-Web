@@ -36,7 +36,7 @@ interface UndeliverableInput {
   slotOwner: NoticeKind | null;
 }
 
-// 이미 보여 줬거나(나중에) 이번 실행 슬롯을 다른 안내가 차지했으면 더 올 팝업이 없다.
+// 이미 보여 줬거나(나중에) 이번 실행 슬롯을 다른 안내가 차지했으면 더 올 팝업이 없다. 튜토리얼은 끝나면 슬롯을 넘긴다.
 function isReminderPromptComing({
   isAskable,
   hasShownPrompt,
@@ -45,7 +45,9 @@ function isReminderPromptComing({
   return (
     isAskable &&
     !hasShownPrompt &&
-    (slotOwner === null || slotOwner === "reminderPrompt")
+    (slotOwner === null ||
+      slotOwner === "reminderPrompt" ||
+      slotOwner === "tutorial")
   );
 }
 

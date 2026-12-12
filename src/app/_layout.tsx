@@ -25,6 +25,10 @@ import { useResetOnSignOut } from "@/features/auth/hooks/useResetOnSignOut";
 import { SplashOverlay } from "@/features/splash/components/SplashOverlay";
 import { useAppFonts } from "@/features/splash/hooks/useAppFonts";
 import { useSplashPhase } from "@/features/splash/hooks/useSplashPhase";
+import {
+  TutorialOverlay,
+  useIsRootSpotlightVisible,
+} from "@/features/tutorial/components/TutorialOverlay";
 import { setupFocusManager } from "@/lib/focus-manager";
 import {
   setupNotifications,
@@ -93,6 +97,7 @@ export default function RootLayout() {
   // 실제 초기화가 짧아 최소 노출을 빼면 마스코트가 깜빡이는 플리커만 남는다.
   const isSplashEnabled = !isWeb;
   const authStatus = useAuthGate();
+  const isTutorialHomeStep = useIsRootSpotlightVisible();
   // 아래 Stack 이 뜬 뒤에만 이동할 수 있다(폰트·인증 확인 전엔 스플래시만 그린다).
   useNotificationResponseNavigation({
     isReady: isFontsReady && authStatus === "authenticated",
@@ -120,6 +125,9 @@ export default function RootLayout() {
               <View
                 className="mx-auto w-full flex-1"
                 style={{ maxWidth: CONTENT_MAX_WIDTH }}
+                importantForAccessibility={
+                  isTutorialHomeStep ? "no-hide-descendants" : "auto"
+                }
               >
                 <SnackbarProvider>
                   <ResetOnSignOut status={authStatus} />
@@ -202,6 +210,8 @@ export default function RootLayout() {
                   </HeaderScrollProvider>
                 </SnackbarProvider>
               </View>
+              {/* 튜토리얼 홈 단계(1·5) — 헤더·탭바까지 덮어야 해 화면 폭 제한(위 View) 밖에 둔다. */}
+              {!isWeb && <TutorialOverlay scope="root" />}
               {/* 업데이트 안내 — 스토어가 있는 네이티브에서만, 로그인 여부와 무관하게 띄운다.
                 자체 Modal 로 그려 화면 폭 제한(위 View) 밖에 두며, 스플래시 오버레이보다 위에
                 뜨므로 스플래시가 걷힌 뒤에 보인다(기준 조회는 그 전에 시작한다). */}

@@ -5,10 +5,23 @@ import {
   SnackbarProvider,
   useSnackbar,
 } from "@/components/ui/snackbar/SnackbarProvider";
+import { clearTutorialStage } from "@/features/tutorial/tutorialStorage";
+import { resetTutorial } from "@/features/tutorial/tutorialStore";
+import { resetTutorialGate } from "@/features/tutorial/useTutorialGate";
 import { queryClient } from "@/lib/queryClient";
 
 import type { AuthGateStatus } from "./useAuthGate";
 import { useResetOnSignOut } from "./useResetOnSignOut";
+
+jest.mock("@/features/tutorial/tutorialStorage", () => ({
+  clearTutorialStage: jest.fn(),
+}));
+jest.mock("@/features/tutorial/tutorialStore", () => ({
+  resetTutorial: jest.fn(),
+}));
+jest.mock("@/features/tutorial/useTutorialGate", () => ({
+  resetTutorialGate: jest.fn(),
+}));
 
 const DEVICE_KEY = ["device"];
 const ACCOUNT_KEY = ["user", "notification-settings"];
@@ -37,6 +50,7 @@ async function renderWithStatus(status: AuthGateStatus) {
 }
 
 beforeEach(async () => {
+  jest.clearAllMocks();
   queryClient.clear();
   await queryClient.prefetchQuery({
     queryKey: DEVICE_KEY,
@@ -55,6 +69,16 @@ test("로그인된 상태에서 세션이 끊기면 이전 계정의 캐시만 �
 
   expect(queryClient.getQueryData(ACCOUNT_KEY)).toBeUndefined();
   expect(queryClient.getQueryData(DEVICE_KEY)).toBe("granted");
+});
+
+test("세션이 끊기면 진행 중인 튜토리얼과 기기 진행 기록을 지운다", async () => {
+  const { rerender } = await renderWithStatus("authenticated");
+
+  await rerender({ status: "unauthenticated" });
+
+  expect(resetTutorial).toHaveBeenCalledTimes(1);
+  expect(resetTutorialGate).toHaveBeenCalledTimes(1);
+  expect(clearTutorialStage).toHaveBeenCalledTimes(1);
 });
 
 // 루트 Stack 밖에 그려져 로그인 화면 위에 남는다 — [설정] 같은 보호 화면 버튼은 눌러도 들어가지 못한다.

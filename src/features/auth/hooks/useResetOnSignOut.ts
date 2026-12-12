@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import { clearTutorialStage } from "@/features/tutorial/tutorialStorage";
+import { resetTutorial } from "@/features/tutorial/tutorialStore";
+import { resetTutorialGate } from "@/features/tutorial/useTutorialGate";
 import { clearAccountQueries, queryClient } from "@/lib/queryClient";
 
 import type { AuthGateStatus } from "./useAuthGate";
@@ -18,6 +21,9 @@ export function useResetOnSignOut(status: AuthGateStatus): void {
     ) {
       clearAccountQueries(queryClient);
       hideOnSignOut();
+      resetTutorial();
+      resetTutorialGate();
+      clearTutorialStage();
     }
     previousStatus.current = status;
   }, [status, hideOnSignOut]);

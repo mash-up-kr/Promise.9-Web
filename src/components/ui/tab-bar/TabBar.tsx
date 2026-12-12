@@ -15,6 +15,10 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ROUTES } from "@/constants/routes.constants";
+import {
+  tutorialTargetRef,
+  useTutorialTargetAction,
+} from "@/features/tutorial/tutorialTargets";
 import { usePressedScale } from "@/hooks/usePressedScale";
 import { tv } from "@/lib/tv";
 
@@ -215,9 +219,11 @@ function TabBarItem({
 function PlusButton({ onPress }: { onPress: () => void }) {
   const { isPressed, pressedScaleStyle, handlePressIn, handlePressOut } =
     usePressedScale();
+  useTutorialTargetAction("plus", onPress);
 
   return (
     <Pressable
+      ref={tutorialTargetRef("plus")}
       accessibilityRole="button"
       accessibilityLabel="링크 추가"
       // push 는 연타 시 시트가 중복으로 쌓여 navigate 로 멱등하게 이동한다.
