@@ -75,6 +75,7 @@ import {
   tutorialTargetRef,
   useTutorialTargetAction,
 } from "@/features/tutorial/tutorialTargets";
+import { useTrackClick } from "@/hooks/useTrackClick";
 
 // 시안: 저장 완료·중복 스낵바는 자동 dismiss 를 4초 뒤로 늦춘다(Snackbar 기본 2.5초와 다르다).
 const SAVE_SNACKBAR_DURATION = 4000;
@@ -297,8 +298,11 @@ export function CreateLinkSheet() {
 
 // 튜토리얼 4단계 스포트라이트가 저장 버튼 위치를 잴 수 있게 감싼다.
 function TutorialSaveHeaderButton(props: HeaderButtonProps) {
+  const trackClick = useTrackClick("link.save");
   useTutorialTargetAction("save", () => {
-    if (!props.isDisabled && !props.isPending) props.onPress();
+    if (props.isDisabled || props.isPending) return;
+    trackClick();
+    props.onPress();
   });
 
   return (

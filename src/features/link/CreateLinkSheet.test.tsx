@@ -81,7 +81,10 @@ import {
   resetTutorial,
   startTutorial,
 } from "@/features/tutorial/tutorialStore";
-import { isTutorialCard } from "@/features/tutorial/tutorialTargets";
+import {
+  isTutorialCard,
+  runTutorialTargetAction,
+} from "@/features/tutorial/tutorialTargets";
 
 import { CreateLinkSheet } from "./CreateLinkSheet";
 
@@ -951,6 +954,24 @@ describe("CreateLinkSheet", () => {
       expect(screen.queryByText("링크를 저장했어요")).toBeNull();
       expect(getTutorialState().step).toBe(5);
       expect(writeTutorialStage).toHaveBeenCalledWith(7, "saved");
+    });
+
+    test("화면 읽기로 저장을 실행해도 link.save 클릭을 한 번 수집한다", async () => {
+      await renderSheet();
+      await act(() => runTutorialTargetAction("save"));
+
+      await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
+      const clicks = mockTrackEvent.mock.calls.filter(
+        ([event]) => event.event_name === "component_clicked",
+      );
+      expect(clicks).toEqual([
+        [
+          {
+            event_name: "component_clicked",
+            custom_data: expect.objectContaining({ label: "link.save" }),
+          },
+        ],
+      ]);
     });
 
     test("이미 저장된 링크(409)면 성공으로 보고 목록을 다시 불러와 그 링크 카드로 5단계를 간다", async () => {
