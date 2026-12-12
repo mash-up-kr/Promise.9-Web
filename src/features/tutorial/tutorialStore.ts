@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
 
-import { releaseNoticeSlot } from "@/features/app-notice/noticeSlot";
+import {
+  releaseNoticeSlot,
+  returnNoticeSlot,
+} from "@/features/app-notice/noticeSlot";
 import { showPendingReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { markShareGuidePending } from "@/features/share-guide/shareGuideStorage";
 import { finishAppTutorial } from "./tutorial.api";
@@ -88,7 +91,7 @@ export function finishTutorial() {
 }
 
 export function resetTutorial() {
-  releaseNoticeSlot("tutorial");
+  returnNoticeSlot("tutorial");
   setTutorialCardLinkId(null);
   setState(INITIAL);
 }

@@ -113,3 +113,14 @@ it("완료 기록 전송 실패는 삼킨다", async () => {
 
   expect(getTutorialState().step).toBe(0);
 });
+
+it("로그아웃으로 되돌리면 같은 실행의 새 계정도 튜토리얼 슬롯을 차지할 수 있다", () => {
+  claimNoticeSlot("tutorial");
+  startTutorial({ userId: 1, linkUrl: URL, step: 1 });
+  advanceTutorial(1, 2);
+
+  resetTutorial();
+
+  expect(getNoticeSlotOwner()).toBeNull();
+  expect(claimNoticeSlot("tutorial")).toBe(true);
+});

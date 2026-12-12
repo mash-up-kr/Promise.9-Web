@@ -29,6 +29,11 @@ export function releaseNoticeSlot(kind: NoticeKind): void {
   isReleased = true;
 }
 
+/** 보여 주다 만 안내(로그아웃으로 끊긴 튜토리얼)가 비운다 — 다 본 것이 아니라 같은 실행의 다른 안내를 막지 않는다. */
+export function returnNoticeSlot(kind: NoticeKind): void {
+  if (owner === kind) owner = null;
+}
+
 export function getNoticeSlotOwner(): NoticeKind | null {
   return owner;
 }
