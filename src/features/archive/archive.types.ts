@@ -13,6 +13,7 @@ export interface ArchiveFolder {
   name: string;
   count: number;
   tone: FolderColor;
+  isShared?: boolean;
 }
 
 /** 폴더 상세 링크 정렬 기준 — 더보기 메뉴의 "정렬" 서브메뉴 값. */

@@ -38,16 +38,29 @@ import type { PropsWithChildren } from "react";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
+import {
+  consumeSharedFolderAutoSave,
+  markSharedFolderAutoSave,
+  requestSharedFolderAutoSave,
+  resetSharedFolderAutoSaveForTest,
+} from "@/lib/sharedFolderAutoSave";
 import { AuthGateProvider } from "./AuthGateContext";
 import { AUTH_ERROR_CODE } from "./auth.errors";
 import { type AuthGateStatus, useAuthGate } from "./hooks/useAuthGate";
 
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
+const mockBack = jest.fn();
+const mockCanGoBack = jest.fn(() => true);
 const mockParams = jest.fn<Record<string, string>, []>(() => ({}));
 jest.mock("expo-router", () => ({
   useIsFocused: () => true,
-  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+  useRouter: () => ({
+    replace: mockReplace,
+    push: mockPush,
+    back: mockBack,
+    canGoBack: mockCanGoBack,
+  }),
   useLocalSearchParams: () => mockParams(),
 }));
 
@@ -681,5 +694,154 @@ describe("LoginScreen", () => {
 
     await user.press(screen.getByText("개인정보처리방침"));
     expect(mockPush).toHaveBeenCalledWith("/settings/privacy");
+  });
+
+  describe("공유 폴더에서 저장하려고 들어온 로그인", () => {
+    const loginWithGoogle = async () => {
+      mockSignIn.mockResolvedValue(googleSuccess());
+      mockPost.mockResolvedValue({
+        data: {
+          success: true,
+          data: { accessToken: "atk", refreshToken: "rtk", isNewUser: false },
+        },
+      });
+      await renderScreen();
+      // 로그인 중 버튼 스피너가 계속 돌아 userEvent 는 끝나지 않는다 — 위 로그인 테스트들처럼 fireEvent 로 누른다.
+      await fireEvent.press(
+        screen.getByRole("button", { name: "Google로 계속하기" }),
+      );
+    };
+
+    const SAVE_AGAIN_MESSAGE =
+      "로그인했어요. 폴더 저장하기를 눌러 저장해 주세요.";
+
+    beforeEach(() => {
+      mockBack.mockClear();
+      mockCanGoBack.mockReturnValue(true);
+      resetSharedFolderAutoSaveForTest();
+    });
+
+    test("로그인하면 들어온 공유 폴더로 돌아가고, 돌아간 화면이 한 번만 저장하게 표시한다", async () => {
+      requestSharedFolderAutoSave("abc_-1");
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc_-1" });
+
+      await loginWithGoogle();
+
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(mockReplace).not.toHaveBeenCalled();
+      expect(consumeSharedFolderAutoSave("abc_-1")).toBe(true);
+      expect(consumeSharedFolderAutoSave("abc_-1")).toBe(false);
+    });
+
+    test("돌아갈 화면이 없으면 로그인 뒤 공유 폴더를 연다", async () => {
+      requestSharedFolderAutoSave("abc");
+      mockCanGoBack.mockReturnValue(false);
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
+
+      await loginWithGoogle();
+
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith({
+          pathname: "/shared/[token]",
+          params: { token: "abc" },
+        }),
+      );
+      expect(consumeSharedFolderAutoSave("abc")).toBe(true);
+    });
+
+    test("저장을 누르지 않고 로그인 주소로만 들어오면 공유 폴더로 가되 저장하지 않는다", async () => {
+      mockCanGoBack.mockReturnValue(false);
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
+
+      await loginWithGoogle();
+
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith({
+          pathname: "/shared/[token]",
+          params: { token: "abc" },
+        }),
+      );
+      expect(consumeSharedFolderAutoSave("abc")).toBe(false);
+      expect(await screen.findByText(SAVE_AGAIN_MESSAGE)).toBeOnTheScreen();
+    });
+
+    test("저장을 누르고 들어왔으면 다시 누르라는 안내를 띄우지 않는다", async () => {
+      requestSharedFolderAutoSave("abc");
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
+
+      await loginWithGoogle();
+
+      await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText(SAVE_AGAIN_MESSAGE)).toBeNull();
+    });
+
+    test("공유 폴더 밖에서 로그인하면 남아 있던 저장 요청을 지운다", async () => {
+      requestSharedFolderAutoSave("abc");
+      mockParams.mockReturnValue({});
+
+      await loginWithGoogle();
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
+      markSharedFolderAutoSave("abc");
+      expect(consumeSharedFolderAutoSave("abc")).toBe(false);
+    });
+
+    test("토큰이 형식에 맞지 않으면 저장 표시 없이 홈으로 간다", async () => {
+      mockParams.mockReturnValue({
+        next: "shared-folder",
+        token: "../settings",
+      });
+
+      await loginWithGoogle();
+
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
+      expect(consumeSharedFolderAutoSave("../settings")).toBe(false);
+    });
+
+    test("좌상단 닫기로 저장하지 않고 공유 폴더로 돌아간다", async () => {
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
+      await renderScreen("unauthenticated");
+
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "닫기" }));
+
+      expect(mockBack).toHaveBeenCalledTimes(1);
+      expect(consumeSharedFolderAutoSave("abc")).toBe(false);
+    });
+
+    test("닫으면 저장 요청도 지운다", async () => {
+      requestSharedFolderAutoSave("abc");
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
+      await renderScreen("unauthenticated");
+
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "닫기" }));
+
+      markSharedFolderAutoSave("abc");
+      expect(consumeSharedFolderAutoSave("abc")).toBe(false);
+    });
+
+    test("돌아갈 화면이 없으면 닫기가 공유 폴더를 연다", async () => {
+      mockCanGoBack.mockReturnValue(false);
+      mockParams.mockReturnValue({ next: "shared-folder", token: "abc" });
+      await renderScreen("unauthenticated");
+
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "닫기" }));
+
+      expect(mockReplace).toHaveBeenCalledWith({
+        pathname: "/shared/[token]",
+        params: { token: "abc" },
+      });
+    });
+
+    test("공유 폴더에서 오지 않았으면 닫기가 없다", async () => {
+      await renderScreen("unauthenticated");
+
+      expect(screen.queryByRole("button", { name: "닫기" })).toBeNull();
+    });
   });
 });
