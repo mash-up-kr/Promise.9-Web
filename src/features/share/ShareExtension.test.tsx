@@ -456,6 +456,37 @@ test("폴더 이름이 중복이면 안내 문구를 보여준다", async () => 
   ).toBeOnTheScreen();
 });
 
+test("폴더 개수 한도를 넘으면 한도를 안내한다", async () => {
+  const { ApiError } = jest.requireActual("@shared/api/errors");
+  mockPost.mockRejectedValue(
+    new ApiError({
+      status: 409,
+      data: {
+        success: false,
+        error: {
+          code: 409,
+          errorCode: 920005,
+          message: "폴더는 최대 30개까지 생성할 수 있습니다.",
+          timestamp: "",
+        },
+      },
+    } as never),
+  );
+  await render(<ShareExtension url="https://toss.tech/a" />);
+  const user = userEvent.setup();
+
+  await user.press(await screen.findByLabelText("폴더 추가"));
+  await user.type(
+    screen.getByPlaceholderText("폴더 이름을 입력해주세요"),
+    "디자인",
+  );
+  await user.press(screen.getAllByText("저장").at(-1) as never);
+
+  expect(
+    await screen.findByText("폴더는 30개까지 만들 수 있어요"),
+  ).toBeOnTheScreen();
+});
+
 test("리마인드는 기본 Off — reminderAt 없이(null) 저장된다", async () => {
   mockPost.mockResolvedValue({ data: { success: true, data: { linkId: 1 } } });
   await render(<ShareExtension url="https://toss.tech/a" />);

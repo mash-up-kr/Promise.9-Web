@@ -1,3 +1,4 @@
+import { isFolderLimitError } from "@shared/entities/folder/folder.errors";
 import { useCreateFolderMutation } from "@shared/entities/folder/folder.queries";
 import { DEFAULT_FOLDER_COLOR } from "@shared/folder/folder.constants";
 import { useState } from "react";
@@ -12,7 +13,7 @@ export interface FolderCreateModalProps {
 // RN Modal 로 감싼다. 생성한 폴더의 선택은 FolderChipList 의 목록 재조회가 맡는다.
 export function FolderCreateModal({ onClose }: FolderCreateModalProps) {
   const { mutateAsync } = useCreateFolderMutation();
-  const [hasFailed, setHasFailed] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   return (
     <Modal
@@ -27,10 +28,14 @@ export function FolderCreateModal({ onClose }: FolderCreateModalProps) {
         defaultValues={{ folderName: "", color: DEFAULT_FOLDER_COLOR }}
         onSubmit={(values) => mutateAsync(values)}
         onClose={onClose}
-        onError={() => setHasFailed(true)}
-        errorMessage={
-          hasFailed ? "폴더를 만들지 못했어요. 다시 시도해주세요" : null
+        onError={(error) =>
+          setErrorMessage(
+            isFolderLimitError(error)
+              ? "폴더는 30개까지 만들 수 있어요"
+              : "폴더를 만들지 못했어요. 다시 시도해주세요",
+          )
         }
+        errorMessage={errorMessage}
       />
     </Modal>
   );

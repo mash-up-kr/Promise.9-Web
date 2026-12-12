@@ -176,6 +176,18 @@ describe('FolderFormSheet mode="create"', () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
+  test("폴더 개수 한도를 넘으면 한도를 안내한다", async () => {
+    mockPost.mockRejectedValue(conflictError(FOLDER_ERROR_CODE.LIMIT_EXCEEDED));
+    await renderSheet("create");
+    await typeName("디자인");
+    await fireEvent.press(screen.getByLabelText("저장"));
+
+    expect(
+      await screen.findByText("폴더는 30개까지 만들 수 있어요"),
+    ).toBeOnTheScreen();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
   test("취소하면 시트를 닫는다", async () => {
     await renderSheet("create");
     await fireEvent.press(screen.getByText("취소"));
