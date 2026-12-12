@@ -474,11 +474,12 @@ function GuestSaveGuide({ onClose, onLogin, onDownload }: GuestSaveGuideProps) {
     onClose,
     illustration: <Illustration name="save-guide-folder" size={160} />,
     title: "공유받은 폴더를 앱에서 확인해 보세요",
+    description: "앱에서 더 편하게 확인해 보세요.",
   };
 
   if (!isMobileWeb) {
     return (
-      <GuideModal {...content} description="앱에서 더 편하게 확인해 보세요.">
+      <GuideModal {...content}>
         <ActionButton variant="assistive" onPress={onLogin}>
           로그인
         </ActionButton>
@@ -487,12 +488,7 @@ function GuestSaveGuide({ onClose, onLogin, onDownload }: GuestSaveGuideProps) {
   }
 
   return (
-    <GuideSheet
-      {...content}
-      description={
-        "앱에서 더 편하게 확인해 보세요.\n앱을 설치한 뒤 이 링크를 다시 열어 주세요."
-      }
-    >
+    <GuideSheet {...content}>
       <ActionButton onPress={onDownload}>앱 다운로드</ActionButton>
       <ActionButton variant="assistive" onPress={onLogin}>
         로그인
