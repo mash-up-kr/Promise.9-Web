@@ -18,6 +18,17 @@ describe("FolderItem", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  // 시안 archive / folder-list / shared — 공유 중인 폴더는 개수 왼쪽에 공유 아이콘.
+  test("공유 중이면 공유 아이콘을 보여준다", async () => {
+    await render(<FolderItem name="AI" count={12} tone="blue" isShared />);
+    expect(screen.getByLabelText("공유 중")).toBeOnTheScreen();
+  });
+
+  test("공유 중이 아니면 공유 아이콘이 없다", async () => {
+    await render(<FolderItem name="AI" count={12} tone="blue" />);
+    expect(screen.queryByLabelText("공유 중")).toBeNull();
+  });
+
   // 행 배경(gray-800)과 기본 블록 색이 같아 스켈레톤이 보이지 않았다.
   test("개수를 아직 모르면 리스트용 스켈레톤을 보여준다", async () => {
     await render(<FolderItem name="AI" tone="blue" />);

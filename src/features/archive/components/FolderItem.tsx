@@ -3,7 +3,7 @@ import { MoreButton } from "@promise9/ui/more-button/MoreButton";
 import { Skeleton } from "@promise9/ui/skeleton/Skeleton";
 import { Text } from "@promise9/ui/text/Text";
 import type { FolderColor } from "@shared/types/link.types";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight, Share } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -17,6 +17,7 @@ export interface FolderItemProps {
   /** 링크 수. 아직 모르면(로딩 중) 생략하고, 그 자리엔 스켈레톤을 보여준다. */
   count?: number;
   tone?: FolderColor;
+  isShared?: boolean;
   onPress?: () => void;
   /** 내 폴더에서 컨텍스트 메뉴(편집·삭제)를 여는 롱프레스. 기본 폴더에는 없다. */
   onLongPress?: () => void;
@@ -31,6 +32,7 @@ export function FolderItem({
   name,
   count,
   tone = "gray",
+  isShared = false,
   onPress,
   onLongPress,
   onMorePress,
@@ -72,6 +74,15 @@ export function FolderItem({
           />
         ) : null}
         <View pointerEvents="none" className="flex-row items-center gap-1">
+          {isShared ? (
+            <View accessible accessibilityLabel="공유 중">
+              <Icon
+                iconNode={Share}
+                size={16}
+                className="text-icon-assistive"
+              />
+            </View>
+          ) : null}
           {count === undefined ? (
             <Skeleton
               testID="folder-count-skeleton"

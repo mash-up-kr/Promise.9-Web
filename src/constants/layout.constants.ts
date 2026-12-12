@@ -5,3 +5,6 @@
  * 가장자리에 맞추려면 같은 값이 필요하다. 두 곳이 어긋나면 위치 보정이 조용히 깨진다.
  */
 export const CONTENT_MAX_WIDTH = 768;
+
+/** 웹에서 이 폭 이하면 모바일 웹으로 본다(시안: 데스크톱 = 웹 > 800). */
+export const MOBILE_WEB_MAX_WIDTH = 800;

@@ -11,6 +11,8 @@ export const FOLDER_ERROR_CODE = {
   DUPLICATE_NAME: 920002,
   /** PUT /folders/order 에 넘긴 목록이 현재 폴더 전체와 다를 때(누락·미소유·중복). */
   ORDER_MISMATCH: 920003,
+  /** 사용자당 폴더 개수 한도(30개)를 넘겨 만들려 할 때. */
+  LIMIT_EXCEEDED: 920005,
 } as const;
 
 /**
@@ -23,6 +25,14 @@ export function isDuplicateFolderNameError(error: unknown): boolean {
   return (
     isApiError(error) &&
     error.payload?.error.errorCode === FOLDER_ERROR_CODE.DUPLICATE_NAME
+  );
+}
+
+/** 폴더 개수 한도를 넘겨 생성에 실패했는지 판별한다. */
+export function isFolderLimitError(error: unknown): boolean {
+  return (
+    isApiError(error) &&
+    error.payload?.error.errorCode === FOLDER_ERROR_CODE.LIMIT_EXCEEDED
   );
 }
 

@@ -1,3 +1,4 @@
+import { isFolderLimitError } from "@shared/entities/folder/folder.errors";
 import {
   useCreateFolderMutation,
   useUpdateFolderMutation,
@@ -43,8 +44,12 @@ function CreateFolderForm() {
       defaultValues={{ folderName: "", color: DEFAULT_FOLDER_COLOR }}
       onSubmit={(values) => mutateAsync(values)}
       onClose={() => router.back()}
-      onError={() =>
-        show({ message: "폴더를 만들지 못했어요. 다시 시도해주세요." })
+      onError={(error) =>
+        show({
+          message: isFolderLimitError(error)
+            ? "폴더는 30개까지 만들 수 있어요"
+            : "폴더를 만들지 못했어요. 다시 시도해주세요.",
+        })
       }
     />
   );

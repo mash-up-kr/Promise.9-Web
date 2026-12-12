@@ -18,18 +18,19 @@ vi.mock("@shared/api/client", () => ({
   },
 }));
 
-const duplicateNameError = new ApiError({
-  status: 409,
-  data: {
-    success: false,
-    error: {
-      code: 409,
-      errorCode: FOLDER_ERROR_CODE.DUPLICATE_NAME,
-      message: "이미 존재하는 폴더 이름입니다.",
-      timestamp: "2026-07-26T00:00:00.000Z",
+const conflictError = (errorCode: number) =>
+  new ApiError({
+    status: 409,
+    data: {
+      success: false,
+      error: {
+        code: 409,
+        errorCode,
+        message: "요청을 처리하지 못했습니다.",
+        timestamp: "2026-07-26T00:00:00.000Z",
+      },
     },
-  },
-} as unknown as AxiosResponse);
+  } as unknown as AxiosResponse);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -82,7 +83,7 @@ describe("NewFolderScreen", () => {
   });
 
   it("이름이 중복이면 그 사유를 알려준다", async () => {
-    post.mockRejectedValue(duplicateNameError);
+    post.mockRejectedValue(conflictError(FOLDER_ERROR_CODE.DUPLICATE_NAME));
     const user = userEvent.setup();
 
     renderPanel(<NewFolderScreen onCancel={vi.fn()} onCreated={vi.fn()} />);
@@ -95,6 +96,23 @@ describe("NewFolderScreen", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "이미 있는 폴더 이름이에요",
+    );
+  });
+
+  it("폴더 개수 한도를 넘으면 한도를 알려준다", async () => {
+    post.mockRejectedValue(conflictError(FOLDER_ERROR_CODE.LIMIT_EXCEEDED));
+    const user = userEvent.setup();
+
+    renderPanel(<NewFolderScreen onCancel={vi.fn()} onCreated={vi.fn()} />);
+
+    await user.type(
+      screen.getByPlaceholderText("폴더 이름을 입력해주세요"),
+      "디자인",
+    );
+    await user.click(screen.getByRole("button", { name: "저장" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "폴더는 30개까지 만들 수 있어요",
     );
   });
 });

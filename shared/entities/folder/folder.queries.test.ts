@@ -59,6 +59,24 @@ describe("folderListResponseSchema", () => {
     );
   });
 
+  it("공유 여부(isShared·sharedAt)를 그대로 남긴다", () => {
+    const shared = {
+      ...validResponse,
+      folders: [
+        {
+          ...validResponse.folders[0],
+          isShared: true,
+          sharedAt: "2026-12-01T00:00:00.000Z",
+        },
+      ],
+    };
+
+    expect(folderListResponseSchema.parse(shared).folders[0]).toMatchObject({
+      isShared: true,
+      sharedAt: "2026-12-01T00:00:00.000Z",
+    });
+  });
+
   it("폴더가 없는 응답을 통과시킨다", () => {
     expect(
       folderListResponseSchema.safeParse({ ...validResponse, folders: [] })
@@ -394,5 +412,21 @@ describe("폴더 상세·공유", () => {
     expect(
       queryClient.getQueryData(folderQueries.detail("3").queryKey)?.shareToken,
     ).toBeNull();
+  });
+
+  // 보관함 목록 행의 공유 아이콘이 바로 바뀌어야 한다.
+  it.each<[string, () => { mutateAsync: (folderId: string) => unknown }]>([
+    ["켜면", useShareFolderMutation],
+    ["끄면", useUnshareFolderMutation],
+  ])("공유를 %s 폴더 목록 캐시를 버린다", async (_label, useMutationHook) => {
+    const queryClient = createQueryClient();
+    const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+    const result = await renderMutation(useMutationHook, queryClient);
+
+    await result.current.mutateAsync("3");
+
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: folderQueries.keys.list(),
+    });
   });
 });

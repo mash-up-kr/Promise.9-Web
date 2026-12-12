@@ -12,6 +12,7 @@ const folder = (id: string): ArchiveFolder => ({
   name: `폴더 ${id}`,
   count: 0,
   tone: "blue",
+  isShared: false,
 });
 
 describe("applyFolderOrder", () => {
@@ -75,6 +76,7 @@ describe("toArchiveFolderData", () => {
         color: "#61a8ef",
         linkCount: 5,
         lastSavedAt: null,
+        isShared: true,
       },
       {
         folderId: 7,
@@ -96,10 +98,10 @@ describe("toArchiveFolderData", () => {
     });
   });
 
-  test("사용자 폴더의 hex color 를 tone 으로 변환하고 기본색은 gray 로 폴백한다", () => {
+  test("사용자 폴더의 hex color 를 tone 으로 변환하고(기본색은 gray) 공유 여부를 옮긴다", () => {
     expect(toArchiveFolderData(response).myFolders).toEqual([
-      { id: "3", name: "디자인", count: 5, tone: "blue" },
-      { id: "7", name: "기타", count: 0, tone: "gray" },
+      { id: "3", name: "디자인", count: 5, tone: "blue", isShared: true },
+      { id: "7", name: "기타", count: 0, tone: "gray", isShared: false },
     ]);
   });
 });

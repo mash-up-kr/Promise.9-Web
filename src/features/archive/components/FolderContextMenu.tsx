@@ -64,6 +64,7 @@ export function FolderContextMenu({
           name={folder.name}
           count={folder.count}
           tone={folder.tone}
+          isShared={folder.isShared}
           onPress={onOpenFolder}
           // 웹은 hover 로 뜨는 "..." 클릭, 모바일은 롱프레스 (Figma archive / context-menu).
           onLongPress={isWeb ? undefined : open}

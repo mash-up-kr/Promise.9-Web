@@ -1,15 +1,26 @@
 import type { Href } from "expo-router";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { X } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
+import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import { isWeb } from "@/constants/platform.constants";
 import {
   LEGAL_ROUTES,
   ROUTES,
   SHARE_LOGIN_NEXT_CREATE_LINK,
+  sharedFolderHref,
 } from "@/constants/routes.constants";
+import {
+  isShareToken,
+  SHARE_LOGIN_NEXT_SHARED_FOLDER,
+} from "@/constants/sharedFolderRoutes.constants";
+import {
+  cancelSharedFolderAutoSaveRequest,
+  markSharedFolderAutoSave,
+} from "@/lib/sharedFolderAutoSave";
 import { useAuthGateContext } from "./AuthGateContext";
 import { useSocialLoginMutation } from "./api/auth.queries";
 import { SOCIAL_PROVIDERS, type SocialProvider } from "./auth.constants";
@@ -20,12 +31,15 @@ import {
 } from "./auth.errors";
 import { AgreementText } from "./components/AgreementText";
 import { ExtensionConnect } from "./components/ExtensionConnect";
+import { InAppBrowserLoginSheet } from "./components/InAppBrowserLoginSheet";
 import { LoginGraphic } from "./components/LoginGraphic";
 import { TrackedSocialLoginButton } from "./components/TrackedSocialLoginButton";
 import { canConnectExtension, isExtensionReturn } from "./extensionHandoff";
 import { useSocialAuth } from "./hooks/useSocialAuth";
+import { isGoogleBlockedInAppBrowser } from "./inAppBrowser";
 
 const LOGIN_FAILED_MESSAGE = "로그인에 실패했어요. 다시 시도해주세요.";
+const SAVE_AGAIN_MESSAGE = "로그인했어요. 폴더 저장하기를 눌러 저장해 주세요.";
 
 // 서버 검증 실패는 원인이 달라도 대부분 같은 문구다 — 사용자가 스스로 고칠 수 있는 경우만 구분해 안내한다.
 function toLoginErrorMessage(error: unknown): string {
@@ -43,16 +57,22 @@ export function LoginScreen() {
   // 크롬 익스텐션이 열었으면 `?return=extension` 이 붙어 온다 — 로그인 결과를 익스텐션에도 넘긴다.
   // 다만 받을 익스텐션이 없는 환경(확장 ID 미설정·크롬 아님)이면 인계를 건너뛰고 평범한 웹
   // 로그인으로 진행한다 — 성공할 수 없는 연결 화면에 세우면 로그인만 하고 갇힌다.
-  // 공유 익스텐션 인계는 `next`(화이트리스트 키)와 공유 URL(`share`)로 들어온다.
+  // 공유 익스텐션 인계는 `next`(화이트리스트 키)와 공유 URL(`share`)로, 공유 폴더 저장은 `next` 와 `token` 으로 들어온다.
   const {
     return: returnTo,
     next,
     share,
+    token,
   } = useLocalSearchParams<{
     return?: string;
     next?: string;
     share?: string;
+    token?: string;
   }>();
+  const sharedFolderToken =
+    next === SHARE_LOGIN_NEXT_SHARED_FOLDER && isShareToken(token)
+      ? token
+      : null;
   const isExtensionConnect =
     isExtensionReturn(returnTo) && canConnectExtension();
   // 익스텐션이 연 탭이면 기존 로그인 여부부터 본다 — 있으면 소셜 로그인 없이 바로 연결한다.
@@ -70,13 +90,32 @@ export function LoginScreen() {
   useEffect(() => {
     if (!hasLoginSucceeded || authStatus !== "authenticated") return;
     setHasLoginSucceeded(false);
+    if (sharedFolderToken) {
+      if (!markSharedFolderAutoSave(sharedFolderToken)) {
+        show({ message: SAVE_AGAIN_MESSAGE });
+      }
+      // 공유 폴더에서 들어왔으면 그 화면으로 돌아간다 — 같은 화면이 두 겹 쌓이지 않게.
+      if (router.canGoBack()) router.back();
+      else router.replace(sharedFolderHref(sharedFolderToken));
+      return;
+    }
+    cancelSharedFolderAutoSaveRequest();
     router.replace(resolveLoginDestination(next, share));
-  }, [hasLoginSucceeded, authStatus, next, share, router]);
+  }, [
+    hasLoginSucceeded,
+    authStatus,
+    next,
+    share,
+    sharedFolderToken,
+    router,
+    show,
+  ]);
   // 방금 로그인에 성공한 익스텐션 탭 — authStatus 는 마운트 시점 값이라 따로 기억한다.
   const [connectAfterLogin, setConnectAfterLogin] = useState(false);
   // 저장된 리프레시 토큰이 서버에서 이미 폐기된 경우. authStatus 는 토큰의 존재만 보므로
   // 연결을 시도해봐야 알 수 있고, 알고 나면 소셜 로그인으로 되돌려야 한다.
   const [isSessionExpired, setIsSessionExpired] = useState(false);
+  const [isInAppGuideOpen, setIsInAppGuideOpen] = useState(false);
 
   const handleSessionExpired = useCallback(() => {
     setIsSessionExpired(true);
@@ -84,6 +123,14 @@ export function LoginScreen() {
   }, []);
 
   const handleSocialLogin = async (provider: SocialProvider) => {
+    if (
+      provider === "google" &&
+      isWeb &&
+      isGoogleBlockedInAppBrowser(navigator.userAgent)
+    ) {
+      setIsInAppGuideOpen(true);
+      return;
+    }
     setPendingProvider(provider);
 
     let idToken: string;
@@ -179,7 +226,35 @@ export function LoginScreen() {
           onOpenLegal={(kind) => router.push(LEGAL_ROUTES[kind])}
         />
       </View>
+      {sharedFolderToken && (
+        <BackToSharedFolderButton shareToken={sharedFolderToken} />
+      )}
+      {isInAppGuideOpen && (
+        <InAppBrowserLoginSheet onClose={() => setIsInAppGuideOpen(false)} />
+      )}
     </View>
+  );
+}
+
+// 시안 login / from-shared-folder: 상태 바 아래 10.
+const CLOSE_BUTTON_TOP = 10;
+
+// 정책 3-⑥: 닫으면 저장하지 않고 공유 폴더로 돌아간다.
+function BackToSharedFolderButton({ shareToken }: { shareToken: string }) {
+  const router = useRouter();
+  const { top } = useSafeAreaInsets();
+
+  return (
+    <IconButton
+      iconNode={X}
+      accessibilityLabel="닫기"
+      onPress={() => {
+        cancelSharedFolderAutoSaveRequest();
+        if (router.canGoBack()) router.back();
+        else router.replace(sharedFolderHref(shareToken));
+      }}
+      style={{ position: "absolute", left: 20, top: top + CLOSE_BUTTON_TOP }}
+    />
   );
 }
 

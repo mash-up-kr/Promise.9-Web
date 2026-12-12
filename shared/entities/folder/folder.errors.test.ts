@@ -5,6 +5,7 @@ import type { AxiosResponse } from "axios";
 import {
   FOLDER_ERROR_CODE,
   isDuplicateFolderNameError,
+  isFolderLimitError,
   isFolderOrderMismatchError,
 } from "./folder.errors";
 
@@ -38,6 +39,24 @@ describe("isDuplicateFolderNameError", () => {
 
   it("API 에러가 아니면 판별하지 않는다", () => {
     expect(isDuplicateFolderNameError(new Error("network"))).toBe(false);
+  });
+});
+
+describe("isFolderLimitError", () => {
+  it("폴더 개수 한도 초과 errorCode 를 판별한다", () => {
+    expect(
+      isFolderLimitError(apiError(409, FOLDER_ERROR_CODE.LIMIT_EXCEEDED)),
+    ).toBe(true);
+  });
+
+  it("한도 초과가 아닌 409 는 판별하지 않는다", () => {
+    expect(
+      isFolderLimitError(apiError(409, FOLDER_ERROR_CODE.DUPLICATE_NAME)),
+    ).toBe(false);
+  });
+
+  it("API 에러가 아니면 판별하지 않는다", () => {
+    expect(isFolderLimitError(new Error("network"))).toBe(false);
   });
 });
 

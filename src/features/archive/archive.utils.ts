@@ -74,6 +74,7 @@ export function toArchiveFolderData(
     name: folder.folderName,
     count: folder.linkCount,
     tone: hexToFolderTone(folder.color),
+    isShared: folder.isShared === true,
   }));
 
   return { systemFolderCounts, myFolders };

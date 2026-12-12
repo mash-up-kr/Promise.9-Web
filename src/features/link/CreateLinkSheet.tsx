@@ -7,10 +7,14 @@ import {
   getDuplicateLinkId,
   isAlreadySavedLinkError,
 } from "@shared/entities/link/link.errors";
-import { useCreateLinkMutation } from "@shared/entities/link/link.queries";
+import {
+  linkQueries,
+  useCreateLinkMutation,
+} from "@shared/entities/link/link.queries";
+import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 import {
   type Control,
   Controller,
@@ -20,7 +24,10 @@ import {
 } from "react-hook-form";
 import { Keyboard, View } from "react-native";
 import { useAnalytics } from "@/components/analytics/AnalyticsContext";
-import { BottomSheetHeader } from "@/components/ui/bottom-sheet/BottomSheetHeader";
+import {
+  BottomSheetHeader,
+  type HeaderButtonProps,
+} from "@/components/ui/bottom-sheet/BottomSheetHeader";
 import { useSheetDismiss } from "@/components/ui/bottom-sheet/useSheetDismiss";
 import { SheetScreen } from "@/components/ui/sheet-screen/SheetScreen";
 import { useSheetRouteNavigation } from "@/components/ui/sheet-screen/useSheetRouteNavigation";
@@ -57,12 +64,25 @@ import {
 } from "@/features/reminder-prompt/reminderDeliveryWarning";
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { markShareGuidePending } from "@/features/share-guide/shareGuideStorage";
+import { TutorialOverlay } from "@/features/tutorial/components/TutorialOverlay";
+import { TutorialReminderSection } from "@/features/tutorial/components/TutorialReminderSection";
+import {
+  advanceTutorial,
+  getTutorialState,
+  markTutorialSaved,
+} from "@/features/tutorial/tutorialStore";
+import {
+  tutorialTargetRef,
+  useTutorialTargetAction,
+} from "@/features/tutorial/tutorialTargets";
+import { useTrackClick } from "@/hooks/useTrackClick";
 
 // 시안: 저장 완료·중복 스낵바는 자동 dismiss 를 4초 뒤로 늦춘다(Snackbar 기본 2.5초와 다르다).
 const SAVE_SNACKBAR_DURATION = 4000;
 
 export function CreateLinkSheet() {
   const analytics = useAnalytics();
+  const queryClient = useQueryClient();
   const router = useRouter();
   const { closeSheet, navigateFromSheet } = useSheetRouteNavigation();
   const { show } = useSnackbar();
@@ -71,9 +91,13 @@ export function CreateLinkSheet() {
     Keyboard.dismiss();
     show(options);
   };
+  // 튜토리얼 1단계의 + 로 열렸으면 연습용 링크를 채운 튜토리얼 시트다.
   // 공유 익스텐션에서 로그인 인계로 들어오면 URL 을 이미 알고 있다 — 필드·프리뷰를 채워 시작한다.
   const { share } = useLocalSearchParams<{ share?: string }>();
-  const initialUrl = decodeSharedUrl(share) ?? "";
+  const [isTutorial] = useState(() => getTutorialState().step === 1 && !share);
+  const initialUrl = isTutorial
+    ? getTutorialState().linkUrl
+    : (decodeSharedUrl(share) ?? "");
   const parsedInitialUrl = linkUrlSchema.safeParse(initialUrl);
   const { control, handleSubmit, setValue } = useForm<CreateLinkForm>({
     resolver: zodResolver(createLinkSchema),
@@ -91,7 +115,9 @@ export function CreateLinkSheet() {
       analytics.trackEvent(
         {
           event_name: ANALYTICS_EVENTS.LINK_SAVED,
-          custom_data: { entry_point: "create_link_sheet" },
+          custom_data: {
+            entry_point: isTutorial ? "onboarding" : "create_link_sheet",
+          },
         },
         { flushSoon: true },
       );
@@ -101,6 +127,13 @@ export function CreateLinkSheet() {
   // useWatch 는 구독 컴포넌트 자체 상태로 리렌더를 트리거해 컴파일러와 안전하다.
   const url = useWatch({ control, name: "url" });
   const isSaving = createLinkMutation.isPending;
+
+  useEffect(
+    function enterTutorialSheetStep() {
+      if (isTutorial) advanceTutorial(1, 2);
+    },
+    [isTutorial],
+  );
 
   // dismiss 는 gorhom 컨텍스트 안(헤더)에서만 얻을 수 있어 헤더가 이 핸들러에 주입한다.
   const save = (dismiss: () => void) =>
@@ -130,7 +163,9 @@ export function CreateLinkSheet() {
             dismiss();
             if (values.reminder) requestReminderPrompt();
             // 저장을 끝낸 직후가 후기를 물어볼 유일한 자연스러운 시점이다 — 조건은 그쪽이 판단한다.
-            requestReviewAfterSave();
+            // 튜토리얼 저장은 후기 요청 횟수에서 뺀다.
+            if (isTutorial) markTutorialSaved(created.linkId);
+            else requestReviewAfterSave();
             markShareGuidePending();
             (values.reminder
               ? checkReminderDelivery()
@@ -138,6 +173,8 @@ export function CreateLinkSheet() {
             ).then((status) => {
               // 곧 뜰 알림 안내 시트의 버튼을 가리지 않게 저장 스낵바를 생략한다.
               if (status === "promptComing") return;
+              // 튜토리얼은 5단계 말풍선과 겹치는 완료 스낵바 대신 알림이 닿지 않는다는 경고만 띄운다.
+              if (isTutorial && status !== "undeliverable") return;
               show({
                 ...(status === "undeliverable"
                   ? snackbarPresets.notificationsOff(
@@ -152,6 +189,15 @@ export function CreateLinkSheet() {
             });
           },
           onError: (error) => {
+            // 연습용 링크를 이미 저장한 계정(응답 유실 뒤 재시도 등)은 저장된 것으로 보고 이어 간다.
+            if (isTutorial && isAlreadySavedLinkError(error)) {
+              dismiss();
+              queryClient.invalidateQueries({
+                queryKey: linkQueries.keys.lists(),
+              });
+              markTutorialSaved(getDuplicateLinkId(error));
+              return;
+            }
             if (isAlreadySavedLinkError(error)) {
               // 409 가 담아준 기존 linkId 로 '보기'를 연결한다(서버 PR #109). 없으면(구버전) 문구만.
               const duplicateLinkId = getDuplicateLinkId(error);
@@ -177,13 +223,18 @@ export function CreateLinkSheet() {
       );
     })();
 
-  return (
+  const ReminderInput = isTutorial ? TutorialReminderSection : ReminderSection;
+
+  const sheet = (
     <SheetScreen
       onClose={closeSheet}
-      backdropPressBehavior={isSaving ? "none" : "close"}
-      isLocked={isSaving}
+      backdropPressBehavior={isSaving || isTutorial ? "none" : "close"}
+      isLocked={isSaving || isTutorial}
       header={
         <CreateLinkSheetHeader
+          ConfirmButton={
+            isTutorial ? TutorialSaveHeaderButton : LinkSaveHeaderButton
+          }
           isConfirmDisabled={url.trim().length === 0}
           isConfirmPending={isSaving}
           onSave={save}
@@ -213,7 +264,7 @@ export function CreateLinkSheet() {
           control={control}
           name="reminder"
           render={({ field }) => (
-            <ReminderSection value={field.value} onChange={field.onChange} />
+            <ReminderInput value={field.value} onChange={field.onChange} />
           )}
         />
         <Controller
@@ -226,9 +277,43 @@ export function CreateLinkSheet() {
       </View>
     </SheetScreen>
   );
+
+  return (
+    <>
+      {isTutorial ? (
+        // 튜토리얼 중엔 화면 읽기가 시트 뒤 요소를 실행하지 못하게 숨긴다(iOS 는 오버레이의 accessibilityViewIsModal).
+        <View
+          className="flex-1"
+          importantForAccessibility="no-hide-descendants"
+        >
+          {sheet}
+        </View>
+      ) : (
+        sheet
+      )}
+      {isTutorial && <TutorialOverlay scope="sheet" onSkip={closeSheet} />}
+    </>
+  );
+}
+
+// 튜토리얼 4단계 스포트라이트가 저장 버튼 위치를 잴 수 있게 감싼다.
+function TutorialSaveHeaderButton(props: HeaderButtonProps) {
+  const trackClick = useTrackClick("link.save");
+  useTutorialTargetAction("save", () => {
+    if (props.isDisabled || props.isPending) return;
+    trackClick();
+    props.onPress();
+  });
+
+  return (
+    <View ref={tutorialTargetRef("save")} collapsable={false}>
+      <LinkSaveHeaderButton {...props} />
+    </View>
+  );
 }
 
 interface CreateLinkSheetHeaderProps {
+  ConfirmButton: ComponentType<HeaderButtonProps>;
   isConfirmDisabled: boolean;
   isConfirmPending: boolean;
   onSave: (dismiss: () => void) => void;
@@ -237,6 +322,7 @@ interface CreateLinkSheetHeaderProps {
 // header prop 을 통해 렌더되지만 SheetShell 이 gorhom BottomSheet 안에 그리므로
 // useSheetDismiss 를 여기서 얻어 취소·저장 핸들러에 연결할 수 있다.
 function CreateLinkSheetHeader({
+  ConfirmButton,
   isConfirmDisabled,
   isConfirmPending,
   onSave,
@@ -250,7 +336,7 @@ function CreateLinkSheetHeader({
     >
       <BottomSheetHeader
         title="링크 저장"
-        ConfirmButton={LinkSaveHeaderButton}
+        ConfirmButton={ConfirmButton}
         onCancel={dismiss}
         onConfirm={() => onSave(dismiss)}
         isConfirmDisabled={isConfirmDisabled}

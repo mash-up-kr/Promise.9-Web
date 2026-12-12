@@ -3,6 +3,7 @@ import {
   getNoticeSlotOwner,
   releaseNoticeSlot,
   resetNoticeSlotForTest,
+  returnNoticeSlot,
 } from "./noticeSlot";
 
 beforeEach(resetNoticeSlotForTest);
@@ -62,5 +63,29 @@ describe("noticeSlot", () => {
     resetNoticeSlotForTest();
     expect(getNoticeSlotOwner()).toBeNull();
     expect(claimNoticeSlot("review")).toBe(true);
+  });
+
+  it("보여 주다 만 안내가 돌려준 슬롯은 같은 실행에서 다른 안내가 다시 차지할 수 있다", () => {
+    claimNoticeSlot("tutorial");
+    returnNoticeSlot("tutorial");
+    expect(getNoticeSlotOwner()).toBeNull();
+    expect(claimNoticeSlot("tutorial")).toBe(true);
+  });
+
+  it("튜토리얼이 잡아 둔 자리는 튜토리얼만 다시 차지할 수 있다", () => {
+    claimNoticeSlot("tutorial");
+    expect(claimNoticeSlot("tutorial")).toBe(true);
+    expect(claimNoticeSlot("recommendedUpdate")).toBe(false);
+  });
+
+  it("튜토리얼이 아닌 안내는 이미 주인이어도 다시 차지하지 못한다", () => {
+    claimNoticeSlot("reminderPrompt");
+    expect(claimNoticeSlot("reminderPrompt")).toBe(false);
+  });
+
+  it("주인이 아닌 종류가 돌려주려 해도 주인은 바뀌지 않는다", () => {
+    claimNoticeSlot("reminderPrompt");
+    returnNoticeSlot("tutorial");
+    expect(getNoticeSlotOwner()).toBe("reminderPrompt");
   });
 });
