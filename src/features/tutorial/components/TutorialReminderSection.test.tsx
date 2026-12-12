@@ -1,4 +1,4 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent } from "@testing-library/react-native";
 
 import type { ReminderValue } from "@/features/link/reminder.utils";
 import { getTomorrowDate } from "@/utils/datetime";
@@ -9,6 +9,7 @@ import {
   resetTutorial,
   startTutorial,
 } from "../tutorialStore";
+import { runTutorialTargetAction } from "../tutorialTargets";
 import { TutorialReminderSection } from "./TutorialReminderSection";
 
 jest.mock("../tutorial.api", () => ({ finishAppTutorial: jest.fn() }));
@@ -53,5 +54,20 @@ it("주사위를 누르면 날짜를 바꾸고 굴렸다고 기억한다", async
   expect(onChange).toHaveBeenCalledWith(
     expect.objectContaining({ hour: 9, minute: 0 }),
   );
+  expect(getTutorialState().hasRolled).toBe(true);
+});
+
+it("화면 읽기 대리 버튼으로도 리마인드를 켜고 주사위를 굴린다", async () => {
+  const onChange = jest.fn();
+  const { rerender } = await render(
+    <TutorialReminderSection value={null} onChange={onChange} />,
+  );
+
+  await act(() => runTutorialTargetAction("reminderToggle"));
+  expect(getTutorialState().step).toBe(3);
+
+  const value: ReminderValue = { date: getTomorrowDate(), hour: 9, minute: 0 };
+  await rerender(<TutorialReminderSection value={value} onChange={onChange} />);
+  await act(() => runTutorialTargetAction("dice"));
   expect(getTutorialState().hasRolled).toBe(true);
 });

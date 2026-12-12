@@ -28,6 +28,8 @@ export interface TutorialStepConfig {
   highlight: TutorialTargetKey;
   /** 터치를 받는 영역. 생략하면 highlight 와 같다. */
   touch?: TutorialTargetKey;
+  /** 화면 읽기가 터치 영역을 읽는 이름. */
+  targetLabel: string;
   /** 대상 바깥으로 링을 넓히는 폭과 대상 모서리 반경 — 시안 링 값. */
   ringPadding: number;
   targetRadius: number;
@@ -39,6 +41,7 @@ export const TUTORIAL_STEPS: Record<1 | 2 | 3 | 4 | 5, TutorialStepConfig> = {
     description: "링띵동 사용법 게시물로 연습해요",
     placement: "top-center",
     highlight: "plus",
+    targetLabel: "링크 추가",
     ringPadding: 6,
     targetRadius: 20,
   },
@@ -47,6 +50,7 @@ export const TUTORIAL_STEPS: Record<1 | 2 | 3 | 4 | 5, TutorialStepConfig> = {
     description: "정한 날짜에 이 링크를 다시 알려드려요",
     placement: "top-right",
     highlight: "reminderToggle",
+    targetLabel: "리마인드 켜기",
     ringPadding: 6,
     targetRadius: 12,
   },
@@ -56,6 +60,7 @@ export const TUTORIAL_STEPS: Record<1 | 2 | 3 | 4 | 5, TutorialStepConfig> = {
     placement: "top-right",
     highlight: "reminderCard",
     touch: "dice",
+    targetLabel: "랜덤 날짜",
     ringPadding: 4,
     targetRadius: 20,
   },
@@ -64,6 +69,7 @@ export const TUTORIAL_STEPS: Record<1 | 2 | 3 | 4 | 5, TutorialStepConfig> = {
     description: "정한 날짜에 다시 알려드릴게요",
     placement: "bottom-right",
     highlight: "save",
+    targetLabel: "저장",
     ringPadding: 6,
     targetRadius: 22,
   },
@@ -72,6 +78,7 @@ export const TUTORIAL_STEPS: Record<1 | 2 | 3 | 4 | 5, TutorialStepConfig> = {
     description: "눌러서 저장한 내용을 확인해 보세요",
     placement: "bottom-left",
     highlight: "recentCard",
+    targetLabel: "저장한 링크 열기",
     ringPadding: 6,
     targetRadius: 16,
   },

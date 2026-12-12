@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { View } from "react-native";
 
 import type { TutorialTargetKey } from "./tutorial.constants";
@@ -33,4 +34,30 @@ export function setTutorialCardLinkId(linkId: number | null) {
 /** 5단계 강조 카드인지. 저장한 링크를 모르면(재개 등) 최근 저장 맨 앞 카드. */
 export function isTutorialCard(linkId: number, isFirst: boolean): boolean {
   return cardLinkId === null ? isFirst : linkId === cardLinkId;
+}
+
+// 화면 읽기에선 오버레이가 뒤 화면을 숨겨 대상을 직접 누를 수 없다 — 오버레이의 대리 버튼이 이 동작을 부른다.
+const targetActions = new Map<TutorialTargetKey, () => void>();
+
+export function useTutorialTargetAction(
+  key: TutorialTargetKey,
+  action: () => void,
+) {
+  const actionRef = useRef(action);
+  actionRef.current = action;
+
+  useEffect(
+    function registerAction() {
+      const run = () => actionRef.current();
+      targetActions.set(key, run);
+      return () => {
+        if (targetActions.get(key) === run) targetActions.delete(key);
+      };
+    },
+    [key],
+  );
+}
+
+export function runTutorialTargetAction(key: TutorialTargetKey) {
+  targetActions.get(key)?.();
 }

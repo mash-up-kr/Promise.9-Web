@@ -15,6 +15,7 @@ import {
 import {
   isTutorialCard,
   tutorialTargetRef,
+  useTutorialTargetAction,
 } from "@/features/tutorial/tutorialTargets";
 
 /** 한 페이지에 세로로 쌓는 카드 수 (Figma 스펙) */
@@ -28,6 +29,12 @@ interface RecentSaveSectionProps {
 export function RecentSaveSection({ links }: RecentSaveSectionProps) {
   const router = useRouter();
   const pages = chunk(links, PAGE_SIZE);
+  const tutorialCard = links.find((link, index) =>
+    isTutorialCard(link.linkId, index === 0),
+  );
+  useTutorialTargetAction("recentCard", () => {
+    if (tutorialCard) router.push(linkDetailHref(String(tutorialCard.linkId)));
+  });
 
   return (
     <VStack className="gap-4">

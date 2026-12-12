@@ -20,7 +20,7 @@ import { addDaysDate, getTomorrowDate } from "@/utils/datetime";
 
 import { TUTORIAL_REMINDER_TIME } from "../tutorial.constants";
 import { advanceTutorial, markTutorialRolled } from "../tutorialStore";
-import { tutorialTargetRef } from "../tutorialTargets";
+import { tutorialTargetRef, useTutorialTargetAction } from "../tutorialTargets";
 
 /**
  * 튜토리얼 2·3단계의 리마인드 섹션 — 토글·카드·주사위를 스포트라이트가 잴 수 있게 감싼다.
@@ -50,6 +50,8 @@ export function TutorialReminderSection({
     onChange({ ...value, date: addDaysDate(getRandomReminderDays()) });
     markTutorialRolled();
   };
+  useTutorialTargetAction("reminderToggle", () => handleToggle(value === null));
+  useTutorialTargetAction("dice", handleRandom);
 
   return (
     <View className="w-full gap-3">

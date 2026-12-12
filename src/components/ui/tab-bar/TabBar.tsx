@@ -15,7 +15,10 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ROUTES } from "@/constants/routes.constants";
-import { tutorialTargetRef } from "@/features/tutorial/tutorialTargets";
+import {
+  tutorialTargetRef,
+  useTutorialTargetAction,
+} from "@/features/tutorial/tutorialTargets";
 import { usePressedScale } from "@/hooks/usePressedScale";
 import { tv } from "@/lib/tv";
 
@@ -216,6 +219,7 @@ function TabBarItem({
 function PlusButton({ onPress }: { onPress: () => void }) {
   const { isPressed, pressedScaleStyle, handlePressIn, handlePressOut } =
     usePressedScale();
+  useTutorialTargetAction("plus", onPress);
 
   return (
     <Pressable
