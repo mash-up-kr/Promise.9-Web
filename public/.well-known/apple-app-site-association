@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["VW9CUGYBFX.com.mashup.promise9"],
+        "components": [{ "/": "/shared/*" }]
+      }
+    ]
+  }
+}
