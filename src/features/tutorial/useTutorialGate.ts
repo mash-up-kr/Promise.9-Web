@@ -104,7 +104,7 @@ async function startEligibleTutorial(
   if (!claimNoticeSlot("tutorial")) return "skipped";
 
   if (stage === null) await writeTutorialStage(userId, "started");
-  // 기록을 쓰는 사이 로그아웃했으면 슬롯은 로그아웃이 이미 돌려줬다.
+  // 기록을 쓰는 사이 로그아웃했으면 시작하지 않는다. 자리는 다음 계정 몫으로 남는다.
   if (!isSameAccount()) return "skipped";
   const remoteUrl = queryClient.getQueryData(
     appNoticeQueries.release().queryKey,
