@@ -5,3 +5,7 @@
 # 공유 폴더는 링크를 받은 사람만 보는 페이지라 검색에 노출하지 않는다. robots.txt 로 막으면 크롤러가 이 헤더를 읽지 못한다.
 /shared/*
   X-Robots-Tag: noindex
+
+# iOS 유니버설 링크 — 확장자가 없는 파일이라 JSON 타입을 직접 붙인다. 없으면 SPA 폴백이 index.html 을 돌려준다.
+/.well-known/apple-app-site-association
+  Content-Type: application/json
