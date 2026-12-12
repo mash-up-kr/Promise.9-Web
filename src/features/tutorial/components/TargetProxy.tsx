@@ -1,5 +1,7 @@
 import { View } from "react-native";
 
+import { isAndroid } from "@/constants/platform.constants";
+
 import type { TutorialTargetKey } from "../tutorial.constants";
 import type { Rect } from "../tutorialLayout";
 import { runTutorialTargetAction } from "../tutorialTargets";
@@ -17,7 +19,9 @@ export function TargetProxy({ targetKey, label, rect }: TargetProxyProps) {
       accessible
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityActions={[{ name: "activate" }]}
+      // iOS 는 두 번 탭을 onAccessibilityTap 으로, 안드로이드는 activate 동작으로 받는다.
+      onAccessibilityTap={() => runTutorialTargetAction(targetKey)}
+      accessibilityActions={isAndroid ? [{ name: "activate" }] : undefined}
       onAccessibilityAction={() => runTutorialTargetAction(targetKey)}
       pointerEvents="none"
       className="absolute"
