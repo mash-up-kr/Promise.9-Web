@@ -11,6 +11,11 @@ import { useRef, useState } from "react";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { archiveDetailHref } from "@/constants/routes.constants";
+import {
+  type SharedFolderSavedVariant,
+  sharedFolderSavedHref,
+} from "@/constants/sharedFolderRoutes.constants";
+import { useIsMobileWeb } from "@/hooks/useIsMobileWeb";
 
 type DuplicateLinks = SaveSharedFolderVariables["duplicateLinks"];
 
@@ -27,6 +32,9 @@ export function useSaveSharedFolder() {
   const router = useRouter();
   const { show } = useSnackbar();
   const { mutateAsync } = useSaveSharedFolderMutation();
+  const isMobileWeb = useIsMobileWeb();
+  // 로그인 직후 자동 저장인지 — 모바일 웹 완료 시트 문구가 갈린다. 다이얼로그를 거쳐도 유지한다.
+  const savedVariantRef = useRef<SharedFolderSavedVariant>("member");
   const isRunningRef = useRef(false);
   const [isPending, setIsPending] = useState(false);
   const [dialog, setDialogState] = useState<SaveSharedFolderDialog | null>(
@@ -90,7 +98,15 @@ export function useSaveSharedFolder() {
       return;
     }
     openFolder(result.folderId);
-    if (!result.isOwner) show(snackbarPresets.success("폴더를 저장했어요"));
+    if (result.isOwner) return;
+    // 정책 1·결정 ⑳: 모바일 웹은 복사된 폴더 위에 앱 유도 시트, 앱·데스크톱 웹은 스낵바.
+    if (isMobileWeb) {
+      router.push(
+        sharedFolderSavedHref(result.folderId, savedVariantRef.current),
+      );
+      return;
+    }
+    show(snackbarPresets.success("폴더를 저장했어요"));
   };
 
   const commit = async (shareToken: string, duplicateLinks: DuplicateLinks) => {
@@ -127,13 +143,19 @@ export function useSaveSharedFolder() {
         return;
       }
     } catch (error) {
-      handleError(error, shareToken, () => save(shareToken));
+      handleError(error, shareToken, () =>
+        runExclusive(() => start(shareToken)),
+      );
       return;
     }
     await commit(shareToken, "skip");
   };
 
-  const save = (shareToken: string) => runExclusive(() => start(shareToken));
+  const save = (shareToken: string, { isAfterLogin = false } = {}) =>
+    runExclusive(async () => {
+      savedVariantRef.current = isAfterLogin ? "afterLogin" : "member";
+      await start(shareToken);
+    });
 
   const chooseDuplicateLinks = (duplicateLinks: DuplicateLinks) => {
     const current = dialogRef.current;

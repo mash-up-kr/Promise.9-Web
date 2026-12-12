@@ -1,6 +1,7 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
 import { Text } from "@promise9/ui/text/Text";
+import { getMobileOS } from "@shared/app-install/appInstall.utils";
 import { isSharedFolderUnavailableError } from "@shared/entities/shared-folder/shared-folder.errors";
 import {
   type SharedFolderResponse,
@@ -14,8 +15,19 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
-import { type Href, Stack, useLocalSearchParams } from "expo-router";
-import type { PropsWithChildren } from "react";
+import {
+  type Href,
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from "expo-router";
+import {
+  type PropsWithChildren,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import type { ListRenderItemInfo } from "react-native";
 import {
   ActivityIndicator,
@@ -26,9 +38,11 @@ import {
 } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GuideModal, GuideSheet } from "@/components/ui/guide-sheet/GuideSheet";
 import { Header, useHeaderHeight } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { useHeaderAwareScrollHandler } from "@/components/ui/header/useHeaderAwareScrollHandler";
+import { Illustration } from "@/components/ui/illustration/Illustration";
 import { LinkTile } from "@/components/ui/link-card/LinkTile";
 import {
   LINK_GRID_COLUMN_GAP,
@@ -39,8 +53,17 @@ import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { SUPPORT_EMAIL } from "@/constants/app.constants";
 import { isWeb } from "@/constants/platform.constants";
 import { ROUTES, sharedFolderUrl } from "@/constants/routes.constants";
-import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import {
+  sharedFolderAppUrl,
+  sharedFolderLoginHref,
+} from "@/constants/sharedFolderRoutes.constants";
+import { useIsMobileWeb } from "@/hooks/useIsMobileWeb";
+import {
+  consumeSharedFolderAutoSave,
+  requestSharedFolderAutoSave,
+} from "@/lib/sharedFolderAutoSave";
 import { openExternalUrl } from "@/utils/openExternalUrl";
+import { openUrlInPlace } from "@/utils/openUrlInPlace";
 import { SaveSharedFolderDialogs } from "./components/SaveSharedFolderDialogs";
 import { SharedFolderEmpty } from "./components/SharedFolderEmpty";
 import { SharedFolderSkeleton } from "./components/SharedFolderSkeleton";
@@ -77,6 +100,13 @@ interface SharedFolderScreenProps {
 
 export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
   const { token } = useLocalSearchParams<{ token: string }>();
+  // 로그인 화면이 남긴 표시는 이 화면이 보일 때 소비한다 — 로그인 화면 뒤에서 미리 그려져도 저장하지 않는다.
+  const [autoSaveToken, setAutoSaveToken] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (consumeSharedFolderAutoSave(token)) setAutoSaveToken(token);
+    }, [token]),
+  );
   // 홈은 보호 라우트라 로그인 안 된 사람에게는 이동이 무시된다 — 로그인으로 보낸다.
   const homeHref: Href = isSignedIn ? ROUTES.HOME : ROUTES.LOGIN;
 
@@ -86,7 +116,7 @@ export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
         resetKeys={[token]}
         pending={
           <>
-            <SharedFolderHeader homeHref={homeHref} />
+            <SharedFolderHeader shareToken={token} homeHref={homeHref} />
             <SharedFolderSkeleton />
           </>
         }
@@ -102,6 +132,8 @@ export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
           shareToken={token}
           homeHref={homeHref}
           isSignedIn={isSignedIn}
+          shouldAutoSave={autoSaveToken === token}
+          onAutoSaveStart={() => setAutoSaveToken(null)}
         />
       </AsyncBoundary>
     </View>
@@ -110,10 +142,15 @@ export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
 
 interface SharedFolderHeaderProps {
   title?: string;
+  shareToken?: string;
   homeHref: Href;
 }
 
-function SharedFolderHeader({ title, homeHref }: SharedFolderHeaderProps) {
+function SharedFolderHeader({
+  title,
+  shareToken,
+  homeHref,
+}: SharedFolderHeaderProps) {
   return (
     <Stack.Screen
       options={{
@@ -127,6 +164,7 @@ function SharedFolderHeader({ title, homeHref }: SharedFolderHeaderProps) {
             scrollScope={SCROLL_SCOPE}
             left={<HeaderBackButton fallbackHref={homeHref} />}
             title={title}
+            right={shareToken && <OpenInAppButton shareToken={shareToken} />}
           />
         ),
       }}
@@ -173,7 +211,13 @@ function SharedFolderLoadError({
   );
 }
 
-interface SharedFolderContentProps {
+interface AutoSaveProps {
+  /** 로그인하고 돌아온 직후 — 한 번 저장한다(정책 5-④). */
+  shouldAutoSave: boolean;
+  onAutoSaveStart: () => void;
+}
+
+interface SharedFolderContentProps extends AutoSaveProps {
   shareToken: string;
   homeHref: Href;
   isSignedIn: boolean;
@@ -183,13 +227,13 @@ function SharedFolderContent({
   shareToken,
   homeHref,
   isSignedIn,
+  shouldAutoSave,
+  onAutoSaveStart,
 }: SharedFolderContentProps) {
   const { show } = useSnackbar();
   const scrollHandler = useHeaderAwareScrollHandler(SCROLL_SCOPE);
   const headerHeight = useHeaderHeight();
-  const screenBottomPadding = useScreenBottomPadding();
-  const ctaHeight = useSaveFolderCtaHeight();
-  const bottomPadding = isSignedIn ? ctaHeight : screenBottomPadding;
+  const bottomPadding = useSaveFolderCtaHeight();
   const {
     data: { folderName, links },
     fetchNextPage,
@@ -210,11 +254,24 @@ function SharedFolderContent({
       show({ message: "이 링크를 열 수 있는 앱이 없어요" });
   };
 
-  const header = <SharedFolderHeader title={folderName} homeHref={homeHref} />;
-  // 비로그인 저장은 다음 단계에서 붙인다 — 그때까지 눌러도 아무 일 없는 버튼은 두지 않는다.
+  const header = (
+    <SharedFolderHeader
+      title={folderName}
+      shareToken={shareToken}
+      homeHref={homeHref}
+    />
+  );
+  const hasLinks = links.length > 0;
   const saveCta = isSignedIn ? (
-    <SaveFolderCta shareToken={shareToken} hasLinks={links.length > 0} />
-  ) : null;
+    <SaveFolderCta
+      shareToken={shareToken}
+      hasLinks={hasLinks}
+      shouldAutoSave={shouldAutoSave}
+      onAutoSaveStart={onAutoSaveStart}
+    />
+  ) : (
+    <GuestSaveFolderCta shareToken={shareToken} hasLinks={hasLinks} />
+  );
 
   if (links.length === 0) {
     return (
@@ -300,10 +357,39 @@ interface SaveFolderCtaProps {
   hasLinks: boolean;
 }
 
-// 시안 shared-folder / owner · empty — 본인이면 [내 폴더에서 보기], 링크가 없으면 비활성.
-function SaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
-  const { save, isPending, ...dialogs } = useSaveSharedFolder();
+function CtaContainer({ children }: PropsWithChildren) {
   const paddingBottom = useSaveFolderCtaBottomPadding();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{ paddingTop: CTA_TOP_PADDING, paddingBottom }}
+      className="absolute right-0 bottom-0 left-0 px-5"
+    >
+      <LinearGradient
+        colors={CTA_GRADIENT}
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+      />
+      {children}
+    </View>
+  );
+}
+
+// 시안 shared-folder / owner · empty — 본인이면 [내 폴더에서 보기], 링크가 없으면 비활성.
+function SaveFolderCta({
+  shareToken,
+  hasLinks,
+  shouldAutoSave,
+  onAutoSaveStart,
+}: SaveFolderCtaProps & AutoSaveProps) {
+  const { save, isPending, ...dialogs } = useSaveSharedFolder();
+  // 빈 폴더면 저장 없이 표시만 끝낸다.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 표시가 켜질 때만 판단한다
+  useEffect(() => {
+    if (!shouldAutoSave) return;
+    onAutoSaveStart();
+    if (hasLinks) save(shareToken, { isAfterLogin: true });
+  }, [shouldAutoSave]);
   // 첫 조회가 실패했어도 저장 시도로 다시 읽히면 경계를 풀어 본인 버튼으로 바꾼다.
   const { dataUpdatedAt } = useQuery({
     ...sharedFolderQueries.saveStatus(shareToken),
@@ -317,16 +403,7 @@ function SaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
   );
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={{ paddingTop: CTA_TOP_PADDING, paddingBottom }}
-      className="absolute right-0 bottom-0 left-0 px-5"
-    >
-      <LinearGradient
-        colors={CTA_GRADIENT}
-        pointerEvents="none"
-        style={StyleSheet.absoluteFill}
-      />
+    <CtaContainer>
       {/* save-status 를 못 읽어도 저장은 누를 때 다시 조회하므로 버튼은 그대로 둔다. */}
       <AsyncBoundary
         resetKeys={[shareToken, dataUpdatedAt]}
@@ -342,7 +419,100 @@ function SaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
         </SaveStatusButton>
       </AsyncBoundary>
       <SaveSharedFolderDialogs {...dialogs} />
-    </View>
+    </CtaContainer>
+  );
+}
+
+// 정책 2-②: 앱은 바로 로그인, 웹은 안내(모바일 시트 · 데스크톱 가운데 모달) 뒤 로그인.
+function GuestSaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
+  const router = useRouter();
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const goLogin = () => {
+    setIsGuideOpen(false);
+    requestSharedFolderAutoSave(shareToken);
+    router.push(sharedFolderLoginHref(shareToken));
+  };
+
+  // 시트·모달은 화면 전체를 기준으로 떠야 해서 CTA 띠 밖에 둔다.
+  return (
+    <>
+      <CtaContainer>
+        <ActionButton
+          disabled={!hasLinks}
+          onPress={() => (isWeb ? setIsGuideOpen(true) : goLogin())}
+        >
+          폴더 저장하기
+        </ActionButton>
+      </CtaContainer>
+      {isGuideOpen && (
+        <GuestSaveGuide
+          onClose={() => setIsGuideOpen(false)}
+          onLogin={goLogin}
+          onDownload={() => {
+            setIsGuideOpen(false);
+            router.push(APP_DOWNLOAD_HREF);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+// 스토어로 보내는 웹 설치 주소(/app) — 플레이 출시 전 안드로이드는 그 화면의 안내를 그대로 따른다.
+const APP_DOWNLOAD_HREF = "/app";
+
+interface GuestSaveGuideProps {
+  onClose: () => void;
+  onLogin: () => void;
+  onDownload: () => void;
+}
+
+// 시안 shared-folder / sheet / app-guide-guest · desktop / login-guide-modal.
+function GuestSaveGuide({ onClose, onLogin, onDownload }: GuestSaveGuideProps) {
+  const isMobileWeb = useIsMobileWeb();
+  const content = {
+    onClose,
+    illustration: <Illustration name="save-guide-folder" size={160} />,
+    title: "공유받은 폴더를 앱에서 확인해 보세요",
+    description: "앱에서 더 편하게 확인해 보세요.",
+  };
+
+  if (!isMobileWeb) {
+    return (
+      <GuideModal {...content}>
+        <ActionButton variant="assistive" onPress={onLogin}>
+          로그인
+        </ActionButton>
+      </GuideModal>
+    );
+  }
+
+  return (
+    <GuideSheet {...content}>
+      <ActionButton onPress={onDownload}>앱 다운로드</ActionButton>
+      <ActionButton variant="assistive" onPress={onLogin}>
+        로그인
+      </ActionButton>
+    </GuideSheet>
+  );
+}
+
+interface OpenInAppButtonProps {
+  shareToken: string;
+}
+
+// iOS 웹만: 설치된 앱으로 같은 공유 폴더를 연다. 앱이 없으면 사파리가 주소 오류를 띄운다.
+function OpenInAppButton({ shareToken }: OpenInAppButtonProps) {
+  if (!isWeb || getMobileOS(navigator.userAgent) !== "ios") return null;
+
+  return (
+    <ActionButton
+      size="small"
+      variant="assistive"
+      onPress={() => openUrlInPlace(sharedFolderAppUrl(shareToken))}
+    >
+      앱 열기
+    </ActionButton>
   );
 }
 

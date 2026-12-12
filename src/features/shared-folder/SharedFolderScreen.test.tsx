@@ -16,6 +16,16 @@ jest.mock("@/constants/platform.constants", () => ({
   isServer: false,
 }));
 
+const mockDevice = { isMobileWeb: false };
+jest.mock("@/hooks/useIsMobileWeb", () => ({
+  useIsMobileWeb: () => mockDevice.isMobileWeb,
+}));
+
+const mockOpenUrlInPlace = jest.fn();
+jest.mock("@/utils/openUrlInPlace", () => ({
+  openUrlInPlace: (...args: unknown[]) => mockOpenUrlInPlace(...args),
+}));
+
 const mockOpenExternalUrl = jest.fn();
 jest.mock("@/utils/openExternalUrl", () => ({
   openExternalUrl: (...args: unknown[]) => mockOpenExternalUrl(...args),
@@ -44,6 +54,8 @@ jest.mock("expo-router", () => ({
         : (options?.header?.() ?? null);
     },
   },
+  useFocusEffect: (effect: () => void) =>
+    require("react").useEffect(effect, [effect]),
   useLocalSearchParams: () => ({ token: "share-token" }),
   useRouter: () => ({
     replace: mockReplace,
@@ -68,6 +80,11 @@ import type { AxiosResponse } from "axios";
 import { Linking } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
+import {
+  consumeSharedFolderAutoSave,
+  markSharedFolderAutoSave,
+  requestSharedFolderAutoSave,
+} from "@/lib/sharedFolderAutoSave";
 
 import { SharedFolderScreen } from "./SharedFolderScreen";
 
@@ -408,11 +425,98 @@ describe("SharedFolderScreen", () => {
       mockPush.mockClear();
     });
 
-    test("로그인 안 된 사람에게는 저장 버튼이 없다(비로그인 저장은 따로 다룬다)", async () => {
-      await renderScreen({ isSignedIn: false });
+    test("로그인하고 돌아온 화면은 표시가 있으면 한 번만 바로 저장한다", async () => {
+      requestSharedFolderAutoSave("share-token");
+      markSharedFolderAutoSave("share-token");
+      await renderScreen({ isSignedIn: true });
 
-      expect(await screen.findByText(sampleLink.title)).toBeOnTheScreen();
-      expect(screen.queryByRole("button", { name: SAVE })).toBeNull();
+      await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/archive/[id]",
+        params: { id: "123" },
+      });
+      expect(await screen.findByText("폴더를 저장했어요")).toBeOnTheScreen();
+      // 표시는 소비됐다 — 새로고침·재진입으로 다시 그려도 저장하지 않는다.
+      expect(consumeSharedFolderAutoSave("share-token")).toBe(false);
+    });
+
+    test("빈 폴더면 저장하지 않고 표시만 지운다", async () => {
+      mockApi({ links: [], status: saveStatus({ linkCount: 0 }) });
+      requestSharedFolderAutoSave("share-token");
+      markSharedFolderAutoSave("share-token");
+      await renderScreen({ isSignedIn: true });
+
+      expect(
+        await screen.findByText("아직 담긴 링크가 없어요"),
+      ).toBeOnTheScreen();
+      await act(async () => {});
+      expect(mockPost).not.toHaveBeenCalled();
+      expect(consumeSharedFolderAutoSave("share-token")).toBe(false);
+    });
+
+    test("열람 불가 화면이어도 표시를 지워 나중에 저장되지 않게 한다", async () => {
+      mockGet.mockRejectedValue(apiError(404, 920004));
+      requestSharedFolderAutoSave("share-token");
+      markSharedFolderAutoSave("share-token");
+      await renderScreen({ isSignedIn: true });
+
+      expect(
+        await screen.findByText("더 이상 열람할 수 없는 폴더예요"),
+      ).toBeOnTheScreen();
+      expect(mockPost).not.toHaveBeenCalled();
+      expect(consumeSharedFolderAutoSave("share-token")).toBe(false);
+    });
+
+    test("표시가 없으면 들어오기만 해서는 저장하지 않는다", async () => {
+      await renderScreen({ isSignedIn: true });
+
+      await screen.findByRole("button", { name: SAVE });
+      await act(async () => {});
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+
+    describe("모바일 웹", () => {
+      beforeEach(() => {
+        mockPlatform.isWeb = true;
+        mockDevice.isMobileWeb = true;
+      });
+
+      afterEach(() => {
+        mockPlatform.isWeb = false;
+        mockDevice.isMobileWeb = false;
+      });
+
+      test("저장하면 복사된 폴더로 가서 스낵바 대신 앱 유도 시트를 연다", async () => {
+        const user = userEvent.setup();
+        await renderScreen({ isSignedIn: true });
+
+        await pressSave(user);
+
+        await waitFor(() =>
+          expect(mockPush).toHaveBeenLastCalledWith({
+            pathname: "/shared-folder-saved",
+            params: { folderId: "123", variant: "member" },
+          }),
+        );
+        expect(mockPush).toHaveBeenCalledWith({
+          pathname: "/archive/[id]",
+          params: { id: "123" },
+        });
+        expect(screen.queryByText("폴더를 저장했어요")).toBeNull();
+      });
+
+      test("로그인하고 바로 저장했으면 저장 완료 문구의 시트를 연다", async () => {
+        requestSharedFolderAutoSave("share-token");
+        markSharedFolderAutoSave("share-token");
+        await renderScreen({ isSignedIn: true });
+
+        await waitFor(() =>
+          expect(mockPush).toHaveBeenLastCalledWith({
+            pathname: "/shared-folder-saved",
+            params: { folderId: "123", variant: "afterLogin" },
+          }),
+        );
+      });
     });
 
     test("겹치는 링크가 없으면 바로 저장하고 복사된 폴더로 이동해 스낵바로 알린다", async () => {
@@ -671,6 +775,133 @@ describe("SharedFolderScreen", () => {
       // 로딩 중 자리 버튼도 비활성이라, 응답이 반영된 뒤의 버튼을 다시 찾는다.
       await act(async () => {});
       expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
+    });
+  });
+
+  describe("폴더 저장(비로그인)", () => {
+    const SAVE = "폴더 저장하기";
+    const GUIDE_TITLE = "공유받은 폴더를 앱에서 확인해 보세요";
+
+    beforeEach(() => {
+      mockPush.mockClear();
+    });
+
+    afterEach(() => {
+      mockPlatform.isWeb = false;
+      mockDevice.isMobileWeb = false;
+    });
+
+    test("앱에서는 바로 로그인으로 보내며 공유 토큰을 들고 간다", async () => {
+      const user = userEvent.setup();
+      await renderScreen();
+
+      await user.press(await screen.findByRole("button", { name: SAVE }));
+
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/login",
+        params: { next: "shared-folder", token: "share-token" },
+      });
+      expect(screen.queryByText(GUIDE_TITLE)).toBeNull();
+      markSharedFolderAutoSave("share-token");
+      expect(consumeSharedFolderAutoSave("share-token")).toBe(true);
+    });
+
+    test("모바일 웹은 안내 시트를 띄우고 [로그인]으로 로그인에 간다", async () => {
+      mockPlatform.isWeb = true;
+      mockDevice.isMobileWeb = true;
+      const user = userEvent.setup();
+      await renderScreen();
+
+      await user.press(await screen.findByRole("button", { name: SAVE }));
+      expect(screen.getByText(GUIDE_TITLE)).toBeOnTheScreen();
+      await user.press(screen.getByRole("button", { name: "로그인" }));
+
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/login",
+        params: { next: "shared-folder", token: "share-token" },
+      });
+    });
+
+    test("모바일 웹 [앱 다운로드]는 기기에 맞는 설치 주소로 간다", async () => {
+      mockPlatform.isWeb = true;
+      mockDevice.isMobileWeb = true;
+      const user = userEvent.setup();
+      await renderScreen();
+
+      await user.press(await screen.findByRole("button", { name: SAVE }));
+      await user.press(screen.getByRole("button", { name: "앱 다운로드" }));
+
+      expect(mockPush).toHaveBeenCalledWith("/app");
+    });
+
+    test("데스크톱 웹은 [로그인]만 있는 가운데 모달을 띄운다", async () => {
+      mockPlatform.isWeb = true;
+      const user = userEvent.setup();
+      await renderScreen();
+
+      await user.press(await screen.findByRole("button", { name: SAVE }));
+
+      expect(screen.getByText(GUIDE_TITLE)).toBeOnTheScreen();
+      expect(screen.queryByRole("button", { name: "앱 다운로드" })).toBeNull();
+      await user.press(screen.getByRole("button", { name: "로그인" }));
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: "/login",
+        params: { next: "shared-folder", token: "share-token" },
+      });
+    });
+
+    test("링크가 없는 폴더는 저장 버튼을 막는다", async () => {
+      mockGet.mockResolvedValue(folderResponse([]));
+      await renderScreen();
+
+      expect(await screen.findByRole("button", { name: SAVE })).toBeDisabled();
+    });
+  });
+
+  describe("[앱 열기]", () => {
+    const originalUserAgent = globalThis.navigator.userAgent;
+    const setUserAgent = (userAgent: string) =>
+      Object.defineProperty(globalThis.navigator, "userAgent", {
+        value: userAgent,
+        configurable: true,
+      });
+    const IOS_SAFARI =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
+    const ANDROID_CHROME =
+      "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36";
+
+    afterEach(() => {
+      mockPlatform.isWeb = false;
+      setUserAgent(originalUserAgent);
+    });
+
+    test("iOS 웹은 헤더 [앱 열기]로 앱 스킴의 같은 공유 폴더를 연다", async () => {
+      mockPlatform.isWeb = true;
+      setUserAgent(IOS_SAFARI);
+      await renderScreen();
+
+      await userEvent
+        .setup()
+        .press(await screen.findByRole("button", { name: "앱 열기" }));
+
+      expect(mockOpenUrlInPlace).toHaveBeenCalledWith(
+        "promise9web://shared/share-token",
+      );
+    });
+
+    test("안드로이드 웹·앱에서는 보이지 않는다", async () => {
+      mockPlatform.isWeb = true;
+      setUserAgent(ANDROID_CHROME);
+      await renderScreen();
+      await screen.findByText(sampleLink.title);
+      expect(screen.queryByRole("button", { name: "앱 열기" })).toBeNull();
+    });
+
+    test("앱에서는 보이지 않는다", async () => {
+      setUserAgent(IOS_SAFARI);
+      await renderScreen();
+      await screen.findByText(sampleLink.title);
+      expect(screen.queryByRole("button", { name: "앱 열기" })).toBeNull();
     });
   });
 });
