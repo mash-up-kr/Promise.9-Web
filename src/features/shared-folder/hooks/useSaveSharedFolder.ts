@@ -49,6 +49,9 @@ export function useSaveSharedFolder() {
 
   const openFolder = (folderId: number) =>
     router.push(archiveDetailHref(String(folderId)));
+  // 저장한 사본으로 갈 땐 공유 폴더를 기록에서 빼, 뒤로가기로 다시 저장 버튼에 돌아오지 않게 한다.
+  const openSavedFolder = (folderId: number) =>
+    router.replace(archiveDetailHref(String(folderId)));
 
   // 저장은 복사본이 남아 있을 때만 멱등이라 진행 중 요청은 하나만 둔다.
   const runExclusive = async (task: () => Promise<void>) => {
@@ -97,8 +100,11 @@ export function useSaveSharedFolder() {
       setDialog({ type: "alreadySaved", folderId: result.folderId });
       return;
     }
-    openFolder(result.folderId);
-    if (result.isOwner) return;
+    if (result.isOwner) {
+      openFolder(result.folderId);
+      return;
+    }
+    openSavedFolder(result.folderId);
     // 정책 1·결정 ⑳: 모바일 웹은 복사된 폴더 위에 앱 유도 시트, 앱·데스크톱 웹은 스낵바.
     if (isMobileWeb) {
       router.push(
@@ -169,7 +175,7 @@ export function useSaveSharedFolder() {
     const current = dialogRef.current;
     if (current?.type !== "alreadySaved") return;
     setDialog(null);
-    openFolder(current.folderId);
+    openSavedFolder(current.folderId);
   };
 
   return {

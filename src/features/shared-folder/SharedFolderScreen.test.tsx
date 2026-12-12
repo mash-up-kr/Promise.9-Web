@@ -431,7 +431,7 @@ describe("SharedFolderScreen", () => {
       await renderScreen({ isSignedIn: true });
 
       await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
-      expect(mockPush).toHaveBeenCalledWith({
+      expect(mockReplace).toHaveBeenCalledWith({
         pathname: "/archive/[id]",
         params: { id: "123" },
       });
@@ -498,7 +498,7 @@ describe("SharedFolderScreen", () => {
             params: { folderId: "123", variant: "member" },
           }),
         );
-        expect(mockPush).toHaveBeenCalledWith({
+        expect(mockReplace).toHaveBeenCalledWith({
           pathname: "/archive/[id]",
           params: { id: "123" },
         });
@@ -529,7 +529,7 @@ describe("SharedFolderScreen", () => {
         "/shared-folders/share-token/save",
         { duplicateLinks: "skip" },
       );
-      expect(mockPush).toHaveBeenCalledWith({
+      expect(mockReplace).toHaveBeenCalledWith({
         pathname: "/archive/[id]",
         params: { id: "123" },
       });
@@ -593,7 +593,7 @@ describe("SharedFolderScreen", () => {
 
       await user.press(screen.getByRole("button", { name: "폴더 보기" }));
 
-      expect(mockPush).toHaveBeenCalledWith({
+      expect(mockReplace).toHaveBeenCalledWith({
         pathname: "/archive/[id]",
         params: { id: "77" },
       });
