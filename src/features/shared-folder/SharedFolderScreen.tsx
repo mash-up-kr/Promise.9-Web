@@ -38,6 +38,7 @@ import {
 } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { withTracking } from "@/components/analytics/withTracking";
 import { GuideModal, GuideSheet } from "@/components/ui/guide-sheet/GuideSheet";
 import { Header, useHeaderHeight } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
@@ -57,6 +58,7 @@ import {
   sharedFolderAppUrl,
   sharedFolderLoginHref,
 } from "@/constants/sharedFolderRoutes.constants";
+import { getInAppBrowser } from "@/features/auth/inAppBrowser";
 import { useIsMobileWeb } from "@/hooks/useIsMobileWeb";
 import {
   consumeSharedFolderAutoSave,
@@ -314,6 +316,9 @@ function SharedFolderContent({
           }
         }}
         onEndReachedThreshold={0.5}
+        ListHeaderComponent={
+          shareToken ? <OpenInAppBanner shareToken={shareToken} /> : null
+        }
         ListFooterComponent={
           <>
             {isFetchingNextPage && (
@@ -501,9 +506,41 @@ interface OpenInAppButtonProps {
   shareToken: string;
 }
 
-// iOS 웹만: 설치된 앱으로 같은 공유 폴더를 연다. 앱이 없으면 사파리가 주소 오류를 띄운다.
+const TrackedActionButton = withTracking(ActionButton);
+
+// 카카오톡·인스타 인앱은 유니버설 링크를 앱으로 넘기지 않아, 탭으로 여는 버튼을 눈에 띄게 둔다.
+function getIosInAppBrowser() {
+  if (!isWeb || getMobileOS(navigator.userAgent) !== "ios") return null;
+  return getInAppBrowser(navigator.userAgent);
+}
+
+function OpenInAppBanner({ shareToken }: OpenInAppButtonProps) {
+  const inApp = getIosInAppBrowser();
+  if (!inApp) return null;
+
+  return (
+    <View className="mb-4 flex-row items-center justify-between gap-3 rounded-2xl bg-background-list px-4 py-3">
+      <Text variant="body-2-normal" className="shrink text-text-normal">
+        앱에서 열면 더 편하게 볼 수 있어요
+      </Text>
+      <TrackedActionButton
+        size="small"
+        tracking={{
+          label: "shared_folder.open_app",
+          custom_data: { in_app: inApp },
+        }}
+        onPress={() => openUrlInPlace(sharedFolderAppUrl(shareToken))}
+      >
+        앱 열기
+      </TrackedActionButton>
+    </View>
+  );
+}
+
+// iOS 웹만: 설치된 앱으로 같은 공유 폴더를 연다. 앱이 없으면 사파리가 주소 오류를 띄운다. 인앱은 목록 위 안내가 맡는다.
 function OpenInAppButton({ shareToken }: OpenInAppButtonProps) {
   if (!isWeb || getMobileOS(navigator.userAgent) !== "ios") return null;
+  if (getIosInAppBrowser()) return null;
 
   return (
     <ActionButton
