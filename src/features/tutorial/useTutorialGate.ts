@@ -5,7 +5,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { isShareExtension, isWeb } from "@/constants/platform.constants";
 import { appNoticeQueries } from "@/features/app-notice/api/appNotice.queries";
-import { claimNoticeSlot } from "@/features/app-notice/noticeSlot";
+import {
+  claimNoticeSlot,
+  returnNoticeSlot,
+} from "@/features/app-notice/noticeSlot";
 import { settingsQueries } from "@/features/settings/api/settings.queries";
 import { queryClient } from "@/lib/queryClient";
 import { finishAppTutorial } from "./tutorial.api";
@@ -145,6 +148,13 @@ export function useTutorialGate({
       isStartingRef.current = false;
     },
     [isSignedIn, initialState],
+  );
+
+  useEffect(
+    function returnReservedSlotWhenSkipped() {
+      if (state === "skipped") returnNoticeSlot("tutorial");
+    },
+    [state],
   );
 
   useEffect(

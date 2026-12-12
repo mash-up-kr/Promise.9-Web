@@ -14,7 +14,7 @@ let isReleased = false;
  * 반환된 슬롯은 같은 실행에서 알림 권한 안내만 다시 받는다 — 리마인드를 막 저장한 순간에만 물을 수 있어서.
  */
 export function claimNoticeSlot(kind: NoticeKind): boolean {
-  if (kind !== "forceUpdate") {
+  if (kind !== "forceUpdate" && owner !== kind) {
     if (owner !== null) return false;
     if (isReleased && kind !== "reminderPrompt") return false;
   }
@@ -29,7 +29,7 @@ export function releaseNoticeSlot(kind: NoticeKind): void {
   isReleased = true;
 }
 
-/** 보여 주다 만 안내(로그아웃으로 끊긴 튜토리얼)가 비운다 — 다 본 것이 아니라 같은 실행의 다른 안내를 막지 않는다. */
+/** 보여 주지 않은 안내가 잡아 둔 자리를 비운다 — 다 본 것이 아니라 같은 실행의 다른 안내를 막지 않는다. */
 export function returnNoticeSlot(kind: NoticeKind): void {
   if (owner === kind) owner = null;
 }

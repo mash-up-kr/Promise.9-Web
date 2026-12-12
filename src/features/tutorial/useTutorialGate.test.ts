@@ -284,7 +284,8 @@ it("시작 기록을 쓰는 중에 로그아웃하면 그 계정 튜토리얼을
   await act(async () => finishWrite());
 
   expect(getTutorialState().step).toBe(0);
-  expect(getNoticeSlotOwner()).toBeNull();
+  // 자리는 다음 계정 튜토리얼 몫으로 남는다.
+  expect(getNoticeSlotOwner()).toBe("tutorial");
   expect(result.current).toBe("pending");
 });
 
@@ -309,4 +310,14 @@ it("판정 중에 로그아웃하면 늦게 온 결과를 다음 계정에 쓰�
 
   await waitFor(() => expect(result.current).toBe("skipped"));
   expect(getTutorialState().step).toBe(0);
+});
+
+it("새 계정이 대상이 아니면 앞 계정이 남겨 둔 튜토리얼 자리를 돌려준다", async () => {
+  claimNoticeSlot("tutorial");
+  mockServer({ linkCount: 1 });
+
+  const { result } = await renderGate();
+
+  await waitFor(() => expect(result.current).toBe("skipped"));
+  expect(getNoticeSlotOwner()).toBeNull();
 });

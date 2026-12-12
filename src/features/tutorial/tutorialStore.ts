@@ -1,9 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import {
-  releaseNoticeSlot,
-  returnNoticeSlot,
-} from "@/features/app-notice/noticeSlot";
+import { releaseNoticeSlot } from "@/features/app-notice/noticeSlot";
 import { showPendingReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { markShareGuidePending } from "@/features/share-guide/shareGuideStorage";
 import { finishAppTutorial } from "./tutorial.api";
@@ -90,8 +87,8 @@ export function finishTutorial() {
   showPendingReminderPrompt();
 }
 
+/** 로그아웃으로 끊겨도 자리는 그대로 둔다 — 새 계정 튜토리얼이 다시 차지하고, 대상이 아니면 게이트가 돌려준다. */
 export function resetTutorial() {
-  returnNoticeSlot("tutorial");
   setTutorialCardLinkId(null);
   setState(INITIAL);
 }
