@@ -29,6 +29,7 @@ import {
 } from "../tutorialStore";
 import { getTutorialTarget } from "../tutorialTargets";
 import { HelpBubble } from "./HelpBubble";
+import { TargetProxy } from "./TargetProxy";
 
 // 1·5단계는 홈 위(루트), 2~4단계는 iOS 네이티브 모달인 저장 시트 안에 그려야 보인다.
 const SCOPE_STEPS = { root: [1, 5], sheet: [2, 3, 4] } as const;
@@ -48,6 +49,13 @@ interface TutorialOverlayProps {
   scope: "root" | "sheet";
   /** 건너뛴 뒤 할 일 — 저장 시트는 저장 없이 닫는다. */
   onSkip?: () => void;
+}
+
+/** 루트(홈 단계) 스포트라이트가 지금 보이는지 — 안드로이드는 보일 때만 뒤 화면을 화면 읽기에서 숨긴다. */
+export function useIsRootSpotlightVisible() {
+  const { step } = useTutorialState();
+  const topRoute = useSegments()[0];
+  return SCOPE_STEPS.root.includes(step as 1 | 5) && topRoute === "(tabs)";
 }
 
 export function TutorialOverlay({ scope, onSkip }: TutorialOverlayProps) {
@@ -199,6 +207,13 @@ function Spotlight({ step, config, isRolled, onSkip }: SpotlightProps) {
           onNext={isRolled ? () => advanceTutorial(3, 4) : undefined}
         />
       </View>
+      {touch && (
+        <TargetProxy
+          targetKey={config.touch ?? config.highlight}
+          label={config.targetLabel}
+          rect={touch}
+        />
+      )}
     </Animated.View>
   );
 }

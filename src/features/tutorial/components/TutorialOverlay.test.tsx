@@ -1,6 +1,7 @@
 import {
   act,
   render,
+  renderHook,
   screen,
   userEvent,
   waitFor,
@@ -15,7 +16,7 @@ import {
   resetTutorial,
   startTutorial,
 } from "../tutorialStore";
-import { TutorialOverlay } from "./TutorialOverlay";
+import { TutorialOverlay, useIsRootSpotlightVisible } from "./TutorialOverlay";
 
 let mockSegments: string[] = ["(tabs)"];
 jest.mock("expo-router", () => ({ useSegments: () => mockSegments }));
@@ -124,4 +125,17 @@ it("떠 있는 동안 안드로이드 뒤로 가기를 막는다", async () => {
 
   const handler = addListener.mock.calls[0][1];
   expect(handler()).toBe(true);
+});
+
+it("홈 단계라도 탭 밖 화면이 열려 있으면 루트 스포트라이트는 보이지 않는 것으로 본다", async () => {
+  startTutorial({ userId: 1, linkUrl: URL, step: 1 });
+
+  const { result, rerender } = await renderHook(() =>
+    useIsRootSpotlightVisible(),
+  );
+  expect(result.current).toBe(true);
+
+  mockSegments = ["link", "1"];
+  await rerender({});
+  expect(result.current).toBe(false);
 });
