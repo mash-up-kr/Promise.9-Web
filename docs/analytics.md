@@ -39,6 +39,7 @@
 | 앱·웹 | 지원되는 소셜 로그인 버튼 | `login.google`, `login.kakao`, `login.apple` |
 | 앱·웹 | 링크 저장 시트의 저장 버튼 | `link.save` |
 | 웹 | iOS 카카오톡·인스타그램 인앱 브라우저에서 공유 폴더 목록 위 [앱 열기] (`custom_data.in_app`: `kakaotalk`·`instagram`) | `shared_folder.open_app` |
+| 웹 | 확장 프로그램이 없는 데스크톱 Chromium 홈의 설치 안내 카드 [확장 프로그램 설치]·닫기 | `extension_install.open_store`, `extension_install.dismiss` |
 | 익스텐션 | 웹 로그인 열기 버튼 | `login.open_web` |
 | 익스텐션 | 저장 버튼 | `link.save` |
 

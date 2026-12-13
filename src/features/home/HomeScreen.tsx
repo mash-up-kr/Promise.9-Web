@@ -28,6 +28,7 @@ import { Illustration } from "@/components/ui/illustration/Illustration";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
+import { ExtensionInstallCard } from "@/features/extension-install/ExtensionInstallCard";
 
 import { FolderSection } from "./components/FolderSection";
 import { HomeSkeleton } from "./components/HomeSkeleton";
@@ -121,6 +122,7 @@ function HomeSections() {
           title="아직 저장된 링크가 없어요"
           description="링크를 저장하고 한곳에서 모아보세요"
         />
+        <ExtensionInstallCard className="mt-8 mb-24 self-stretch" />
       </HomeMessage>
     );
   }
@@ -149,6 +151,7 @@ function HomeSections() {
       }
     >
       <VStack className="gap-12 pt-5">
+        <ExtensionInstallCard />
         {/* 둘 다 빈 배열이면 시안 정책대로 섹션째 숨는다(RemindSection·KeywordSection 내부). */}
         <RemindSection links={remindLinksQuery.data} />
         <KeywordSection keywords={keywordsQuery.data} />
