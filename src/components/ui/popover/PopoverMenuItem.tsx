@@ -28,8 +28,8 @@ export function PopoverMenuItem({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      className={`w-full flex-row items-center gap-3 px-5 ${
-        isHighlighted ? "bg-gray-600 py-1" : ""
+      className={`h-[42px] w-full flex-row items-center gap-2.5 rounded-2xl pr-6 pl-3 ${
+        isHighlighted ? "bg-gray-600" : ""
       }`}
     >
       <Icon

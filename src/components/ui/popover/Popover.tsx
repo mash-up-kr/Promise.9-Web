@@ -1,12 +1,5 @@
-import { BlurView } from "expo-blur";
 import { useRef, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Modal, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CONTENT_MAX_WIDTH } from "@/constants/layout.constants";
@@ -72,7 +65,7 @@ interface TriggerOffsetPopoverProps extends PopoverBaseProps {
 // 가로 위치를 잡는 방법은 둘 중 하나여야 한다 — 없으면 패널이 컨테이너 왼쪽에 붙어버린다.
 export type PopoverProps = AnchoredPopoverProps | TriggerOffsetPopoverProps;
 
-// 리퀴드 글래스 플로팅 패널 — 트리거 바로 아래에 띄운다(아래 공간이 모자라면 위로 뒤집는다).
+// 플로팅 메뉴 패널 — 트리거 바로 아래에 띄운다(아래 공간이 모자라면 위로 뒤집는다).
 // 내부 항목(메뉴 등)은 children 으로 자유롭게 구성한다.
 export function Popover({
   trigger,
@@ -160,35 +153,15 @@ export function Popover({
           onPress={close}
           className="flex-1"
         >
-          {/* 리퀴드 글래스 (Figma 레이어 순서): ①블러 → ②반투명 틴트 → ③내용 → ④inset 하이라이트.
-              blur 는 expo-blur BlurView 로 처리 — iOS(UIVisualEffectView)·웹(backdrop-filter) 실블러. */}
           <View
             testID="popover-panel"
             style={[position, width != null ? { width } : null]}
             onLayout={(event) =>
               setPanelHeight(event.nativeEvent.layout.height)
             }
-            className="absolute flex-col overflow-hidden rounded-[36px] py-5"
+            className="absolute flex-col rounded-3xl border border-opacity-white-05 bg-gray-700 p-2 shadow-[0px_4px_8px_0px_rgba(0,0,0,0.25)]"
           >
-            <BlurView
-              intensity={30}
-              tint="dark"
-              pointerEvents="none"
-              style={StyleSheet.absoluteFill}
-            />
-            {/* Figma fill: 블러 위에 얹는 반투명 회색 틴트. */}
-            <View
-              pointerEvents="none"
-              style={StyleSheet.absoluteFill}
-              className="bg-[rgba(101,101,107,0.1)]"
-            />
             {children(close)}
-            {/* Figma inset 하이라이트 — 내용 위 최상단 오버레이. */}
-            <View
-              pointerEvents="none"
-              style={StyleSheet.absoluteFill}
-              className="rounded-[36px] shadow-[inset_1px_1px_1px_0_var(--color-opacity-white-10),inset_3px_3px_38px_0_rgba(0,0,0,0.31),inset_0px_0px_2px_0_var(--color-opacity-white-40)]"
-            />
           </View>
         </Pressable>
       </Modal>
