@@ -4,6 +4,7 @@ import { recommendationKeys } from "@shared/entities/recommendation/recommendati
 import { hexToFolderTone } from "@shared/folder/folder.constants";
 import type { Link, LinkDetail, LinkPreview } from "@shared/types/link.types";
 import {
+  type InfiniteData,
   infiniteQueryOptions,
   queryOptions,
   useMutation,
@@ -382,14 +383,39 @@ export function useUpdateLinkMutation() {
   });
 }
 
+type CachedLinkList =
+  | LinkListResponse
+  | InfiniteData<LinkListResponse, string>
+  | undefined;
+
+const withoutLink = (page: LinkListResponse, linkId: number) => ({
+  ...page,
+  links: page.links.filter((link) => link.linkId !== linkId),
+});
+
 // DELETE /links/{linkId} — soft delete 라 링크는 "최근 삭제된 링크" 폴더로 옮겨간다.
 export function useDeleteLinkMutation() {
+  const queryClient = useQueryClient();
   const invalidateFolderCaches = useInvalidateFolderCaches();
 
   return useMutation({
     mutationFn: async (linkId: number) => {
       await apiClient.delete(`/links/${linkId}`);
     },
-    onSuccess: invalidateFolderCaches,
+    // 무효화는 보고 있는 목록만 다시 받아서, 다른 정렬로 바꾸면 남은 캐시가 지운 링크를 잠깐 보여 준다(#208).
+    onSuccess: (_data, linkId) => {
+      queryClient.setQueriesData<CachedLinkList>(
+        { queryKey: linkKeys.lists() },
+        (cached) => {
+          if (!cached) return cached;
+          if ("links" in cached) return withoutLink(cached, linkId);
+          return {
+            ...cached,
+            pages: cached.pages.map((page) => withoutLink(page, linkId)),
+          };
+        },
+      );
+      invalidateFolderCaches();
+    },
   });
 }

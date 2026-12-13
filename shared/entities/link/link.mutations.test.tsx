@@ -11,6 +11,7 @@ import { apiClient } from "@shared/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react-native";
 
+import { linkKeys } from "./link.keys";
 import {
   linkQueries,
   useCreateLinkMutation,
@@ -38,7 +39,7 @@ async function renderMutation<T>(useMutationHook: () => T) {
     ),
   });
 
-  return { result, invalidate, unmount };
+  return { result, invalidate, unmount, queryClient };
 }
 
 // 링크가 다른 폴더로 가거나 삭제되면 링크 목록·폴더 카운트·홈 키워드(폴더·태그별 링크 수)가 함께 낡는다.
@@ -120,6 +121,31 @@ describe("useDeleteLinkMutation", () => {
     result.current.mutate(42);
 
     await expectFolderCachesInvalidated(invalidate);
+  });
+
+  it("다른 정렬로 캐시된 목록에서도 삭제한 링크를 바로 뺀다", async () => {
+    const { result, queryClient } = await renderMutation(useDeleteLinkMutation);
+    const page = (linkIds: number[]) => ({
+      links: linkIds.map((linkId) => ({ linkId })),
+      pagination: { nextCursor: null, hasNext: false, limit: 30 },
+    });
+    const infiniteKey = linkKeys.infiniteList({ folderId: 1, order: "asc" });
+    const listKey = linkKeys.list({ sortBy: "savedAt" });
+    queryClient.setQueryData(infiniteKey, {
+      pages: [page([41, 42]), page([43])],
+      pageParams: ["", "c"],
+    });
+    queryClient.setQueryData(listKey, page([42, 44]));
+
+    result.current.mutate(42);
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(listKey)).toEqual(page([44])),
+    );
+    expect(queryClient.getQueryData(infiniteKey)).toEqual({
+      pages: [page([41]), page([43])],
+      pageParams: ["", "c"],
+    });
   });
 });
 
