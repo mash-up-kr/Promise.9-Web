@@ -10,13 +10,14 @@
         }
       }
     },
-    "version": "1.4.0",
+    "version": "1.4.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "promise9web",
     "userInterfaceStyle": "dark",
     "ios": {
       "bundleIdentifier": "com.mashup.promise9",
+      "associatedDomains": ["applinks:link-ding-dong.com"],
       "usesAppleSignIn": true,
       "infoPlist": {
         "CFBundleDisplayName": "링띵동"

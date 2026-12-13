@@ -1,7 +1,7 @@
 {
   "configVersion": 0,
   "apple": {
-    "version": "1.4.0",
+    "version": "1.4.1",
     "copyright": "2026 Promise.9",
     "categories": ["PRODUCTIVITY", "UTILITIES"],
     "release": {
@@ -65,7 +65,7 @@
           "모아보기",
           "세이브"
         ],
-        "releaseNotes": "• 리마인드를 앱 푸시 알림으로도 받을 수 있어요. 알림을 누르면 해당 링크의 상세 화면으로 바로 이동해요.\n• 설정에서 앱 푸시 알림과 이메일 알림을 각각 켜고 끌 수 있어요.\n• 폴더를 링크로 공유할 수 있어요. 받은 사람은 로그인하지 않아도 볼 수 있고, 공유는 언제든 끌 수 있어요.\n• 서비스 개선을 위해 이용 통계를 수집해요. 설정 > 서비스 > 이용 통계 수집에서 끌 수 있어요.\n• 앱 아이콘을 새 디자인으로 변경했어요.\n• 다시 로그인한 직후 로그아웃되던 문제를 수정했어요.",
+        "releaseNotes": "• 공유받은 폴더를 내 보관함에 저장할 수 있어요.\n• 공유 폴더 링크를 누르면 앱에서 바로 열려요.\n• 처음 가입하면 링크 저장부터 다시 보기까지 차례로 안내해 드려요.\n• 폴더가 30개일 때 새 폴더를 만들면 안내해 드려요.\n• 폴더를 저장한 뒤 뒤로 가면 공유 폴더로 돌아가던 문제를 수정했어요.",
         "supportUrl": "https://link-ding-dong.com/support",
         "privacyPolicyUrl": "https://link-ding-dong.com/settings/privacy",
         "screenshots": {
