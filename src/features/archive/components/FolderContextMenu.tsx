@@ -1,11 +1,10 @@
-import { Icon, type IconComponent } from "@promise9/ui/icon/Icon";
-import { Text } from "@promise9/ui/text/Text";
 import { folderQueries } from "@shared/entities/folder/folder.queries";
 import { useQuery } from "@tanstack/react-query";
 import { Link2Off, Pencil, Share, Trash2 } from "lucide-react-native";
 import { useRef } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { Popover } from "@/components/ui/popover/Popover";
+import { PopoverMenuItem } from "@/components/ui/popover/PopoverMenuItem";
 import { isWeb } from "@/constants/platform.constants";
 
 import type { ArchiveFolder } from "../archive.types";
@@ -107,43 +106,26 @@ function FolderMenuItems({
   const shareToken = data?.shareToken ?? null;
 
   return (
-    <View className="flex-col gap-4">
-      <MenuItem icon={Pencil} label="폴더 편집" onPress={onEdit} />
-      <MenuItem
+    <View className="flex-col">
+      <PopoverMenuItem icon={Pencil} label="폴더 편집" onPress={onEdit} />
+      <PopoverMenuItem
         icon={Share}
         label="폴더 공유"
         onPress={() => onShare(shareToken)}
       />
       {shareToken && (
-        <MenuItem icon={Link2Off} label="공유 끄기" onPress={onStopSharing} />
+        <PopoverMenuItem
+          icon={Link2Off}
+          label="공유 끄기"
+          onPress={onStopSharing}
+        />
       )}
-      <MenuItem icon={Trash2} label="삭제" destructive onPress={onDelete} />
+      <PopoverMenuItem
+        icon={Trash2}
+        label="삭제"
+        isDestructive
+        onPress={onDelete}
+      />
     </View>
-  );
-}
-
-interface MenuItemProps {
-  icon: IconComponent;
-  label: string;
-  destructive?: boolean;
-  onPress: () => void;
-}
-
-function MenuItem({ icon, label, destructive, onPress }: MenuItemProps) {
-  const tone = destructive ? "text-[#ec5656]" : "text-icon-normal";
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="w-full flex-row items-center gap-3 px-5"
-    >
-      <Icon iconNode={icon} size={20} className={tone} />
-      <Text
-        variant="body-2-normal"
-        className={destructive ? "text-[#ec5656]" : "text-text-strong"}
-      >
-        {label}
-      </Text>
-    </Pressable>
   );
 }
