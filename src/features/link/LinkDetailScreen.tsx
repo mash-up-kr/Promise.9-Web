@@ -450,7 +450,7 @@ function LinkDetailContent() {
         isOpen={isDeleteOpen}
         onClose={() => setIsDeleteOpen(false)}
         title="링크를 삭제할까요?"
-        description="삭제된 링크는 최근 삭제된 항목으로 이동돼요"
+        description="최근 삭제된 링크에 30일 동안 보관돼요."
         actions={
           <>
             <AlertDialogButton

@@ -85,7 +85,7 @@ export function WithdrawScreen({ isSignedIn }: WithdrawScreenProps) {
       <AlertDialog
         isOpen={isConfirmOpen}
         onClose={closeConfirm}
-        title="정말 탈퇴하시겠어요?"
+        title="정말 탈퇴할까요?"
         description="탈퇴하면 되돌릴 수 없어요."
         actions={
           <>

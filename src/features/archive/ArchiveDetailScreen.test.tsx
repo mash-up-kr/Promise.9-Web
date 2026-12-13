@@ -335,7 +335,7 @@ describe("ArchiveDetailScreen 선택 모드", () => {
 
     expect(screen.getByText("링크를 삭제할까요?")).toBeOnTheScreen();
     expect(
-      screen.getByText("삭제된 링크는 최근 삭제된 항목으로 이동돼요"),
+      screen.getByText("최근 삭제된 링크에 30일 동안 보관돼요."),
     ).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByLabelText("삭제"));
