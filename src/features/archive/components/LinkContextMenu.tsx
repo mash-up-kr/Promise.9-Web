@@ -83,7 +83,7 @@ export function LinkContextMenu(props: LinkContextMenuProps) {
     >
       {(close) =>
         props.variant === "trash" ? (
-          <View className="flex-col gap-4">
+          <View className="flex-col">
             <PopoverMenuItem
               icon={Undo2}
               label="복구하기"
@@ -91,7 +91,7 @@ export function LinkContextMenu(props: LinkContextMenuProps) {
             />
           </View>
         ) : (
-          <View className="flex-col gap-4">
+          <View className="flex-col">
             <PopoverMenuItem
               icon={FolderInput}
               label="폴더 이동"
