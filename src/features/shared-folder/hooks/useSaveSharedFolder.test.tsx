@@ -3,8 +3,9 @@ jest.mock("@shared/api", () => ({
 }));
 
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }));
 
 import { apiClient } from "@shared/api";
@@ -59,6 +60,7 @@ describe("useSaveSharedFolder", () => {
     mockGet.mockReset().mockResolvedValue(statusResponse());
     mockPost.mockReset().mockReturnValue(new Promise(() => {}));
     mockPush.mockClear();
+    mockReplace.mockClear();
   });
 
   test("진행 중에 다시 호출하면 조회·저장을 한 번만 한다", async () => {
@@ -89,7 +91,8 @@ describe("useSaveSharedFolder", () => {
       viewSavedFolder();
     });
 
-    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockPush).not.toHaveBeenCalled();
     expect(result.current.dialog).toBeNull();
   });
 });

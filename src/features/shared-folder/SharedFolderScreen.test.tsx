@@ -22,6 +22,11 @@ jest.mock("@/hooks/useIsMobileWeb", () => ({
 }));
 
 const mockOpenUrlInPlace = jest.fn();
+const mockTrackEvent = jest.fn((_input: unknown) => true);
+jest.mock("@/components/analytics/AnalyticsContext", () => ({
+  useAnalytics: () => ({ trackEvent: mockTrackEvent }),
+  useAnalyticsContext: () => ({ screen: null, screenKey: "" }),
+}));
 jest.mock("@/utils/openUrlInPlace", () => ({
   openUrlInPlace: (...args: unknown[]) => mockOpenUrlInPlace(...args),
 }));
@@ -37,6 +42,7 @@ const mockStackOptions: {
   current?: { headerShown?: boolean; headerTransparent?: boolean };
 } = {};
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   // 헤더는 Stack.Screen 의 options.header 로 넘긴다 — 목이 그 렌더 함수를 실제로 그린다.
   Stack: {
     Screen: ({
@@ -431,7 +437,7 @@ describe("SharedFolderScreen", () => {
       await renderScreen({ isSignedIn: true });
 
       await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
-      expect(mockPush).toHaveBeenCalledWith({
+      expect(mockReplace).toHaveBeenCalledWith({
         pathname: "/archive/[id]",
         params: { id: "123" },
       });
@@ -498,7 +504,7 @@ describe("SharedFolderScreen", () => {
             params: { folderId: "123", variant: "member" },
           }),
         );
-        expect(mockPush).toHaveBeenCalledWith({
+        expect(mockReplace).toHaveBeenCalledWith({
           pathname: "/archive/[id]",
           params: { id: "123" },
         });
@@ -529,7 +535,7 @@ describe("SharedFolderScreen", () => {
         "/shared-folders/share-token/save",
         { duplicateLinks: "skip" },
       );
-      expect(mockPush).toHaveBeenCalledWith({
+      expect(mockReplace).toHaveBeenCalledWith({
         pathname: "/archive/[id]",
         params: { id: "123" },
       });
@@ -593,7 +599,7 @@ describe("SharedFolderScreen", () => {
 
       await user.press(screen.getByRole("button", { name: "폴더 보기" }));
 
-      expect(mockPush).toHaveBeenCalledWith({
+      expect(mockReplace).toHaveBeenCalledWith({
         pathname: "/archive/[id]",
         params: { id: "77" },
       });
@@ -886,6 +892,60 @@ describe("SharedFolderScreen", () => {
 
       expect(mockOpenUrlInPlace).toHaveBeenCalledWith(
         "promise9web://shared/share-token",
+      );
+    });
+
+    const IOS_KAKAOTALK = `${IOS_SAFARI} KAKAOTALK 10.9.0`;
+    const IOS_INSTAGRAM =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0.0.0";
+
+    test("카카오톡 iOS 인앱은 목록 위 안내의 [앱 열기]로 앱을 열고, 탭을 집계한다", async () => {
+      mockPlatform.isWeb = true;
+      setUserAgent(IOS_KAKAOTALK);
+      mockTrackEvent.mockClear();
+      await renderScreen();
+
+      expect(
+        await screen.findByText("앱에서 열면 더 편하게 볼 수 있어요"),
+      ).toBeOnTheScreen();
+      const buttons = screen.getAllByRole("button", { name: "앱 열기" });
+      expect(buttons).toHaveLength(1);
+
+      await userEvent.setup().press(buttons[0]);
+
+      expect(mockOpenUrlInPlace).toHaveBeenCalledWith(
+        "promise9web://shared/share-token",
+      );
+      expect(mockTrackEvent).toHaveBeenCalledWith({
+        event_name: "component_clicked",
+        custom_data: expect.objectContaining({
+          label: "shared_folder.open_app",
+          in_app: "kakaotalk",
+        }),
+      });
+    });
+
+    test("인스타그램 iOS 인앱도 목록 위 안내를 띄운다", async () => {
+      mockPlatform.isWeb = true;
+      setUserAgent(IOS_INSTAGRAM);
+      await renderScreen();
+
+      expect(
+        await screen.findByText("앱에서 열면 더 편하게 볼 수 있어요"),
+      ).toBeOnTheScreen();
+    });
+
+    test("사파리에서는 목록 위 안내 없이 헤더 버튼만 둔다", async () => {
+      mockPlatform.isWeb = true;
+      setUserAgent(IOS_SAFARI);
+      await renderScreen();
+      await screen.findByText(sampleLink.title);
+
+      expect(
+        screen.queryByText("앱에서 열면 더 편하게 볼 수 있어요"),
+      ).toBeNull();
+      expect(screen.getAllByRole("button", { name: "앱 열기" })).toHaveLength(
+        1,
       );
     });
 

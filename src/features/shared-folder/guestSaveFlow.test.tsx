@@ -208,7 +208,7 @@ describe("비로그인 공유 폴더 저장 흐름", () => {
         ),
       { timeout: FLOW_TIMEOUT },
     );
-    expect(mockRouter.push).toHaveBeenCalledWith({
+    expect(mockRouter.replace).toHaveBeenCalledWith({
       pathname: "/archive/[id]",
       params: { id: "123" },
     });
