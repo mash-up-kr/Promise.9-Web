@@ -158,16 +158,16 @@ describe("SettingsScreen", () => {
   test("로그아웃을 누르면 확인 다이얼로그가 열린다", async () => {
     await renderScreen();
     fireEvent.press(screen.getByText("로그아웃"));
-    expect(await screen.findByText("로그아웃 하시겠어요?")).toBeOnTheScreen();
+    expect(await screen.findByText("로그아웃할까요?")).toBeOnTheScreen();
   });
 
   test("다이얼로그에서 취소하면 닫힌다", async () => {
     await renderScreen();
     fireEvent.press(screen.getByText("로그아웃"));
-    await screen.findByText("로그아웃 하시겠어요?");
+    await screen.findByText("로그아웃할까요?");
     fireEvent.press(screen.getByText("취소"));
     await waitFor(() =>
-      expect(screen.queryByText("로그아웃 하시겠어요?")).not.toBeOnTheScreen(),
+      expect(screen.queryByText("로그아웃할까요?")).not.toBeOnTheScreen(),
     );
     expect(mockReplace).not.toHaveBeenCalled();
   });
@@ -175,7 +175,7 @@ describe("SettingsScreen", () => {
   test("다이얼로그에서 로그아웃을 확정하면 로그인 화면으로 이동한다", async () => {
     await renderScreen();
     fireEvent.press(screen.getByText("로그아웃"));
-    await screen.findByText("로그아웃 하시겠어요?");
+    await screen.findByText("로그아웃할까요?");
     // 행 라벨과 다이얼로그 버튼 둘 다 "로그아웃" — 다이얼로그 버튼(나중 렌더)을 누른다.
     const logoutTexts = screen.getAllByText("로그아웃");
     fireEvent.press(logoutTexts[logoutTexts.length - 1]);

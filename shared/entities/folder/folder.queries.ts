@@ -211,7 +211,7 @@ export function useDeleteFolderMutation() {
       queryClient.invalidateQueries({ queryKey: folderKeys.root() });
       queryClient.invalidateQueries({ queryKey: recommendationKeys.root() });
       queryClient.invalidateQueries({ queryKey: linkKeys.lists() });
-      // 옮겨진 링크의 상세는 소속 폴더가 미분류(null)로 바뀐다.
+      // 함께 삭제된 링크의 상세도 낡는다.
       queryClient.invalidateQueries({ queryKey: linkKeys.details() });
     },
   });
