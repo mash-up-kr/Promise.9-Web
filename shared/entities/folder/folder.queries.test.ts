@@ -228,7 +228,7 @@ describe("폴더 생성·수정·삭제 캐시 무효화", () => {
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(QueryClientProvider, { client: queryClient }, children);
     const { result } = await renderHook(useMutationHook, { wrapper });
-    return { result, invalidate };
+    return { result, invalidate, queryClient };
   };
 
   const invalidatedKeys = (invalidate: jest.SpyInstance) =>
@@ -290,6 +290,21 @@ describe("폴더 생성·수정·삭제 캐시 무효화", () => {
           ["link", "detail"],
         ]),
       ),
+    );
+  });
+
+  // 안의 링크가 최근 삭제로 옮겨지는데, 보지 않던 목록 캐시가 남아 있으면 들어갈 때 지운 링크가 잠깐 보인다.
+  it("삭제하면 보고 있지 않은 링크 목록 캐시는 지운다", async () => {
+    const { result, queryClient } = await renderMutation(
+      useDeleteFolderMutation,
+    );
+    const allLinksKey = ["link", "list", "infinite", {}];
+    queryClient.setQueryData(allLinksKey, { pages: [], pageParams: [] });
+
+    result.current.mutate("3");
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(allLinksKey)).toBeUndefined(),
     );
   });
 });
