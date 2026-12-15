@@ -46,7 +46,7 @@ export function LinkPopover({ onMove, onShare, onDelete }: LinkPopoverProps) {
       )}
     >
       {(close) => (
-        <View className="flex-col gap-4">
+        <View className="flex-col">
           <PopoverMenuItem
             icon={FolderInput}
             label="폴더 이동"

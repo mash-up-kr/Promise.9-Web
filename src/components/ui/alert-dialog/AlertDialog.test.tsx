@@ -32,8 +32,8 @@ async function renderDialog(
       isOpen={props.isOpen}
       onClose={props.onClose}
       closeOnOverlayClick={props.closeOnOverlayClick}
-      title="폴더를 삭제하시겠어요?"
-      description="저장된 링크는 미분류 폴더로 이동됩니다."
+      title="폴더를 삭제할까요?"
+      description="링크 5개도 함께 삭제돼요."
       actions={
         <>
           <AlertDialogButton
@@ -56,15 +56,13 @@ async function renderDialog(
 describe("AlertDialog", () => {
   test("isOpen 이 false 면 아무것도 렌더하지 않는다", async () => {
     await renderDialog({ isOpen: false });
-    expect(screen.queryByText("폴더를 삭제하시겠어요?")).toBeNull();
+    expect(screen.queryByText("폴더를 삭제할까요?")).toBeNull();
   });
 
   test("isOpen 이 true 면 타이틀·본문·액션을 렌더한다", async () => {
     await renderDialog();
-    expect(screen.getByText("폴더를 삭제하시겠어요?")).toBeOnTheScreen();
-    expect(
-      screen.getByText("저장된 링크는 미분류 폴더로 이동됩니다."),
-    ).toBeOnTheScreen();
+    expect(screen.getByText("폴더를 삭제할까요?")).toBeOnTheScreen();
+    expect(screen.getByText("링크 5개도 함께 삭제돼요.")).toBeOnTheScreen();
     expect(screen.getByText("취소")).toBeOnTheScreen();
     expect(screen.getByText("폴더 삭제")).toBeOnTheScreen();
   });
@@ -137,7 +135,7 @@ describe("AlertDialog", () => {
       <AlertDialog
         isOpen={isOpen}
         onClose={jest.fn()}
-        title="폴더를 삭제하시겠어요?"
+        title="폴더를 삭제할까요?"
         actions={null}
       />
     );
@@ -146,7 +144,7 @@ describe("AlertDialog", () => {
     NativeAnimatedModule.startAnimatingNode.mockClear();
     await rerender(dialog(true));
 
-    expect(screen.getByText("폴더를 삭제하시겠어요?")).toBeOnTheScreen();
+    expect(screen.getByText("폴더를 삭제할까요?")).toBeOnTheScreen();
     expect(NativeAnimatedModule.startAnimatingNode).not.toHaveBeenCalled();
   });
 });

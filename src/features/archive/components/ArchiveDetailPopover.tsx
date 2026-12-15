@@ -68,7 +68,7 @@ export function ArchiveDetailPopover({
       )}
     >
       {(close) => (
-        <View className="flex-col gap-4">
+        <View className="flex-col">
           <PopoverMenuItem
             icon={selectItem.icon}
             label={selectItem.label}
@@ -122,7 +122,7 @@ function SortItem({ label, isSelected, onPress }: SortItemProps) {
       accessibilityLabel={label}
       accessibilityState={{ selected: isSelected }}
       onPress={onPress}
-      className="w-full flex-row items-center gap-3 px-5"
+      className="h-[42px] w-full flex-row items-center gap-2.5 rounded-2xl pr-6 pl-3"
     >
       <View className="size-5 items-center justify-center">
         {isSelected && (

@@ -1,13 +1,12 @@
-import { Icon, type IconComponent } from "@promise9/ui/icon/Icon";
-import { Text } from "@promise9/ui/text/Text";
 import { ArrowUpDown, Ellipsis, Plus } from "lucide-react-native";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { Popover } from "@/components/ui/popover/Popover";
+import { PopoverMenuItem } from "@/components/ui/popover/PopoverMenuItem";
 
-// Figma: 화면 우측 9px 여백, 너비 220px (node 13:5000). 세로는 Popover 가 트리거 아래로 붙인다.
+// Figma "More Menu"(75:14641): 화면 우측 9px 여백, 너비 170px. 세로는 Popover 가 트리거 아래로 붙인다.
 const MENU_ANCHOR = { right: 9 };
-const MENU_WIDTH = 220;
+const MENU_WIDTH = 170;
 
 export interface ArchiveMoreMenuProps {
   onCreateFolder: () => void;
@@ -32,8 +31,8 @@ export function ArchiveMoreMenu({
       )}
     >
       {(close) => (
-        <View className="flex-col gap-4">
-          <MenuItem
+        <View className="flex-col">
+          <PopoverMenuItem
             icon={Plus}
             label="새 폴더 만들기"
             onPress={() => {
@@ -41,7 +40,7 @@ export function ArchiveMoreMenu({
               onCreateFolder();
             }}
           />
-          <MenuItem
+          <PopoverMenuItem
             icon={ArrowUpDown}
             label="폴더 정렬 편집"
             onPress={() => {
@@ -52,26 +51,5 @@ export function ArchiveMoreMenu({
         </View>
       )}
     </Popover>
-  );
-}
-
-interface MenuItemProps {
-  icon: IconComponent;
-  label: string;
-  onPress: () => void;
-}
-
-function MenuItem({ icon, label, onPress }: MenuItemProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      className="w-full flex-row items-center gap-4 px-6"
-    >
-      <Icon iconNode={icon} size={20} className="text-icon-normal" />
-      <Text variant="body-1" className="text-text-strong">
-        {label}
-      </Text>
-    </Pressable>
   );
 }
