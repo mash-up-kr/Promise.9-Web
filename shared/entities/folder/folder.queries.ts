@@ -210,6 +210,11 @@ export function useDeleteFolderMutation() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: folderKeys.root() });
       queryClient.invalidateQueries({ queryKey: recommendationKeys.root() });
+      // 안의 링크가 최근 삭제로 옮겨져, 보지 않던 목록 캐시를 남기면 들어갈 때 지운 링크가 잠깐 보인다.
+      queryClient.removeQueries({
+        queryKey: linkKeys.lists(),
+        type: "inactive",
+      });
       queryClient.invalidateQueries({ queryKey: linkKeys.lists() });
       // 함께 삭제된 링크의 상세도 낡는다.
       queryClient.invalidateQueries({ queryKey: linkKeys.details() });
