@@ -142,7 +142,7 @@ export function SettingsScreen() {
       <AlertDialog
         isOpen={isLogoutOpen}
         onClose={closeLogout}
-        title="로그아웃 하시겠어요?"
+        title="로그아웃할까요?"
         actions={
           <>
             <AlertDialogButton
