@@ -21,6 +21,15 @@ jest.mock("./components/NotificationSection", () => {
   return { NotificationSection: () => createElement(Text, null, "알림") };
 });
 
+const mockCanInstallExtension = jest.fn(() => false);
+jest.mock("@/features/extension-install/useCanInstallExtension", () => ({
+  useCanInstallExtension: () => mockCanInstallExtension(),
+}));
+const mockOpenExternalUrl = jest.fn();
+jest.mock("@/utils/openExternalUrl", () => ({
+  openExternalUrl: (url: string) => mockOpenExternalUrl(url),
+}));
+
 import type { AnalyticsRuntime } from "@shared/analytics/analytics.runtime";
 import { apiClient } from "@shared/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -102,6 +111,24 @@ describe("SettingsScreen", () => {
       .getAllByText(/^(알림|계정|서비스)$/)
       .map((node) => node.props.children);
     expect(titles).toEqual(["알림", "계정", "서비스"]);
+  });
+
+  test("확장 프로그램을 설치할 수 있는 브라우저면 서비스에 설치 행을 둔다", async () => {
+    mockCanInstallExtension.mockReturnValueOnce(true);
+    await renderScreen();
+
+    await userEvent
+      .setup()
+      .press(screen.getByText("Chrome 확장 프로그램 설치하고 바로 저장하기"));
+
+    expect(mockOpenExternalUrl).toHaveBeenCalledWith(
+      "https://chromewebstore.google.com/detail/ildmikbfonkjijfippdfholdjcneioab",
+    );
+  });
+
+  test("설치할 수 없으면 설치 행을 숨긴다", async () => {
+    await renderScreen();
+    expect(screen.queryByText(/확장 프로그램/)).toBeNull();
   });
 
   test("스크롤 끝은 플로팅 탭바(safe-area 34 + 바 60) 위로 36 을 남긴다", async () => {
