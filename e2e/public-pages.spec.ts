@@ -26,3 +26,21 @@ test("개인정보처리방침은 로그인 없이 열린다", async ({ page }) 
   await expect(page).toHaveURL(/\/settings\/privacy$/);
   await expect(page.getByText("개인정보처리방침").first()).toBeVisible();
 });
+
+const smartAppBanner = 'meta[name="apple-itunes-app"]';
+
+test("iPhone Safari 앱 배너 태그가 우리 앱을 가리킨다", async ({ page }) => {
+  await page.goto("/support");
+
+  await expect(page.locator(smartAppBanner)).toHaveAttribute(
+    "content",
+    "app-id=6808223727",
+  );
+});
+
+test("공유 폴더로 들어오면 앱 배너 태그를 넣지 않는다", async ({ page }) => {
+  await page.goto("/shared/e2e-token");
+
+  await expect(page.locator("#root")).toBeAttached();
+  await expect(page.locator(smartAppBanner)).toHaveCount(0);
+});
