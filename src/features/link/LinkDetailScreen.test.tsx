@@ -42,6 +42,8 @@ jest.mock("@tanstack/react-query", () => ({
 // Stack.Screen 은 헤더를 options.header 로만 받으므로, 기본 목이면 헤더가 렌더되지 않는다.
 // 즐겨찾기 버튼이 헤더에 있어 검증하려면 header 를 실제로 렌더해야 한다.
 jest.mock("expo-router", () => ({
+  useFocusEffect: (effect: () => void) =>
+    require("react").useEffect(effect, [effect]),
   Stack: {
     Screen: ({ options }: { options?: { header?: () => React.ReactNode } }) =>
       options?.header?.() ?? null,
@@ -147,7 +149,9 @@ const screenTree = (client: QueryClient) => (
 // 남은 mutation gc 타이머가 jest 종료를 붙잡지 않게 테스트마다 비운다.
 const clients: QueryClient[] = [];
 const createClient = () => {
-  const client = new QueryClient();
+  const client = new QueryClient({
+    defaultOptions: { mutations: { gcTime: 0 } },
+  });
   clients.push(client);
   return client;
 };
@@ -156,6 +160,8 @@ afterEach(() => {
 });
 
 const renderScreen = () => render(screenTree(createClient()));
+const memoInput = () =>
+  screen.getByPlaceholderText("저장한 이유나 기억하고 싶은 점을 적어보세요");
 
 describe("LinkDetailScreen", () => {
   beforeEach(() => {
@@ -190,9 +196,7 @@ describe("LinkDetailScreen", () => {
   test("메모 편집 후 blur 시 memo 를 저장한다", async () => {
     const user = userEvent.setup();
     await renderScreen();
-    const input = screen.getByPlaceholderText(
-      "저장한 이유나 기억하고 싶은 점을 적어보세요",
-    );
+    const input = memoInput();
     await user.type(input, "!");
     await fireEvent(input, "blur");
     await waitFor(() =>
@@ -203,6 +207,109 @@ describe("LinkDetailScreen", () => {
         }),
       ),
     );
+  });
+
+  test("Android 뒤로가기로 입력칸 blur 없이 상세를 닫아도 마지막 메모를 저장한다", async () => {
+    await renderScreen();
+    const input = memoInput();
+    await fireEvent.changeText(input, "첫 입력");
+    await fireEvent.changeText(input, "마지막 입력");
+    expect(mockUpdate).not.toHaveBeenCalled();
+
+    await screen.unmount();
+
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockUpdate).toHaveBeenCalledWith({
+      linkId: mockLinkDetail.linkId,
+      memo: "마지막 입력",
+    });
+  });
+
+  test("메모를 지운 뒤 blur 저장이 끝나기 전에 나가도 한 번만 저장한다", async () => {
+    const patch = deferred();
+    mockUpdate.mockReturnValueOnce(patch.promise);
+    await renderScreen();
+    const input = memoInput();
+    await fireEvent.changeText(input, "");
+    await fireEvent(input, "blur");
+    await screen.unmount();
+    await act(async () => patch.resolve());
+
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockUpdate).toHaveBeenCalledWith({
+      linkId: mockLinkDetail.linkId,
+      memo: "",
+    });
+  });
+
+  test("메모를 원래 값으로 되돌리고 나가면 저장하지 않는다", async () => {
+    await renderScreen();
+    const input = memoInput();
+    await fireEvent.changeText(input, "임시 입력");
+    await fireEvent.changeText(input, mockLinkDetail.memo ?? "");
+    await screen.unmount();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  test("이전 메모를 저장하는 중에 다시 편집하고 나가면 순서대로 저장한다", async () => {
+    const patch = deferred();
+    mockUpdate.mockReturnValueOnce(patch.promise);
+    await renderScreen();
+    const input = memoInput();
+    await fireEvent.changeText(input, "먼저 저장");
+    await fireEvent(input, "blur");
+    await fireEvent.changeText(input, "최종 메모");
+    await screen.unmount();
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+
+    await act(async () => patch.resolve());
+
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+    expect(mockUpdate).toHaveBeenLastCalledWith({
+      linkId: mockLinkDetail.linkId,
+      memo: "최종 메모",
+    });
+  });
+
+  test("앞선 저장 결과를 다시 조회해도 이후에 입력한 메모가 남는다", async () => {
+    const client = createClient();
+    const { rerender } = await render(screenTree(client));
+    await fireEvent.changeText(memoInput(), "먼저 저장");
+    await fireEvent(memoInput(), "blur");
+    await fireEvent.changeText(memoInput(), "계속 편집 중");
+    mockDetailData.current = { ...mockLinkDetail, memo: "먼저 저장" };
+    await rerender(screenTree(client));
+
+    expect(memoInput().props.value).toBe("계속 편집 중");
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test("다른 링크로 이동해도 작성하던 메모는 원래 링크에만 저장한다", async () => {
+    const client = createClient();
+    const { rerender } = await render(screenTree(client));
+    await fireEvent.changeText(memoInput(), "이전 링크 메모");
+    mockRoute.id = String(mockLinkDetailUnclassified.linkId);
+    mockDetailData.current = { ...mockLinkDetailUnclassified, memo: null };
+    await rerender(screenTree(client));
+    expect(memoInput().props.value).toBe("");
+    await screen.unmount();
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockUpdate).toHaveBeenCalledWith({
+      linkId: mockLinkDetail.linkId,
+      memo: "이전 링크 메모",
+    });
+  });
+
+  test("링크 삭제 후 화면을 닫으면 메모를 따로 저장하지 않는다", async () => {
+    const user = userEvent.setup();
+    await renderScreen();
+    await fireEvent.changeText(memoInput(), "삭제할 메모");
+    await user.press(screen.getByLabelText("mock-delete"));
+    await user.press(screen.getByRole("button", { name: "삭제" }));
+    await screen.unmount();
+
+    expect(mockDelete).toHaveBeenCalledWith(mockLinkDetail.linkId);
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   test("즐겨찾기 저장 실패 시 별을 원복하고 스낵바를 띄운다", async () => {
@@ -230,9 +337,7 @@ describe("LinkDetailScreen", () => {
     mockUpdate.mockRejectedValue(new Error("PATCH 실패"));
     const user = userEvent.setup();
     await renderScreen();
-    const input = screen.getByPlaceholderText(
-      "저장한 이유나 기억하고 싶은 점을 적어보세요",
-    );
+    const input = memoInput();
     await user.type(input, "!");
     await fireEvent(input, "blur");
 
@@ -433,10 +538,6 @@ describe("LinkDetailScreen", () => {
     const user = userEvent.setup();
     const client = createClient();
     const { rerender } = await render(screenTree(client));
-    const memoInput = () =>
-      screen.getByPlaceholderText(
-        "저장한 이유나 기억하고 싶은 점을 적어보세요",
-      );
     await user.type(memoInput(), "!");
 
     // 서버 처리가 끝나 제목·요약이 채워진 응답이 도착한 상황(메모는 그대로).
@@ -449,9 +550,7 @@ describe("LinkDetailScreen", () => {
   test("메모 입력값이 controlled state로 반영된다", async () => {
     const user = userEvent.setup();
     await renderScreen();
-    const input = screen.getByPlaceholderText(
-      "저장한 이유나 기억하고 싶은 점을 적어보세요",
-    );
+    const input = memoInput();
     await user.type(input, "!");
     expect(input.props.value).toBe(`${mockLinkDetail.memo}!`);
   });
