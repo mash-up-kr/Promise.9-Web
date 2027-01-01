@@ -54,35 +54,32 @@ function DismissibleNotice({
   const [isDismissed, setIsDismissed] = useState(readDismissed);
   const trackOpenStore = useTrackClick(OPEN_STORE_LABEL);
   const trackDismiss = useTrackClick(DISMISS_LABEL);
-  // InlineNotice 의 버튼에는 ref 를 걸 수 없어 안내 전체의 노출로 잰다.
+  // InlineNotice 의 버튼에는 ref 를 걸 수 없어 안내 전체의 노출로 잰다. 웹 관찰기는 요소마다
+  // 라벨 하나만 기억해서, 두 라벨을 바깥(여백 포함)과 안쪽(안내) View 에 나눠 건다.
   const openStoreImpressionRef = useTrackImpression(OPEN_STORE_LABEL);
   const dismissImpressionRef = useTrackImpression(DISMISS_LABEL);
   if (isDismissed) return null;
 
   return (
-    <View
-      ref={(node) => {
-        openStoreImpressionRef.current = node;
-        dismissImpressionRef.current = node;
-      }}
-      className={`px-5 ${className}`}
-    >
-      <InlineNotice
-        message="보고 있는 페이지를 바로 저장해 보세요"
-        description="Chrome 확장 프로그램으로 링크 복사 없이 쉽게 저장할 수 있어요"
-        action={{
-          label: "확장 프로그램 설치",
-          onPress: () => {
-            trackOpenStore();
-            onInstall();
-          },
-        }}
-        onDismiss={() => {
-          trackDismiss();
-          saveDismissed();
-          setIsDismissed(true);
-        }}
-      />
+    <View ref={openStoreImpressionRef} className={`px-5 ${className}`}>
+      <View ref={dismissImpressionRef}>
+        <InlineNotice
+          message="보고 있는 페이지를 바로 저장해 보세요"
+          description="Chrome 확장 프로그램으로 링크 복사 없이 쉽게 저장할 수 있어요"
+          action={{
+            label: "확장 프로그램 설치",
+            onPress: () => {
+              trackOpenStore();
+              onInstall();
+            },
+          }}
+          onDismiss={() => {
+            trackDismiss();
+            saveDismissed();
+            setIsDismissed(true);
+          }}
+        />
+      </View>
     </View>
   );
 }
