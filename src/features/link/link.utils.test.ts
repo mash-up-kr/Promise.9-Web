@@ -4,6 +4,7 @@ import {
   getDomain,
   isWithinProcessingWindow,
   shouldShowAiSummary,
+  toCustomTitle,
 } from "./link.utils";
 
 const SUMMARY =
@@ -83,5 +84,42 @@ describe("isWithinProcessingWindow", () => {
 
   test("해석할 수 없는 시각은 기다리지 않는다", () => {
     expect(isWithinProcessingWindow("언제인지 모름", now)).toBe(false);
+  });
+});
+
+describe("toCustomTitle", () => {
+  test("앞뒤 공백을 뺀 고친 제목을 돌려준다", () => {
+    expect(toCustomTitle("  다시 읽을 글  ", "원본")).toBe("다시 읽을 글");
+  });
+
+  // 서버는 빈 customTitle 을 400 으로 거부한다 — 비우면 원본 제목을 쓰라는 뜻이다.
+  test("비었거나 공백뿐이면 null", () => {
+    expect(toCustomTitle("", "원본")).toBeNull();
+    expect(toCustomTitle("   ", "원본")).toBeNull();
+    expect(toCustomTitle(null, "원본")).toBeNull();
+  });
+
+  test("원본 제목과 같으면 null", () => {
+    expect(toCustomTitle(" 원본 ", "원본")).toBeNull();
+  });
+
+  // 붙여넣은 줄바꿈이 그대로 제목에 들어가지 않게 한다.
+  test("줄바꿈은 공백 하나로 바꾼다", () => {
+    expect(toCustomTitle("다시\n읽을\r\n글\n", null)).toBe("다시 읽을 글");
+  });
+
+  // 서버는 512자를 넘는 customTitle 을 400 으로 거부한다.
+  test("512자를 넘으면 512자로 자른다", () => {
+    expect(toCustomTitle("가".repeat(600), null)).toBe("가".repeat(512));
+  });
+
+  // 입력칸은 원본 제목을 512자로 잘라 채운다 — 손대지 않고 끝내면 원본을 쓴다.
+  test("원본 제목이 길면 512자로 자른 원본과 같을 때 null", () => {
+    const original = "가".repeat(600);
+    expect(toCustomTitle(original.slice(0, 512), original)).toBeNull();
+  });
+
+  test("원본 제목이 없으면 입력한 제목을 그대로 쓴다", () => {
+    expect(toCustomTitle("직접 쓴 제목", null)).toBe("직접 쓴 제목");
   });
 });
