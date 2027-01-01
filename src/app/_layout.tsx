@@ -41,6 +41,8 @@ import { tokenPersistence } from "@/lib/tokenStorage";
 import "@/global.css";
 
 SplashScreen.preventAutoHideAsync();
+// Android 는 기본 0.4초 동안 겹쳐 사라져 정지 캐릭터가 움직이는 캐릭터 위에 비친다 — 같은 화면이라 바로 걷는다.
+SplashScreen.setOptions({ duration: 0 });
 
 // 리프레시 토큰 영속 저장소 주입 — @/lib/tokenStorage 는 플랫폼별로 갈린다
 // (네이티브: expo-secure-store · 웹: tokenStorage.web.ts, localStorage).

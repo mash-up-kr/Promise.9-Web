@@ -49,8 +49,8 @@ const withSpring = (toValue, _config, callback) => {
 const runOnJS = ID;
 const runOnUI = ID;
 
-// useSharedValue 는 makeSharedValue 로 반환
-const useSharedValue = makeSharedValue;
+// 실제처럼 렌더 사이에 같은 객체를 유지한다 — 매번 새로 만들면 이를 의존하는 effect 가 렌더마다 다시 돈다.
+const useSharedValue = (init) => React.useState(() => makeSharedValue(init))[0];
 
 // useAnimatedStyle 은 worklet 을 즉시 실행해 스타일 객체를 반환
 const useAnimatedStyle = (worklet) => {
@@ -136,6 +136,7 @@ module.exports = {
     }
   },
   useAnimatedReaction: NOOP,
+  useReducedMotion: () => false,
   // 스크롤/프레임 관련: jest 에선 실제 스크롤·프레임 루프 없이 stub 만 제공한다.
   useScrollOffset: () => makeSharedValue(0),
   useScrollViewOffset: () => makeSharedValue(0),
