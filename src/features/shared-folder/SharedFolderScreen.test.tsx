@@ -375,6 +375,65 @@ describe("SharedFolderScreen", () => {
     });
   });
 
+  describe("인앱 브라우저에서 히스토리 없이 떠날 때", () => {
+    const originalUserAgent = globalThis.navigator.userAgent;
+    const KAKAO_IOS =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 KAKAOTALK 10.9.0";
+    const INSTAGRAM_ANDROID =
+      "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 Instagram 350.0.0.0";
+    const KAKAO_DESKTOP =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36 KAKAOTALK 4.2.0";
+    const OPEN_APP_HREF = {
+      pathname: "/login",
+      params: { next: "shared-folder", token: "share-token" },
+    };
+    const setUserAgent = (userAgent: string) =>
+      Object.defineProperty(globalThis.navigator, "userAgent", {
+        value: userAgent,
+        configurable: true,
+      });
+
+    beforeEach(() => {
+      mockPlatform.isWeb = true;
+    });
+
+    afterEach(() => {
+      mockPlatform.isWeb = false;
+      setUserAgent(originalUserAgent);
+    });
+
+    test.each([
+      ["비회원 · 카카오톡 iOS", KAKAO_IOS, false, OPEN_APP_HREF],
+      ["비회원 · 인스타그램 Android", INSTAGRAM_ANDROID, false, OPEN_APP_HREF],
+      ["비회원 · 카카오톡 PC", KAKAO_DESKTOP, false, "/login"],
+      ["회원 · 카카오톡 iOS", KAKAO_IOS, true, "/"],
+    ])("%s 의 뒤로 가기", async (_name, userAgent, isSignedIn, expected) => {
+      setUserAgent(userAgent);
+      const user = userEvent.setup();
+      await renderScreen({ isSignedIn });
+      await screen.findByText(sampleLink.title);
+
+      await user.press(screen.getByLabelText("뒤로 가기"));
+
+      expect(mockReplace).toHaveBeenCalledWith(expected);
+    });
+
+    test("비회원은 열람 불가 화면의 [홈으로 이동]도 공유 토큰을 들고 간다", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      mockGet.mockRejectedValue(apiError(404, 920004));
+      setUserAgent(KAKAO_IOS);
+      const user = userEvent.setup();
+      await renderScreen();
+
+      await user.press(
+        await screen.findByRole("button", { name: "홈으로 이동" }),
+      );
+
+      expect(mockReplace).toHaveBeenCalledWith(OPEN_APP_HREF);
+      jest.mocked(console.error).mockRestore();
+    });
+  });
+
   test("그 밖의 실패는 다시 시도로 재조회한다", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     mockGet

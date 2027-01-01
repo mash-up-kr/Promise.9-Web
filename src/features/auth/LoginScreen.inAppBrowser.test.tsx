@@ -31,14 +31,16 @@ jest.mock("@/components/analytics/AnalyticsContext", () => ({
 }));
 
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
+const mockCanGoBack = jest.fn(() => true);
 let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => ({
   useIsFocused: () => true,
   useRouter: () => ({
-    replace: jest.fn(),
+    replace: mockReplace,
     push: jest.fn(),
     back: mockBack,
-    canGoBack: () => true,
+    canGoBack: mockCanGoBack,
   }),
   useLocalSearchParams: () => mockParams,
 }));
@@ -117,6 +119,8 @@ describe("LoginScreen · 인앱 브라우저", () => {
     mockOpenUrlInPlace.mockClear();
     mockTrackEvent.mockClear();
     mockBack.mockClear();
+    mockReplace.mockClear();
+    mockCanGoBack.mockReturnValue(true);
     mockGetIdToken.mockReset().mockReturnValue(new Promise(() => {}));
     mockCopy.mockReset().mockResolvedValue(true);
     Object.defineProperty(globalThis, "location", {
@@ -250,6 +254,22 @@ describe("LoginScreen · 인앱 브라우저", () => {
       expect(mockBack).toHaveBeenCalled();
       markSharedFolderAutoSave("abc");
       expect(consumeSharedFolderAutoSave("abc")).toBe(false);
+    });
+  });
+
+  // 공유 폴더의 뒤로 가기·[홈으로 이동]은 히스토리를 교체해 이 화면으로 온다.
+  test("돌아갈 히스토리가 없으면 [닫기]는 그 공유 폴더를 다시 연다", async () => {
+    mockParams = SHARED_FOLDER_PARAMS;
+    mockCanGoBack.mockReturnValue(false);
+    setUserAgent(KAKAO_IOS);
+    await renderScreen();
+
+    await userEvent.setup().press(screen.getByRole("button", { name: "닫기" }));
+
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: "/shared/[token]",
+      params: { token: "abc" },
     });
   });
 
