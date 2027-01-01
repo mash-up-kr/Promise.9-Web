@@ -21,12 +21,28 @@ jest.mock("./components/NotificationSection", () => {
   return { NotificationSection: () => createElement(Text, null, "알림") };
 });
 
-const mockCanInstallExtension = jest.fn(() => false);
-jest.mock("@/features/extension-install/useCanInstallExtension", () => ({
-  useCanInstallExtension: () => mockCanInstallExtension(),
+// 재export 모듈은 속성을 바꿀 수 없어 평범한 객체로 바꿔 둔다 — 웹 테스트에서만 isWeb 을 켠다.
+jest.mock("@/constants/platform.constants", () => ({
+  __esModule: true,
+  ...jest.requireActual("@/constants/platform.constants"),
 }));
+const mockCanInstallExtension = jest.fn(() => false);
+// 스토어에서 돌아오는 것(focusManager)에 맞춰 다시 그려지게 구독만 하고 판정은 mock 으로 정한다.
+jest.mock("@/features/extension-install/useCanInstallExtension", () => {
+  const { useSyncExternalStore } = require("react");
+  const { focusManager } = require("@tanstack/react-query");
+  return {
+    useCanInstallExtension: () => {
+      useSyncExternalStore(focusManager.subscribe, () =>
+        focusManager.isFocused(),
+      );
+      return mockCanInstallExtension();
+    },
+  };
+});
+const mockShowSnackbar = jest.fn();
 jest.mock("@/components/ui/snackbar/SnackbarProvider", () => ({
-  useSnackbar: () => ({ show: jest.fn() }),
+  useSnackbar: () => ({ show: mockShowSnackbar }),
 }));
 const mockOpenExternalUrl = jest.fn();
 jest.mock("@/utils/openExternalUrl", () => ({
@@ -35,7 +51,11 @@ jest.mock("@/utils/openExternalUrl", () => ({
 
 import type { AnalyticsRuntime } from "@shared/analytics/analytics.runtime";
 import { apiClient } from "@shared/api";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -46,6 +66,7 @@ import {
 } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AnalyticsContext } from "@/components/analytics/AnalyticsContext";
+import * as platform from "@/constants/platform.constants";
 
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -94,6 +115,7 @@ describe("SettingsScreen", () => {
     mockReplace.mockClear();
     mockGet.mockReset();
     mockGet.mockResolvedValue(profileResponse);
+    mockCanInstallExtension.mockReturnValue(false);
   });
 
   test("계정/서비스 섹션과 행들을 렌더한다", async () => {
@@ -127,6 +149,45 @@ describe("SettingsScreen", () => {
     expect(mockOpenExternalUrl).toHaveBeenCalledWith(
       "https://chromewebstore.google.com/detail/ildmikbfonkjijfippdfholdjcneioab",
     );
+  });
+
+  test("설치 행으로 설치하고 돌아오면 행이 사라지고 여는 방법을 한 번 알린다", async () => {
+    const entries = new Map<string, string>();
+    Object.defineProperty(globalThis, "sessionStorage", {
+      value: {
+        getItem: (key: string) => entries.get(key) ?? null,
+        setItem: (key: string, value: string) => entries.set(key, value),
+        removeItem: (key: string) => entries.delete(key),
+      },
+      configurable: true,
+    });
+    const web = jest.replaceProperty(platform, "isWeb", true);
+    mockCanInstallExtension.mockReturnValue(true);
+    try {
+      await renderScreen();
+      await userEvent
+        .setup()
+        .press(screen.getByText("Chrome 확장 프로그램 설치하고 바로 저장하기"));
+
+      mockCanInstallExtension.mockReturnValue(false);
+      // 한 act 안에서 바꾸면 포커스 값이 제자리라 다시 그려지지 않는다 — 나눠서 떠났다 돌아온다.
+      await act(async () => focusManager.setFocused(false));
+      await act(async () => focusManager.setFocused(true));
+
+      expect(screen.queryByText(/확장 프로그램/)).toBeNull();
+      expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+      expect(mockShowSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message:
+            "확장 프로그램을 설치했어요. 툴바의 퍼즐 아이콘을 눌러 링띵동을 열어 보세요.",
+          duration: 4000,
+        }),
+      );
+    } finally {
+      web.restore();
+      focusManager.setFocused(undefined);
+      Reflect.deleteProperty(globalThis, "sessionStorage");
+    }
   });
 
   test("설치할 수 없으면 설치 행을 숨긴다", async () => {
