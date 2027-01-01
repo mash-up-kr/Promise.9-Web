@@ -29,14 +29,23 @@ jest.mock("expo-font", () => ({
 }));
 jest.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: jest.fn(),
+  setOptions: jest.fn(),
   hideAsync: jest.fn(),
 }));
 jest.mock("@/features/splash/hooks/useSplashPhase", () => ({
   useSplashPhase: jest.fn(() => "hidden"),
 }));
-jest.mock("@/features/splash/components/SplashOverlay", () => ({
-  SplashOverlay: () => null,
-}));
+// 스플래시 자체는 SplashOverlay.test 가 지킨다 — 여기서는 몇 번 마운트되는지만 본다.
+const mockOnSplashMount = jest.fn();
+jest.mock("@/features/splash/components/SplashOverlay", () => {
+  const { useEffect } = require("react");
+  return {
+    SplashOverlay: () => {
+      useEffect(() => mockOnSplashMount(), []);
+      return null;
+    },
+  };
+});
 // 업데이트 안내는 스플래시가 걷힌 뒤에만 보이는지만 본다 — 안내 자체는 AppNoticeGate.test 가 지킨다.
 jest.mock("@/features/app-notice/AppNoticeGate", () => {
   const { createElement } = require("react");
@@ -215,6 +224,32 @@ describe("RootLayout — 폰트 게이트", () => {
     await renderRouter(routes, { initialUrl: "/" });
 
     expect(screen.queryByText("login")).not.toBeOnTheScreen();
+  });
+});
+
+// 초기화가 끝날 때 스플래시가 다시 마운트되면 흔들리던 캐릭터가 처음부터 다시 움직인다.
+describe("RootLayout — 스플래시", () => {
+  afterEach(() => {
+    mockUseSplashPhase.mockReturnValue("hidden");
+  });
+
+  test("초기화가 끝나 화면이 떠도 스플래시를 다시 마운트하지 않는다", async () => {
+    let setStatus: (status: AuthGateStatus) => void = () => {};
+    mockUseAuthGate.mockImplementation(() => {
+      const [status, set] = useState<AuthGateStatus>("checking");
+      setStatus = set;
+      return status;
+    });
+    mockUseSplashPhase.mockReturnValue("shown");
+    mockOnSplashMount.mockClear();
+
+    await renderRouter(routes, { initialUrl: "/" });
+    expect(mockOnSplashMount).toHaveBeenCalledTimes(1);
+
+    await act(async () => setStatus("authenticated"));
+
+    expect(await screen.findByText("home")).toBeOnTheScreen();
+    expect(mockOnSplashMount).toHaveBeenCalledTimes(1);
   });
 });
 
