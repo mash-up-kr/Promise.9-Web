@@ -119,6 +119,8 @@ export interface AlertDialogProps {
   descriptionNumberOfLines?: number;
   // 액션 버튼(들). 2개면 반반, 1개면 꽉 채운다.
   actions: ReactNode;
+  /** 버튼이 3개라 한 줄에 들어가지 않을 때 column 으로 쌓는다. 기본 row. */
+  actionsLayout?: "row" | "column";
 }
 
 export function AlertDialog({
@@ -129,6 +131,7 @@ export function AlertDialog({
   description,
   descriptionNumberOfLines,
   actions,
+  actionsLayout = "row",
 }: AlertDialogProps) {
   // 닫혀 있을 때부터 읽어 두어야 열릴 때 등장 애니메이션을 건너뛸지 이미 안다.
   const isReduceMotionEnabled = useReduceMotion();
@@ -158,7 +161,16 @@ export function AlertDialog({
             </Text>
           ) : null}
         </View>
-        <View className="w-full flex-row gap-2">{actions}</View>
+        <View
+          testID="alert-dialog-actions"
+          className={
+            actionsLayout === "column"
+              ? "w-full gap-2"
+              : "w-full flex-row gap-2"
+          }
+        >
+          {actions}
+        </View>
       </AlertDialogContent>
     </Core>
   );

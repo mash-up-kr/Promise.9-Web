@@ -74,6 +74,28 @@ describe("AlertDialog", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
+  test("액션은 기본으로 가로 한 줄에 둔다", async () => {
+    await renderDialog();
+    expect(screen.getByTestId("alert-dialog-actions").props.className).toBe(
+      "w-full flex-row gap-2",
+    );
+  });
+
+  test("actionsLayout 이 column 이면 액션을 세로로 쌓는다", async () => {
+    await render(
+      <AlertDialog
+        isOpen
+        onClose={jest.fn()}
+        title="바꾼 제목을 저장할까요?"
+        actionsLayout="column"
+        actions={null}
+      />,
+    );
+    expect(screen.getByTestId("alert-dialog-actions").props.className).toBe(
+      "w-full gap-2",
+    );
+  });
+
   test("backdrop 을 누르면 onClose 가 호출된다", async () => {
     const { onClose } = await renderDialog();
     fireEvent.press(
