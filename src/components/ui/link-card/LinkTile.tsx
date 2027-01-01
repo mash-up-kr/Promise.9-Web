@@ -18,11 +18,15 @@ interface LinkTileProps extends Omit<PressableProps, "children"> {
   width?: number;
 }
 
-// 선택 상태 오버레이 — 딤 + 체크 뱃지(Figma Content Card/Selected).
+// 선택 상태 오버레이 — 딤 + 안쪽 보더 + 체크 뱃지(Figma Content Card/Selected).
+// 보더를 썸네일 바깥에 두면 선택하는 순간 타일이 커져 그리드가 밀린다(#235).
 function SelectedOverlay() {
   return (
     <>
-      <Box className="absolute inset-0 bg-opacity-black-20" />
+      <Box
+        testID="link-tile-selected-overlay"
+        className="absolute inset-0 rounded-[20px] border-2 border-yellow-300 bg-opacity-black-20"
+      />
       <Box
         testID="link-tile-selected-badge"
         className="absolute top-2.5 left-2.5 size-5 items-center justify-center rounded-xl bg-yellow-300"
@@ -48,13 +52,7 @@ export function LinkTile({
 }: LinkTileProps) {
   return (
     <LinkCard.Root link={link} className="gap-2" style={{ width }} {...props}>
-      <Box
-        className={
-          isSelected
-            ? "overflow-hidden rounded-[20px] border-2 border-yellow-300"
-            : undefined
-        }
-      >
+      <Box testID="link-tile-thumbnail">
         <LinkCard.Thumbnail
           className="rounded-[20px]"
           size={{ width, height: width * LINK_TILE_THUMBNAIL_RATIO }}
