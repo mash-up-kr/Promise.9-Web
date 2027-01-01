@@ -1,9 +1,8 @@
 import { AlertCircleIcon } from "@promise9/ui/icon/AlertCircleIcon";
+import { BellOffIcon } from "@promise9/ui/icon/BellOffIcon";
 import { CheckCircleIcon } from "@promise9/ui/icon/CheckCircleIcon";
 import { FrownIcon } from "@promise9/ui/icon/FrownIcon";
-import { Icon } from "@promise9/ui/icon/Icon";
 import { WifiOffIcon } from "@promise9/ui/icon/WifiOffIcon";
-import { BellOff } from "lucide-react-native";
 
 import { snackbarPresets } from "./snackbar.presets";
 
@@ -83,10 +82,8 @@ describe("snackbarPresets", () => {
       "알림이 모두 꺼져 있어",
       onOpenSettings,
     );
-    const icon = options.icon as React.ReactElement<{ iconNode: unknown }>;
     expect(options.message).toBe("알림이 모두 꺼져 있어");
-    expect(icon.type).toBe(Icon);
-    expect(icon.props.iconNode).toBe(BellOff);
+    expect((options.icon as React.ReactElement).type).toBe(BellOffIcon);
     expect(options.action?.label).toBe("설정");
     options.action?.onPress();
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
