@@ -1,3 +1,12 @@
+const mockPlayStore = { isReleased: true };
+jest.mock("@shared/app-install/appInstall.constants", () => ({
+  PLAY_STORE_URL: jest.requireActual("@shared/app-install/appInstall.constants")
+    .PLAY_STORE_URL,
+  get IS_PLAY_STORE_RELEASED() {
+    return mockPlayStore.isReleased;
+  },
+}));
+
 import {
   appIntentUrl,
   getMobileInAppBrowser,
@@ -50,6 +59,17 @@ describe("appIntentUrl", () => {
     expect(appIntentUrl("promise9web://")).toBe(
       `intent://#Intent;scheme=promise9web;package=com.mashup.promise9;${FALLBACK};end`,
     );
+  });
+
+  test("Google Play 게시를 내리면 앱이 없을 때 갈 주소를 뺀다", () => {
+    mockPlayStore.isReleased = false;
+    try {
+      expect(appIntentUrl("promise9web://shared/abc")).toBe(
+        "intent://shared/abc#Intent;scheme=promise9web;package=com.mashup.promise9;end",
+      );
+    } finally {
+      mockPlayStore.isReleased = true;
+    }
   });
 
   test("앱 주소의 경로를 그대로 옮긴다", () => {

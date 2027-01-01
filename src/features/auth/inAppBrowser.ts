@@ -1,6 +1,6 @@
-import { PLAY_STORE_URL } from "@shared/app-install/appInstall.constants";
 import {
   getMobileOS,
+  getStoreUrl,
   type MobileOS,
 } from "@shared/app-install/appInstall.utils";
 import { APP_SCHEME_URL } from "@/constants/sharedFolderRoutes.constants";
@@ -34,9 +34,13 @@ export function getMobileInAppBrowser(
 
 const ANDROID_PACKAGE = "com.mashup.promise9";
 
-/** 앱 스킴 주소를 안드로이드 intent 주소로 바꾼다. 앱이 없으면 Google Play 로 간다. */
+/** 앱 스킴 주소를 안드로이드 intent 주소로 바꾼다. 앱이 없으면 Google Play 로 간다(게시 중일 때만). */
 export function appIntentUrl(appUrl: string) {
   const path = appUrl.slice(APP_SCHEME_URL.length);
   const scheme = APP_SCHEME_URL.slice(0, -"://".length);
-  return `intent://${path}#Intent;scheme=${scheme};package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(PLAY_STORE_URL)};end`;
+  const storeUrl = getStoreUrl("android");
+  const fallback = storeUrl
+    ? `S.browser_fallback_url=${encodeURIComponent(storeUrl)};`
+    : "";
+  return `intent://${path}#Intent;scheme=${scheme};package=${ANDROID_PACKAGE};${fallback}end`;
 }
