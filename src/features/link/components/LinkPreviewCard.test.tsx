@@ -63,7 +63,11 @@ async function press(
   await userEvent.setup().press(element);
 }
 
-afterEach(() => jest.clearAllMocks());
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+});
 
 describe("LinkPreviewCard", () => {
   test("url 이 비어 있으면 아무것도 렌더하지 않는다", async () => {
@@ -90,7 +94,6 @@ describe("LinkPreviewCard", () => {
 
     expect(screen.queryByTestId("link-preview-skeleton")).toBeNull();
     expect(screen.getByText("bucketplace.com")).toBeOnTheScreen();
-    jest.useRealTimers();
   });
 
   test("title null 이면 도메인, 도메인도 없으면 안내 문구", async () => {
@@ -113,12 +116,11 @@ describe("LinkPreviewCard", () => {
   });
 
   test("조회 실패 시 도메인 폴백 + 기본 아이콘", async () => {
-    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.spyOn(console, "error").mockImplementation(() => {});
     apiClient.get.mockRejectedValueOnce(new Error("500"));
     await renderCard("https://bucketplace.com/x");
     expect(await screen.findByText("bucketplace.com")).toBeOnTheScreen();
     expect(screen.getByTestId("link-preview-placeholder")).toBeOnTheScreen();
-    spy.mockRestore();
   });
 
   test("썸네일이 있으면 이미지, 없으면 기본 아이콘", async () => {
@@ -241,7 +243,7 @@ describe("LinkPreviewCard", () => {
 
     // 도메인은 제목이 아니라 채워 두면 지우고 다시 써야 한다(G-6).
     test("제목을 못 가져왔으면 빈 입력칸에 '제목을 직접 적어보세요'를 보여 준다", async () => {
-      const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+      jest.spyOn(console, "error").mockImplementation(() => {});
       apiClient.get.mockRejectedValueOnce(new Error("500"));
       await renderEditableCard("https://bucketplace.com/x");
       await screen.findByText("bucketplace.com");
@@ -251,7 +253,6 @@ describe("LinkPreviewCard", () => {
         "value",
         "",
       );
-      spy.mockRestore();
     });
 
     test("수정 중에 제목이 늦게 도착해도 입력한 글자를 덮어쓰지 않는다", async () => {
@@ -277,7 +278,6 @@ describe("LinkPreviewCard", () => {
       });
 
       expect(screen.getByDisplayValue("내 제목")).toBeOnTheScreen();
-      jest.useRealTimers();
     });
   });
 });
