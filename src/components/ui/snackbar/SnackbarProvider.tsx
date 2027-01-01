@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { View } from "react-native";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -344,24 +345,26 @@ function SnackbarHost({
       exiting={FadeOutDown.springify().damping(38).stiffness(420)}
       testID="snackbar-host"
       pointerEvents="box-none"
-      className="absolute inset-x-0 px-4"
+      className="absolute inset-x-0 items-center px-4"
       style={{ bottom }}
     >
-      <Snackbar
-        message={options.message}
-        icon={options.icon}
-        action={
-          options.action
-            ? {
-                label: options.action.label,
-                onPress: () => {
-                  options.action?.onPress();
-                  onDismiss();
-                },
-              }
-            : undefined
-        }
-      />
+      <View className="w-full max-w-[540px]">
+        <Snackbar
+          message={options.message}
+          icon={options.icon}
+          action={
+            options.action
+              ? {
+                  label: options.action.label,
+                  onPress: () => {
+                    options.action?.onPress();
+                    onDismiss();
+                  },
+                }
+              : undefined
+          }
+        />
+      </View>
     </Animated.View>
   );
 }
