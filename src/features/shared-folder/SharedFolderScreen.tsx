@@ -58,7 +58,10 @@ import {
   sharedFolderAppUrl,
   sharedFolderLoginHref,
 } from "@/constants/sharedFolderRoutes.constants";
-import { getInAppBrowser } from "@/features/auth/inAppBrowser";
+import {
+  getInAppBrowser,
+  getMobileInAppBrowser,
+} from "@/features/auth/inAppBrowser";
 import { useIsMobileWeb } from "@/hooks/useIsMobileWeb";
 import {
   consumeSharedFolderAutoSave,
@@ -429,6 +432,7 @@ function SaveFolderCta({
 }
 
 // 정책 2-②: 앱은 바로 로그인, 웹은 안내(모바일 시트 · 데스크톱 가운데 모달) 뒤 로그인.
+// 카카오톡·인스타그램 모바일 인앱은 로그인 주소가 앱 열기 화면이라 안내 없이 보내고, 저장은 앱에서 하므로 자동 저장을 요청하지 않는다.
 function GuestSaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
   const router = useRouter();
   const [isGuideOpen, setIsGuideOpen] = useState(false);
@@ -437,15 +441,19 @@ function GuestSaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
     requestSharedFolderAutoSave(shareToken);
     router.push(sharedFolderLoginHref(shareToken));
   };
+  const onPress = () => {
+    if (!isWeb) return goLogin();
+    if (getMobileInAppBrowser(navigator.userAgent)) {
+      return router.push(sharedFolderLoginHref(shareToken));
+    }
+    setIsGuideOpen(true);
+  };
 
   // 시트·모달은 화면 전체를 기준으로 떠야 해서 CTA 띠 밖에 둔다.
   return (
     <>
       <CtaContainer>
-        <ActionButton
-          disabled={!hasLinks}
-          onPress={() => (isWeb ? setIsGuideOpen(true) : goLogin())}
-        >
+        <ActionButton disabled={!hasLinks} onPress={onPress}>
           폴더 저장하기
         </ActionButton>
       </CtaContainer>
