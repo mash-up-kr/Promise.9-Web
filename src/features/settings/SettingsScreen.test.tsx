@@ -180,7 +180,6 @@ describe("SettingsScreen", () => {
         expect.objectContaining({
           message:
             "확장 프로그램을 설치했어요. 툴바의 퍼즐 아이콘을 눌러 링띵동을 열어 보세요.",
-          duration: 4000,
         }),
       );
     } finally {

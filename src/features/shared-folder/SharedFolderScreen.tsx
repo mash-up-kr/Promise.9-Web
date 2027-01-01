@@ -50,7 +50,10 @@ import {
   LINK_GRID_ROW_GAP,
 } from "@/components/ui/link-card/link-grid.utils";
 import { useLinkGridLayout } from "@/components/ui/link-card/useLinkGridLayout";
-import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import {
+  useSnackbar,
+  useSnackbarBottomInset,
+} from "@/components/ui/snackbar/SnackbarProvider";
 import { SUPPORT_EMAIL } from "@/constants/app.constants";
 import { isWeb } from "@/constants/platform.constants";
 import { ROUTES, sharedFolderUrl } from "@/constants/routes.constants";
@@ -367,6 +370,7 @@ interface SaveFolderCtaProps {
 
 function CtaContainer({ children }: PropsWithChildren) {
   const paddingBottom = useSaveFolderCtaBottomPadding();
+  useSnackbarBottomInset(CTA_BUTTON_HEIGHT + paddingBottom);
   return (
     <View
       pointerEvents="box-none"

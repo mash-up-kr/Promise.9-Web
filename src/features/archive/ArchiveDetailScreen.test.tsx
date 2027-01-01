@@ -416,6 +416,23 @@ describe("ArchiveDetailScreen 최근 삭제된 링크", () => {
     ).toBeOnTheScreen();
   });
 
+  test("선택 모드의 스낵바는 하단 액션을 가리지 않게 그 위 16px 에 뜬다", async () => {
+    mockPost.mockRejectedValue(new Error("network"));
+    await renderScreen();
+    await screen.findByText(sampleLink.title);
+    await fireEvent.press(screen.getByLabelText("더보기"));
+    await fireEvent.press(screen.getByText("복구하기"));
+    await fireEvent.press(screen.getByLabelText(sampleLink.title));
+    await fireEvent.press(screen.getByLabelText("복구하기"));
+
+    await screen.findByText("링크를 복구하지 못했어요. 다시 시도해주세요.");
+    // 버튼 44 + 바닥 여백 max(34, 20) + 16
+    expect(
+      StyleSheet.flatten(screen.getByTestId("snackbar-host").props.style)
+        .bottom,
+    ).toBe(44 + 34 + 16);
+  });
+
   test("컨텍스트 메뉴에서도 바로 복구한다", async () => {
     await renderScreen();
     await fireEvent(
