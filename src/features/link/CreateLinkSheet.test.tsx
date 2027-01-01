@@ -91,6 +91,11 @@ import { CreateLinkSheet } from "./CreateLinkSheet";
 const mockGet = apiClient.get as jest.Mock;
 const mockPost = apiClient.post as jest.Mock;
 
+// 입력하다 잠깐 쉰 시간.
+const TYPING_PAUSE_MS = 600;
+const wait = (ms: number) =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
 const FOLDERS_RESPONSE = {
   systemFolders: {
     all: { linkCount: 3 },
@@ -676,12 +681,15 @@ describe("CreateLinkSheet", () => {
     await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
   });
 
-  test("백드롭을 누르면 시트가 닫힌다", async () => {
+  // 시안 닫기 정책: 배경을 눌러 닫히면 입력하던 내용이 사라진다 — 취소 버튼·아래로 내리기로만 닫는다.
+  test("백드롭을 눌러도 시트가 닫히지 않는다", async () => {
     await renderSheet();
 
     await fireEvent.press(screen.getByLabelText("sheet-backdrop"));
 
-    await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+    // 닫기는 누른 뒤 비동기로 일어난다 — 바로 단언하면 닫히는 시트도 통과한다.
+    await wait(50);
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   test("저장 중에는 취소 버튼을 눌러도 시트가 닫히지 않는다", async () => {
@@ -782,6 +790,54 @@ describe("CreateLinkSheet", () => {
     await fireEvent.changeText(input, "https://toss.tech/x");
     await fireEvent(input, "blur");
     expect(await screen.findByText("프리뷰 제목")).toBeOnTheScreen();
+  });
+
+  test("올바른 주소를 붙여넣으면 blur 없이도 프리뷰 카드가 바로 뜬다", async () => {
+    mockGetByUrl({
+      "/links/preview": {
+        title: "프리뷰 제목",
+        source: "toss.tech",
+        thumbnailUrl: "https://img.test/og.png",
+      },
+    });
+    await renderSheet();
+    await fireEvent.changeText(
+      screen.getByPlaceholderText("링크 주소를 입력해주세요"),
+      "https://toss.tech/x",
+    );
+    expect(await screen.findByText("프리뷰 제목")).toBeOnTheScreen();
+  });
+
+  // 입력 중간의 주소(https://t, naver.co)도 형식은 올바르다 — 쉬었다는 이유로 확정하면 엉뚱한 미리보기가 뜬다.
+  test("한 글자씩 입력하다 멈춰도 프리뷰를 요청하지 않고, blur 하면 요청한다", async () => {
+    const previewRequestOf = (url: string) =>
+      ["/links/preview", expect.objectContaining({ params: { url } })] as const;
+    await renderSheet();
+    const urlInput = () =>
+      screen.getByPlaceholderText("링크 주소를 입력해주세요");
+    for (let length = 1; length <= "https://t".length; length++) {
+      await fireEvent.changeText(urlInput(), "https://t".slice(0, length));
+    }
+    await wait(TYPING_PAUSE_MS);
+    expect(mockGet).not.toHaveBeenCalledWith(...previewRequestOf("https://t"));
+
+    await fireEvent(urlInput(), "blur");
+    await waitFor(() =>
+      expect(mockGet).toHaveBeenCalledWith(...previewRequestOf("https://t")),
+    );
+  });
+
+  // 입력칸이 다시 만들어지면 입력 중이던 포커스(키보드)를 잃는다.
+  test("프리뷰 카드가 떠도 주소 입력칸은 다시 만들어지지 않는다", async () => {
+    await renderSheet();
+    const input = screen.getByPlaceholderText("링크 주소를 입력해주세요");
+    await fireEvent.changeText(input, "https://toss.tech/x");
+    await screen.findByText("기본");
+
+    // toBe 로 요소를 직접 비교하면 실패할 때 트리 전체를 출력하느라 멈춘다.
+    expect(
+      screen.getByPlaceholderText("링크 주소를 입력해주세요") === input,
+    ).toBe(true);
   });
 
   // 프리뷰는 blur 로 확정되지만, 비우는 순간엔 확정할 URL 이 없으니 카드도 바로 걷어야 한다.
@@ -921,7 +977,6 @@ describe("CreateLinkSheet", () => {
       await screen.findByText("프리뷰 제목");
     }
 
-    // 프리뷰가 뜨면 URL 입력이 통합 카드 안으로 옮겨져 다시 그려진다 — 그때마다 새로 찾는다.
     const urlInput = () =>
       screen.getByPlaceholderText("링크 주소를 입력해주세요");
 
@@ -1024,6 +1079,32 @@ describe("CreateLinkSheet", () => {
         expect(mockPost).toHaveBeenCalledWith(
           "/links",
           expect.objectContaining({ customTitle: "다시 읽을 글" }),
+        ),
+      );
+    });
+
+    test("주소를 한 글자 고쳤다가 같은 주소로 되돌리면 고친 제목을 유지한다", async () => {
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "제목 수정 완료" }));
+
+      await fireEvent.changeText(urlInput(), "https://toss.tech/xy");
+      await wait(TYPING_PAUSE_MS);
+      await fireEvent.changeText(urlInput(), "https://toss.tech/x");
+      await wait(TYPING_PAUSE_MS);
+      await fireEvent(urlInput(), "blur");
+      expect(screen.getByText("다시 읽을 글")).toBeOnTheScreen();
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({
+            url: "https://toss.tech/x",
+            customTitle: "다시 읽을 글",
+          }),
         ),
       );
     });

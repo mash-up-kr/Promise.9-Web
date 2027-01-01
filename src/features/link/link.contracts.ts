@@ -11,7 +11,7 @@ export const MEMO_MAX_LENGTH = 300;
 /** 서버 customTitle 상한과 같다. 글자 수는 보여 주지 않고 입력만 막는다(시안 정책). */
 export const CUSTOM_TITLE_MAX_LENGTH = 512;
 
-// 붙여넣기·프리뷰 커밋(blur)·저장 시점의 형식 검사에 쓰고, 통과하면 저장할 형태(스킴 보정)를 돌려준다.
+// 붙여넣기·프리뷰 커밋·저장 시점의 형식 검사에 쓰고, 통과하면 저장할 형태(스킴 보정)를 돌려준다.
 // 거부하면 사유별 안내 문구를 오류 메시지로 싣는다.
 // createLinkSchema.url 과는 분리된 스키마다(저장 버튼 활성화 조건은 형식 무관, 비어있지 않음뿐이라 시안 정책).
 export const linkUrlSchema = z.string().transform((value, ctx) => {
@@ -34,7 +34,7 @@ export const createLinkSchema = z.object({
   memo: z.string().max(MEMO_MAX_LENGTH, "메모가 너무 깁니다").optional(),
   // 입력 중인 고친 제목 — null 이면 손대지 않았다. 저장 시 toCustomTitle 로 정규화한다.
   customTitle: z.string().nullable(),
-  // LinkPreviewCard 트리거용 — blur 로 확정된 URL(저장 payload 엔 미포함).
+  // LinkPreviewCard 트리거용 — 확정된 URL(저장 payload 엔 미포함).
   previewUrl: z.string().optional(),
 });
 

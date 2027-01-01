@@ -20,7 +20,7 @@ export const inputStyles = tv({
   variants: {
     variant: {
       pill: "h-10 flex-1 rounded-full bg-gray-800 px-3",
-      field: "min-h-13 w-full rounded-[20px] bg-opacity-white-10 p-4",
+      field: "min-h-13 w-full gap-2 rounded-[20px] bg-opacity-white-10 p-4",
     },
   },
 });
@@ -113,6 +113,9 @@ export function InputField({
           accessibilityRole="button"
           accessibilityLabel="입력 지우기"
           onPress={() => onChangeText?.("")}
+          // 보이는 크기는 시안의 16 그대로 두고 터치 타깃만 44 로 넓힌다. 왼쪽은 글자 칸과의 간격(8)까지만
+          // 넓혀 글자 끝을 누를 때 입력이 지워지지 않게 하고, 모자란 폭은 오른쪽에서 채운다.
+          hitSlop={{ top: 14, bottom: 14, left: 8, right: 20 }}
           // Figma clear icon: white-50 원 + 배경색(gray-800) X
           className="size-4 rounded-full bg-opacity-white-50"
         >
