@@ -11,3 +11,7 @@ export const LINK_URL_ERROR_MESSAGES: Record<LinkUrlRejectReason, string> = {
   "too-long": "링크 주소는 최대 2,048자까지 저장할 수 있어요",
   "not-found": "공유한 내용에서 링크 주소를 찾지 못했어요",
 };
+
+/** 붙여넣기 버튼 — 복사한 내용에 링크가 없을 때(공유의 not-found 문구와 다른 상황). */
+export const PASTE_LINK_NOT_FOUND_MESSAGE =
+  "복사한 내용에서 링크 주소를 찾지 못했어요";
