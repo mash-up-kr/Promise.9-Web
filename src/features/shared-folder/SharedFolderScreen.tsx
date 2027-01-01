@@ -115,8 +115,7 @@ export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
       if (consumeSharedFolderAutoSave(token)) setAutoSaveToken(token);
     }, [token]),
   );
-  // 홈은 보호 라우트라 로그인 안 된 사람에게는 이동이 무시된다 — 로그인으로 보낸다.
-  const homeHref: Href = isSignedIn ? ROUTES.HOME : ROUTES.LOGIN;
+  const homeHref = isSignedIn ? ROUTES.HOME : getGuestHomeHref(token);
 
   return (
     <View className="flex-1">
@@ -146,6 +145,14 @@ export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
       </AsyncBoundary>
     </View>
   );
+}
+
+// 홈은 보호 라우트라 로그인 안 된 사람에게는 이동이 무시된다 — 로그인으로 보낸다.
+// 모바일 인앱은 로그인 주소가 앱 열기 화면이라, 보던 폴더를 열고 돌아올 수 있게 토큰을 싣는다.
+function getGuestHomeHref(shareToken: string): Href {
+  return isWeb && getMobileInAppBrowser(navigator.userAgent)
+    ? sharedFolderLoginHref(shareToken)
+    : ROUTES.LOGIN;
 }
 
 interface SharedFolderHeaderProps {
