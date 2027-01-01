@@ -75,6 +75,27 @@ describe("ActionButton (스킨)", () => {
     expect(screen.getByText("저장")).toBeOnTheScreen();
   });
 
+  test("xsmall(36px)은 터치 영역 44 를 hitSlop 으로 채운다", async () => {
+    await render(
+      <ActionButton size="xsmall" onPress={jest.fn()}>
+        설치
+      </ActionButton>,
+    );
+    expect(screen.getByRole("button", { name: "설치" })).toHaveProp("hitSlop", {
+      top: 4,
+      bottom: 4,
+    });
+  });
+
+  test("xsmall + isLoading 이면 스피너가 보인다", async () => {
+    await render(
+      <ActionButton size="xsmall" onPress={jest.fn()} isLoading>
+        설치
+      </ActionButton>,
+    );
+    expect(screen.getByRole("progressbar")).toBeOnTheScreen();
+  });
+
   test("숫자 children 도 텍스트로 렌더한다", async () => {
     await render(<ActionButton onPress={jest.fn()}>{3}</ActionButton>);
     expect(screen.getByText("3")).toBeOnTheScreen();
@@ -124,6 +145,18 @@ describe("actionButtonStyles", () => {
     const cls = actionButtonStyles({ variant: "primary", ...resting });
     expect(cls).toContain("h-12");
     expect(cls).toContain("rounded-full");
+  });
+
+  test("xsmall 은 시안 Action Button / 36(높이 36·좌우 14)이다", () => {
+    const cls = actionButtonStyles({
+      size: "xsmall",
+      variant: "primary",
+      ...resting,
+    });
+    expect(cls).toContain("h-9");
+    expect(cls).toContain("px-3.5");
+    expect(cls).not.toContain("px-4");
+    expect(cls).not.toContain("min-w-");
   });
 
   test("primary 는 흰 배경이다", () => {
