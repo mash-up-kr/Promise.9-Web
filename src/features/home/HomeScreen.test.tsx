@@ -13,6 +13,17 @@ jest.mock("@/features/extension-install/ExtensionInstallCard", () => {
   };
 });
 
+// 어떤 글리프를 그리는지 보려고 해당 아이콘만 testID 스텁으로 바꾼다.
+jest.mock("@promise9/ui/icon/FolderIcon", () => {
+  const { createElement } = require("react");
+  const { View } = require("react-native");
+  return {
+    ...jest.requireActual("@promise9/ui/icon/FolderIcon"),
+    FolderIcon: (props: object) =>
+      createElement(View, { ...props, testID: "icon-folder" }),
+  };
+});
+
 import { apiClient } from "@shared/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react-native";
@@ -237,6 +248,8 @@ describe("HomeScreen", () => {
     expect(
       screen.getByRole("button", { name: "새 폴더 만들기" }),
     ).toBeOnTheScreen();
+    // Figma Empty State - Folders 는 채운 폴더 글리프(Icon/Folder)다(#236).
+    expect(screen.getByTestId("icon-folder")).toBeOnTheScreen();
     // 최근 저장은 그대로 남는다.
     expect(screen.getByText("최근 저장")).toBeOnTheScreen();
   });
