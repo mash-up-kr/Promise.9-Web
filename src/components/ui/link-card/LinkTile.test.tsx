@@ -42,6 +42,22 @@ describe("LinkTile", () => {
     expect(screen.getByTestId("link-tile-selected-badge")).toBeOnTheScreen();
   });
 
+  // #235 — 선택 테두리가 썸네일 바깥에 붙으면 선택하는 순간 그리드가 밀린다.
+  test("선택해도 썸네일 영역은 그대로고 테두리는 안쪽 오버레이에 그린다", async () => {
+    await render(<LinkTile link={link} />);
+    const unselectedClassName = screen.getByTestId("link-tile-thumbnail").props
+      .className;
+
+    await render(<LinkTile link={link} isSelected />);
+    expect(screen.getByTestId("link-tile-thumbnail").props.className).toBe(
+      unselectedClassName,
+    );
+    const overlayClassName = screen.getByTestId("link-tile-selected-overlay")
+      .props.className;
+    expect(overlayClassName).toContain("absolute inset-0");
+    expect(overlayClassName).toContain("border-2 border-yellow-300");
+  });
+
   test("기본(미선택)에는 선택 표시가 없다", async () => {
     await render(<LinkTile link={link} />);
     expect(
