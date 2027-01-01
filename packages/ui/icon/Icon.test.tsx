@@ -41,6 +41,12 @@ describe("Icon", () => {
     expect(stubProps?.fill).toBe("#3b82f6");
   });
 
+  // 웹은 color 가 prop 으로 오지 않는다 — 브라우저가 해석하도록 currentColor 를 그대로 둔다.
+  test("매핑된 색이 없으면 currentColor 를 그대로 전달한다", async () => {
+    await render(<Icon iconNode={StubIcon} fill="currentColor" />);
+    expect(stubProps?.fill).toBe("currentColor");
+  });
+
   test("fill 을 생략하면 fill prop 을 전달하지 않는다", async () => {
     await render(<Icon iconNode={StubIcon} className="text-blue-500" />);
     expect(stubProps).not.toHaveProperty("fill");
