@@ -91,6 +91,11 @@ import { CreateLinkSheet } from "./CreateLinkSheet";
 const mockGet = apiClient.get as jest.Mock;
 const mockPost = apiClient.post as jest.Mock;
 
+// 입력하다 잠깐 쉰 시간.
+const TYPING_PAUSE_MS = 600;
+const wait = (ms: number) =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
 const FOLDERS_RESPONSE = {
   systemFolders: {
     all: { linkCount: 3 },
@@ -682,6 +687,8 @@ describe("CreateLinkSheet", () => {
 
     await fireEvent.press(screen.getByLabelText("sheet-backdrop"));
 
+    // 닫기는 누른 뒤 비동기로 일어난다 — 바로 단언하면 닫히는 시트도 통과한다.
+    await wait(50);
     expect(mockDispatch).not.toHaveBeenCalled();
   });
 
@@ -801,23 +808,22 @@ describe("CreateLinkSheet", () => {
     expect(await screen.findByText("프리뷰 제목")).toBeOnTheScreen();
   });
 
-  test("이어서 입력하는 동안에는 프리뷰를 요청하지 않고, 멈추면 blur 없이 요청한다", async () => {
+  // 입력 중간의 주소(https://t, naver.co)도 형식은 올바르다 — 쉬었다는 이유로 확정하면 엉뚱한 미리보기가 뜬다.
+  test("한 글자씩 입력하다 멈춰도 프리뷰를 요청하지 않고, blur 하면 요청한다", async () => {
     const previewRequestOf = (url: string) =>
       ["/links/preview", expect.objectContaining({ params: { url } })] as const;
     await renderSheet();
     const urlInput = () =>
       screen.getByPlaceholderText("링크 주소를 입력해주세요");
-    await fireEvent.changeText(urlInput(), "https://toss.tech/");
-    await fireEvent.changeText(urlInput(), "https://toss.tech/x");
-    await fireEvent.changeText(urlInput(), "https://toss.tech/xy");
+    for (let length = 1; length <= "https://t".length; length++) {
+      await fireEvent.changeText(urlInput(), "https://t".slice(0, length));
+    }
+    await wait(TYPING_PAUSE_MS);
+    expect(mockGet).not.toHaveBeenCalledWith(...previewRequestOf("https://t"));
 
+    await fireEvent(urlInput(), "blur");
     await waitFor(() =>
-      expect(mockGet).toHaveBeenCalledWith(
-        ...previewRequestOf("https://toss.tech/xy"),
-      ),
-    );
-    expect(mockGet).not.toHaveBeenCalledWith(
-      ...previewRequestOf("https://toss.tech/x"),
+      expect(mockGet).toHaveBeenCalledWith(...previewRequestOf("https://t")),
     );
   });
 
@@ -1073,6 +1079,32 @@ describe("CreateLinkSheet", () => {
         expect(mockPost).toHaveBeenCalledWith(
           "/links",
           expect.objectContaining({ customTitle: "다시 읽을 글" }),
+        ),
+      );
+    });
+
+    test("주소를 한 글자 고쳤다가 같은 주소로 되돌리면 고친 제목을 유지한다", async () => {
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "제목 수정 완료" }));
+
+      await fireEvent.changeText(urlInput(), "https://toss.tech/xy");
+      await wait(TYPING_PAUSE_MS);
+      await fireEvent.changeText(urlInput(), "https://toss.tech/x");
+      await wait(TYPING_PAUSE_MS);
+      await fireEvent(urlInput(), "blur");
+      expect(screen.getByText("다시 읽을 글")).toBeOnTheScreen();
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({
+            url: "https://toss.tech/x",
+            customTitle: "다시 읽을 글",
+          }),
         ),
       );
     });

@@ -23,7 +23,6 @@ import {
   useWatch,
 } from "react-hook-form";
 import { Keyboard, View } from "react-native";
-import { useDebounce } from "react-simplikit";
 import { useAnalytics } from "@/components/analytics/AnalyticsContext";
 import {
   BottomSheetHeader,
@@ -81,8 +80,6 @@ import {
   useTutorialTargetAction,
 } from "@/features/tutorial/tutorialTargets";
 import { useTrackClick } from "@/hooks/useTrackClick";
-
-const PREVIEW_COMMIT_DEBOUNCE_MS = 500;
 
 export function CreateLinkSheet() {
   const analytics = useAnalytics();
@@ -388,10 +385,6 @@ function UrlPreviewField({
     if (nextPreviewUrl !== previewUrl) setValue("customTitle", null);
     setValue("previewUrl", nextPreviewUrl);
   };
-  const debouncedCommitPreview = useDebounce(
-    commitPreview,
-    PREVIEW_COMMIT_DEBOUNCE_MS,
-  );
 
   useEffect(
     function checkClipboardHasText() {
@@ -436,19 +429,14 @@ function UrlPreviewField({
             value={field.value}
             onChangeText={(text) => {
               field.onChange(text);
-              // 한 번에 여러 글자가 들어오면 붙여넣기라 바로 확정하고, 한 글자씩 입력하는 동안은 멈출 때까지 미뤄 요청을 줄인다.
-              // 비우면(clear 버튼·전부 삭제) 확정할 URL 이 없다 — 기다리면 지운 뒤에도 카드가 남는다.
+              // 한 번에 여러 글자가 들어오면 붙여넣기라 바로 확정한다. 한 글자씩 입력하는 중간의 주소(https://t)도
+              // 형식은 올바르므로, 직접 입력한 주소는 blur 에서만 확정한다.
+              // 비우면(clear 버튼·전부 삭제) 확정할 URL 이 없다 — blur 를 기다리면 지운 뒤에도 카드가 남는다.
               const isPasted = text.length - field.value.length > 1;
-              if (isPasted || text.length === 0) {
-                debouncedCommitPreview.cancel();
-                commitPreview(text);
-                return;
-              }
-              debouncedCommitPreview(text);
+              if (isPasted || text.length === 0) commitPreview(text);
             }}
             onBlur={() => {
               field.onBlur();
-              debouncedCommitPreview.cancel();
               commitPreview(field.value);
             }}
           />
@@ -456,7 +444,7 @@ function UrlPreviewField({
             <InputSlot
               accessibilityRole="button"
               onPress={handlePasteUrl}
-              className="pl-3"
+              className="pl-1"
             >
               <Text variant="label-2-semibold" className="text-action-inverse">
                 붙여넣기
@@ -490,7 +478,7 @@ function UrlPreviewField({
         </View>
       )}
       <View
-        className={`flex-row items-center ${hasPreview ? "h-13 px-4" : "min-h-13 p-4"}`}
+        className={`flex-row items-center gap-2 ${hasPreview ? "h-13 px-4" : "min-h-13 p-4"}`}
       >
         {urlField}
       </View>
