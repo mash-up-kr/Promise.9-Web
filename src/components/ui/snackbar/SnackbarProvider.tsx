@@ -85,6 +85,8 @@ function useSnackbarOutletContext(): SnackbarOutletContextValue {
 interface ScreenEntry {
   id: string;
   isModal: boolean;
+  /** 닫히기 시작한 모달 — 화면에는 남아 있지만 스낵바 자리로는 세지 않는다. */
+  isLeaving: boolean;
 }
 
 interface BottomInsetEntry {
@@ -94,8 +96,9 @@ interface BottomInsetEntry {
 }
 
 interface SnackbarLayoutContextValue {
-  registerScreen: (screen: ScreenEntry) => void;
+  registerScreen: (screen: Omit<ScreenEntry, "isLeaving">) => void;
   unregisterScreen: (id: string) => void;
+  setScreenLeaving: (id: string, isLeaving: boolean) => void;
   registerBottomInset: (entry: BottomInsetEntry) => void;
   unregisterBottomInset: (id: string) => void;
 }
@@ -106,7 +109,7 @@ const SnackbarLayoutContext = createContext<SnackbarLayoutContextValue | null>(
 
 interface SnackbarScreenContextValue {
   id: string;
-  leave: () => void;
+  setLeaving: (isLeaving: boolean) => void;
 }
 
 const SnackbarScreenContext = createContext<SnackbarScreenContextValue | null>(
@@ -118,7 +121,10 @@ function splitScreens(screens: ScreenEntry[]) {
   const baseIndex = screens.map((screen) => screen.isModal).lastIndexOf(false);
   return {
     baseScreenId: screens[baseIndex]?.id ?? null,
-    modalIds: screens.slice(baseIndex + 1).map((screen) => screen.id),
+    modalIds: screens
+      .slice(baseIndex + 1)
+      .filter((screen) => !screen.isLeaving)
+      .map((screen) => screen.id),
   };
 }
 
@@ -166,12 +172,23 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
     const unregisterBottomInset = (id: string) =>
       setBottomInsets((entries) => entries.filter((entry) => entry.id !== id));
     return {
-      registerScreen: (screen: ScreenEntry) =>
+      registerScreen: (screen: Omit<ScreenEntry, "isLeaving">) =>
         updateScreens([
           ...screensRef.current.filter(({ id }) => id !== screen.id),
-          screen,
+          { ...screen, isLeaving: false },
         ]),
       unregisterScreen,
+      setScreenLeaving: (id: string, isLeaving: boolean) => {
+        const hasChange = screensRef.current.some(
+          (screen) => screen.id === id && screen.isLeaving !== isLeaving,
+        );
+        if (!hasChange) return;
+        updateScreens(
+          screensRef.current.map((screen) =>
+            screen.id === id ? { ...screen, isLeaving } : screen,
+          ),
+        );
+      },
       registerBottomInset: (entry: BottomInsetEntry) =>
         setBottomInsets((entries) => [
           ...entries.filter(({ id }) => id !== entry.id),
@@ -242,7 +259,7 @@ export function SnackbarScreen({ isModal, children }: SnackbarScreenProps) {
       "SnackbarScreen 은 <SnackbarProvider> 안에서만 쓸 수 있습니다.",
     );
   }
-  const { registerScreen, unregisterScreen } = layout;
+  const { registerScreen, unregisterScreen, setScreenLeaving } = layout;
 
   useLayoutEffect(() => {
     registerScreen({ id, isModal });
@@ -252,11 +269,9 @@ export function SnackbarScreen({ isModal, children }: SnackbarScreenProps) {
   const value = useMemo(
     () => ({
       id,
-      leave: () => {
-        if (isModal) unregisterScreen(id);
-      },
+      setLeaving: (isLeaving: boolean) => setScreenLeaving(id, isLeaving),
     }),
-    [id, isModal, unregisterScreen],
+    [id, setScreenLeaving],
   );
 
   return (
@@ -272,8 +287,14 @@ export function SnackbarScreen({ isModal, children }: SnackbarScreenProps) {
  * 닫히는 시트 자리에 그렸다가 옮기면 위치가 튄다.
  */
 export function useLeaveSnackbarScreen() {
-  const leave = useContext(SnackbarScreenContext)?.leave;
-  return useCallback(() => leave?.(), [leave]);
+  const setLeaving = useContext(SnackbarScreenContext)?.setLeaving;
+  return useCallback(() => setLeaving?.(true), [setLeaving]);
+}
+
+/** 닫히던 시트가 다시 열리면 부른다 — 그 뒤의 스낵바는 다시 그 시트의 것이다. */
+export function useRejoinSnackbarScreen() {
+  const setLeaving = useContext(SnackbarScreenContext)?.setLeaving;
+  return useCallback(() => setLeaving?.(false), [setLeaving]);
 }
 
 /** 화면 하단에 고정된 요소(탭 바 · CTA)가 보이는 동안 스낵바를 그 위로 올린다. inset 은 화면 바닥부터 요소 윗변까지. */

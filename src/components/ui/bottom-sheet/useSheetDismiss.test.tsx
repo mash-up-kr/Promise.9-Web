@@ -87,4 +87,42 @@ describe("useSheetDismiss", () => {
       ),
     ).toBeNull();
   });
+
+  // 닫히는 시트를 다시 잡아 올리거나 키보드가 내려가며 시트가 제자리로 돌아오는 경우.
+  test("dismiss 한 시트가 다시 열리면 그 뒤의 스낵바를 다시 시트 안에 그린다", async () => {
+    function ShowButton() {
+      const { show } = useSnackbar();
+      return (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => show({ message: "저장하지 못했어요" })}
+        >
+          <Text>저장</Text>
+        </Pressable>
+      );
+    }
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <SnackbarProvider>
+          <View testID="sheet-route">
+            <SnackbarScreen isModal>
+              <BottomSheet onClose={jest.fn()}>
+                <DismissButton />
+                <ShowButton />
+              </BottomSheet>
+            </SnackbarScreen>
+          </View>
+        </SnackbarProvider>
+      </SafeAreaProvider>,
+    );
+
+    const user = userEvent.setup();
+    await user.press(screen.getByText("닫기"));
+    await user.press(screen.getByLabelText("sheet-reopen"));
+    await user.press(screen.getByText("저장"));
+
+    expect(
+      within(screen.getByTestId("sheet-route")).getByText("저장하지 못했어요"),
+    ).toBeOnTheScreen();
+  });
 });

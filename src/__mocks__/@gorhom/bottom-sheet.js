@@ -13,6 +13,7 @@ const BottomSheet = React.forwardRef(
     {
       children,
       onChange,
+      onAnimate,
       backdropComponent: Backdrop,
       enablePanDownToClose = true,
     },
@@ -50,6 +51,11 @@ const BottomSheet = React.forwardRef(
             onPress: () => {
               if (enablePanDownToClose) onChange?.(-1);
             },
+          }),
+          // "sheet-reopen" 을 누르면 닫히던 시트가 다시 열린 위치로 돌아가는 것을 시뮬레이션한다.
+          React.createElement(Pressable, {
+            accessibilityLabel: "sheet-reopen",
+            onPress: () => onAnimate?.(-1, 0),
           }),
           children,
         ),
