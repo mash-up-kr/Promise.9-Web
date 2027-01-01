@@ -219,56 +219,62 @@ function CalendarView({
 
   return (
     <View className="gap-4">
-      <View className="flex-row items-center justify-between">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="연/월 선택"
-          onPress={onOpenWheel}
-          className="flex-row items-center gap-1"
-        >
-          <Text variant="heading-3" className="text-text-strong">
-            {year}년 {month}월
-          </Text>
-          <Icon
-            iconNode={ChevronRight}
-            className="text-text-strong"
-            size={16}
-            strokeWidth={1}
-          />
-        </Pressable>
-        <View className="flex-row gap-2">
+      <View className="gap-2">
+        <View className="flex-row items-center justify-between">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="이전 달"
-            onPress={onPrevMonth}
+            accessibilityLabel="연/월 선택"
+            onPress={onOpenWheel}
+            className="flex-row items-center gap-1"
           >
-            <Icon
-              iconNode={ChevronLeft}
-              strokeWidth={2}
-              className="text-icon-normal"
-            />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="다음 달"
-            onPress={onNextMonth}
-          >
+            <Text variant="heading-3" className="text-text-strong">
+              {year}년 {month}월
+            </Text>
             <Icon
               iconNode={ChevronRight}
-              strokeWidth={2}
-              className="text-icon-normal"
+              className="text-text-strong"
+              size={16}
+              strokeWidth={1}
             />
           </Pressable>
-        </View>
-      </View>
-      <View className="flex-row">
-        {WEEKDAY_LABELS.map((label) => (
-          <View key={label} className="flex-1 items-center">
-            <Text variant="caption-2" className="text-text-assistive">
-              {label}
-            </Text>
+          <View className="flex-row gap-2">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="이전 달"
+              onPress={onPrevMonth}
+              className="size-8 items-center justify-center"
+            >
+              <Icon
+                iconNode={ChevronLeft}
+                size={24}
+                strokeWidth={2}
+                className="text-icon-normal"
+              />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="다음 달"
+              onPress={onNextMonth}
+              className="size-8 items-center justify-center"
+            >
+              <Icon
+                iconNode={ChevronRight}
+                size={24}
+                strokeWidth={2}
+                className="text-icon-normal"
+              />
+            </Pressable>
           </View>
-        ))}
+        </View>
+        <View className="flex-row">
+          {WEEKDAY_LABELS.map((label) => (
+            <View key={label} className="flex-1 items-center">
+              <Text variant="caption-2" className="text-text-assistive">
+                {label}
+              </Text>
+            </View>
+          ))}
+        </View>
       </View>
       {weeks.map((week, weekIndex) => (
         <View key={`week-${weekIndex}`} className="flex-row">
