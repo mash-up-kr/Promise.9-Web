@@ -463,7 +463,7 @@ function GuestSaveFolderCta({ shareToken, hasLinks }: SaveFolderCtaProps) {
   );
 }
 
-// 스토어로 보내는 웹 설치 주소(/app) — 플레이 출시 전 안드로이드는 그 화면의 안내를 그대로 따른다.
+// 스토어로 보내는 웹 설치 주소(/app) — 기기 판별과 스토어 이동은 그 화면이 맡는다.
 const APP_DOWNLOAD_HREF = "/app";
 
 interface GuestSaveGuideProps {
