@@ -211,7 +211,9 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
       current,
       enteredId,
       activeOutletId: findActiveOutletId(current, modalIds),
-      bottomInset: insets.length > 0 ? Math.max(...insets) : null,
+      // 루트 자리는 Android·웹에서 시트 위에 그려진다 — 시트가 열려 있으면 그 한가운데를 가리지 않게 바닥에 둔다.
+      bottomInset:
+        modalIds.length === 0 && insets.length > 0 ? Math.max(...insets) : null,
       onEntered: setEnteredId,
       hide,
     };
@@ -248,7 +250,7 @@ interface SnackbarScreenProps extends PropsWithChildren {
 
 /**
  * 루트 스택의 화면 하나. 스낵바 위치는 맨 위 화면(투명 모달 제외)의 하단 고정 요소를 따른다.
- * 투명 모달이 열린 동안 띄운 스낵바는 그 모달의 것이라 바닥에 둔다 — iOS 는 그 라우트를 네이티브 모달로 띄워
+ * 투명 모달이 열려 있는 동안에는 바닥에 둔다. 그동안 띄운 스낵바는 그 모달의 것이다 — iOS 는 그 라우트를 네이티브 모달로 띄워
  * 루트에 그린 스낵바가 그 아래에 깔리므로 라우트 안 자리에 그리고, Android·웹은 루트 스낵바가 그대로 위에 보인다.
  */
 export function SnackbarScreen({ isModal, children }: SnackbarScreenProps) {
@@ -334,15 +336,11 @@ function SnackbarSlot({ outletId }: { outletId: string }) {
   const isDrawnHere =
     activeOutletId === outletId || (!isIOS && outletId === ROOT_OUTLET_ID);
   if (!current || !isDrawnHere) return null;
-  const isOnBaseScreen = activeOutletId === ROOT_OUTLET_ID;
   return (
     <SnackbarHost
       key={current.id}
       options={current}
-      bottom={
-        ((isOnBaseScreen ? bottomInset : null) ?? insets.bottom) +
-        GAP_ABOVE_BOTTOM
-      }
+      bottom={(bottomInset ?? insets.bottom) + GAP_ABOVE_BOTTOM}
       shouldAnimateIn={current.id !== enteredId}
       onEntered={onEntered}
       onDismiss={hide}

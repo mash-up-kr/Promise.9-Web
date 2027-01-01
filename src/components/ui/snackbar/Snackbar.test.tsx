@@ -449,6 +449,22 @@ describe("Snackbar", () => {
       expect(getSnackbarBottom()).toBe(34 + 16);
     });
 
+    // 루트 자리는 Android·웹에서 시트 위에 그려진다 — 탭 바 높이에 두면 나중에 열린 시트 한가운데를 가린다.
+    test.each([
+      ["iOS", true],
+      ["Android·웹", false],
+    ])("%s: 탭 바 위에 떠 있는 동안 시트가 열리면 바닥으로 내린다", async (_, isIOS) => {
+      mockPlatform.isIOS = isIOS;
+      const user = userEvent.setup();
+      await render(<Screens />);
+      await user.press(screen.getByLabelText("show"));
+      expect(getSnackbarBottom()).toBe(TAB_BAR_INSET + 16);
+
+      await screen.rerender(<Screens isSheetOpen />);
+
+      expect(getSnackbarBottom()).toBe(34 + 16);
+    });
+
     // 닫히던 시트를 다시 잡아 올리면 시트는 열린 채 남는다 — 그 뒤의 스낵바는 다시 시트의 것이다.
     test.each([
       ["iOS", true],
