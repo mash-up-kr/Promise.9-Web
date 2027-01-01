@@ -1,11 +1,9 @@
 import { useReduceMotion } from "@promise9/ui/hooks/useReduceMotion";
-import { Icon } from "@promise9/ui/icon/Icon";
 import { Skeleton } from "@promise9/ui/skeleton/Skeleton";
 import { Text } from "@promise9/ui/text/Text";
 import { linkQueries } from "@shared/entities/link/link.queries";
 import { isWebUrl } from "@shared/link/link.utils";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "lucide-react-native";
 import {
   type ComponentType,
   type ReactNode,
@@ -26,6 +24,9 @@ import { getDomain, normalizeCustomTitle } from "@/features/link/link.utils";
 import { TitleEditButton } from "./TitleEditButton";
 import { EMPTY_TITLE_PLACEHOLDER, TitleField } from "./TitleField";
 
+// ThumbnailFallback 과 같은 그림·비율이다. 그 컴포넌트는 expo-image 를 쓰는데
+// iOS 공유 익스텐션에는 expo-image 가 없어 여기서는 RN Image 로 직접 그린다.
+const FALLBACK_THUMBNAIL = require("@/assets/images/no-thumbnail.png");
 const FALLBACK_TITLE = "제목을 불러오지 못했어요";
 // 스켈레톤 최대 노출 시간(시안 정책) — 이후엔 도메인 폴백으로 전환한다.
 const TIMEOUT_MS = 5000;
@@ -248,12 +249,12 @@ function ThumbnailSlot({
       testID="link-preview-placeholder"
       className={`${sizeClassName} items-center justify-center bg-background-thumbnail`}
     >
-      <Icon
-        iconNode={Link}
-        size={isSmall ? 12 : 24}
-        // 시안 선 2(24 기준) — 20 칸의 작은 아이콘은 같은 비율로 줄인다.
-        strokeWidth={isSmall ? 1 : 2}
-        className="text-text-assistive"
+      <Image
+        testID="link-preview-fallback-image"
+        source={FALLBACK_THUMBNAIL}
+        resizeMode="contain"
+        // react-native-web 은 에셋의 원본 크기를 인라인 스타일로 넣어 className 크기를 덮는다.
+        style={{ width: "75%", height: "75%" }}
       />
     </View>
   );
