@@ -123,7 +123,7 @@ function DismissButton({ onPress }: { onPress: () => void }) {
       <Icon
         iconNode={X}
         size={20}
-        strokeWidth={1.5}
+        strokeWidth={1.25}
         className="text-icon-alternative"
       />
     </Pressable>

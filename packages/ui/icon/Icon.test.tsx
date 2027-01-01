@@ -34,6 +34,13 @@ describe("Icon", () => {
     expect(stubProps?.size).toBe(18);
   });
 
+  // Figma Icon 세트 규칙: 선 1.5 를 크기와 무관하게 유지한다(#236).
+  test("strokeWidth 를 생략하면 크기와 무관한 1.5 가 적용된다", async () => {
+    await render(<Icon iconNode={StubIcon} size={16} />);
+    expect(stubProps?.strokeWidth).toBe(1.5);
+    expect(stubProps?.absoluteStrokeWidth).toBe(true);
+  });
+
   test("size·strokeWidth 등 lucide props 는 그대로 전달된다", async () => {
     await render(<Icon iconNode={StubIcon} size={32} strokeWidth={1.5} />);
     expect(stubProps?.size).toBe(32);

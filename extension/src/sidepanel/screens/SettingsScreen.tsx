@@ -130,7 +130,12 @@ function ChannelCaption() {
 function AllOffCaption() {
   return (
     <p className="flex items-center gap-1.5 px-1 text-body-3 text-text-normal">
-      <Icon iconNode={CircleAlert} size={14} className="text-icon-normal" />
+      <Icon
+        iconNode={CircleAlert}
+        size={14}
+        strokeWidth={1.25}
+        className="text-icon-normal"
+      />
       알림이 모두 꺼져 있어서 리마인드를 알려드릴 수 없어요.
     </p>
   );

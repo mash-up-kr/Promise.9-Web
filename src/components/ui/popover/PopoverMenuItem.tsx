@@ -35,8 +35,9 @@ export function PopoverMenuItem({
       <Icon
         iconNode={icon}
         size={20}
+        strokeWidth={1.3}
         className={
-          isDestructive ? "text-action-destructive" : "text-icon-normal"
+          isDestructive ? "text-action-destructive" : "text-opacity-white-70"
         }
       />
       <Text

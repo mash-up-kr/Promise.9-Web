@@ -85,7 +85,8 @@ export function ArchiveDetailPopover({
               <Icon
                 iconNode={isSortExpanded ? ChevronUp : ChevronDown}
                 size={20}
-                className="text-icon-normal"
+                strokeWidth={1.3}
+                className="text-opacity-white-70"
               />
             }
             onPress={() => setIsSortExpanded((expanded) => !expanded)}

@@ -73,7 +73,12 @@ function DismissibleCard({ className = "" }: ExtensionInstallCardProps) {
           }}
           className="-m-2 p-2 active:opacity-60"
         >
-          <Icon iconNode={X} size={20} className="text-icon-assistive" />
+          <Icon
+            iconNode={X}
+            size={20}
+            strokeWidth={1.25}
+            className="text-icon-assistive"
+          />
         </TrackedPressable>
       </View>
       <View className="flex-row">

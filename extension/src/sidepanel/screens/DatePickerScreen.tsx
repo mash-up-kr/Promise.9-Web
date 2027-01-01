@@ -62,16 +62,19 @@ export function DatePickerScreen({
             className="flex items-center gap-1 text-heading-3-medium text-text-strong"
           >
             {visible.year}년 {visible.month}월
-            <Chevron direction={isPickingMonth ? "up" : "down"} />
+            <Chevron
+              direction={isPickingMonth ? "up" : "down"}
+              strokeWidth={isPickingMonth ? 1.5 : 1}
+            />
           </button>
 
           {!isPickingMonth && (
             <div className="flex gap-1">
               <IconButton label="이전 달" onClick={() => shiftMonth(-1)}>
-                <Chevron direction="left" />
+                <Chevron direction="left" strokeWidth={2} />
               </IconButton>
               <IconButton label="다음 달" onClick={() => shiftMonth(1)}>
-                <Chevron direction="right" />
+                <Chevron direction="right" strokeWidth={2} />
               </IconButton>
             </div>
           )}
@@ -229,7 +232,14 @@ const ROTATION = {
   right: "-rotate-90",
 } as const;
 
-function Chevron({ direction }: { direction: keyof typeof ROTATION }) {
+// 시안 두께: 월 이동 화살표 2 · 월 선택 토글은 닫힘 1 / 펼침 1.5.
+function Chevron({
+  direction,
+  strokeWidth,
+}: {
+  direction: keyof typeof ROTATION;
+  strokeWidth: number;
+}) {
   return (
     <svg
       width="16"
@@ -242,7 +252,7 @@ function Chevron({ direction }: { direction: keyof typeof ROTATION }) {
       <path
         d="m4 6 4 4 4-4"
         stroke="currentColor"
-        strokeWidth="1.6"
+        strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

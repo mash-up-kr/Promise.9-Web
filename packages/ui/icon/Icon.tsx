@@ -25,7 +25,24 @@ export interface IconProps extends Omit<LucideProps, "className"> {
   className?: string;
 }
 
-export function Icon({ iconNode, className, size = 18, ...props }: IconProps) {
+// Figma Icon 세트 규칙(24 그리드 · 선 1.5)은 작은 크기에서도 선을 1.5px 로 유지한다 —
+// lucide 기본(2, 크기 비례) 대신 이 값을 기본으로 두고, 시안이 다른 곳만 strokeWidth 를 명시한다.
+export function Icon({
+  iconNode,
+  className,
+  size = 18,
+  strokeWidth = 1.5,
+  absoluteStrokeWidth = true,
+  ...props
+}: IconProps) {
   const StyledIcon = getStyledIcon(iconNode);
-  return <StyledIcon className={className} size={size} {...props} />;
+  return (
+    <StyledIcon
+      className={className}
+      size={size}
+      strokeWidth={strokeWidth}
+      absoluteStrokeWidth={absoluteStrokeWidth}
+      {...props}
+    />
+  );
 }

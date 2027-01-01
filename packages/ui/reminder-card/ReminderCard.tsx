@@ -96,7 +96,12 @@ export function ReminderOnCard({
         className="h-13 flex-row items-start justify-between px-4 pt-4 web:hover:bg-opacity-white-05"
       >
         <View className="flex-row items-center gap-2">
-          <Icon iconNode={Calendar} size={16} className="text-icon-normal" />
+          <Icon
+            iconNode={Calendar}
+            size={16}
+            strokeWidth={1.3}
+            className="text-icon-normal"
+          />
           <Text variant="body-2-normal" className="text-text-normal">
             {dateLabel}
           </Text>
@@ -118,7 +123,12 @@ export function ReminderOnCard({
         className="h-13 flex-row items-end justify-between rounded-b-[20px] px-4 pt-2.5 pb-4 web:hover:bg-opacity-white-05"
       >
         <View className="flex-row items-center gap-2">
-          <Icon iconNode={Clock} size={16} className="text-icon-normal" />
+          <Icon
+            iconNode={Clock}
+            size={16}
+            strokeWidth={1.3}
+            className="text-icon-normal"
+          />
           <Text variant="body-2-normal" className="text-text-normal">
             {timeLabel}
           </Text>
