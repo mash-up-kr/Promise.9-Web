@@ -23,13 +23,17 @@ export function ToggleTrack({ isOn }: ToggleTrackProps) {
   const progress = useRef(new Animated.Value(isOn ? 1 : 0)).current;
   // 동작 줄이기 설정이 읽혀도 값이 그대로면 다시 움직이지 않게 마지막 값을 기억한다.
   const previousIsOn = useRef(isOn);
+  // 설정은 전환을 시작할 때만 본다 — 의존성에 두면 전환 도중 설정이 바뀔 때 cleanup 이
+  // 애니메이션을 멈추고, 값은 그대로라 다시 시작하지 않아 노브가 중간에 굳는다.
+  const reduceMotionRef = useRef(isReduceMotionEnabled);
+  reduceMotionRef.current = isReduceMotionEnabled;
 
   useEffect(() => {
     if (previousIsOn.current === isOn) return;
     previousIsOn.current = isOn;
     const toValue = isOn ? 1 : 0;
     // 설정을 읽기 전(null)에도 바로 바꾼다 — 동작 줄이기 사용자에게 움직임이 보이지 않게.
-    if (isReduceMotionEnabled !== false) {
+    if (reduceMotionRef.current !== false) {
       progress.setValue(toValue);
       return;
     }
@@ -42,7 +46,7 @@ export function ToggleTrack({ isOn }: ToggleTrackProps) {
     });
     animation.start();
     return () => animation.stop();
-  }, [isOn, isReduceMotionEnabled, progress]);
+  }, [isOn, progress]);
 
   return (
     <View className="h-6 w-11 flex-row items-center rounded-full bg-gray-400 p-0.5">

@@ -47,9 +47,35 @@ describe("Toggle", () => {
   });
 
   it("처음 그릴 때는 움직이지 않는다", async () => {
-    await renderSettled(true);
+    // 설정을 읽은 뒤 다시 도는 effect 까지 포함해 마운트 전체를 본다.
+    NativeAnimatedModule.startAnimatingNode.mockClear();
+    await render(<Toggle value onChange={jest.fn()} />);
+    await act(async () => {});
 
     expect(NativeAnimatedModule.startAnimatingNode).not.toHaveBeenCalled();
+  });
+
+  it("전환 중에 동작 줄이기 설정이 바뀌어도 진행 중인 전환을 멈추지 않는다", async () => {
+    jest.useFakeTimers();
+    try {
+      const { rerender, onChange } = await renderSettled(false);
+      await rerender(<Toggle value onChange={onChange} />);
+      NativeAnimatedModule.stopAnimation.mockClear();
+
+      const addEventListener: jest.Mock = jest.mocked(
+        AccessibilityInfo.addEventListener,
+      );
+      const [, onReduceMotionChange] = addEventListener.mock.calls
+        .filter(([eventName]) => eventName === "reduceMotionChanged")
+        .at(-1);
+      await act(async () => {
+        onReduceMotionChange(true);
+      });
+
+      expect(NativeAnimatedModule.stopAnimation).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("값이 바뀌면 전환 애니메이션을 시작한다", async () => {
