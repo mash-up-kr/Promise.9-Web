@@ -27,4 +27,81 @@ describe("InlineNotice", () => {
     expect(screen.getByText(MESSAGE)).toBeOnTheScreen();
     expect(screen.queryByRole("button")).not.toBeOnTheScreen();
   });
+
+  describe("두 줄 · 닫기 변형", () => {
+    const TITLE = "보고 있는 페이지를 바로 저장해 보세요";
+    const DESCRIPTION =
+      "Chrome 확장 프로그램으로 링크 복사 없이 쉽게 저장할 수 있어요";
+
+    test("아이콘 없이 제목과 설명을 렌더한다", async () => {
+      await render(<InlineNotice message={TITLE} description={DESCRIPTION} />);
+      expect(screen.getByText(TITLE)).toBeOnTheScreen();
+      expect(screen.getByText(DESCRIPTION)).toBeOnTheScreen();
+    });
+
+    test("닫기를 누르면 onDismiss 를 부른다", async () => {
+      const user = userEvent.setup();
+      const onDismiss = jest.fn();
+      await render(
+        <InlineNotice
+          message={TITLE}
+          description={DESCRIPTION}
+          onDismiss={onDismiss}
+        />,
+      );
+      await user.press(screen.getByRole("button", { name: "닫기" }));
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    test("닫기가 있으면 카드 안쪽 여백을 유지하고 오른쪽에 닫기 자리를 비운다", async () => {
+      await render(
+        <InlineNotice
+          message={TITLE}
+          description={DESCRIPTION}
+          onDismiss={jest.fn()}
+        />,
+      );
+      const classNames = String(screen.root?.props.className).split(" ");
+      expect(classNames).toEqual(expect.arrayContaining(["p-4", "pr-12"]));
+    });
+
+    test("onDismiss 가 없으면 닫기 버튼을 렌더하지 않는다", async () => {
+      await render(<InlineNotice message={TITLE} description={DESCRIPTION} />);
+      expect(
+        screen.queryByRole("button", { name: "닫기" }),
+      ).not.toBeOnTheScreen();
+    });
+
+    test("닫기 버튼의 터치 영역은 44px 이다(아이콘 20 + hitSlop 12)", async () => {
+      await render(
+        <InlineNotice
+          message={TITLE}
+          description={DESCRIPTION}
+          onDismiss={jest.fn()}
+        />,
+      );
+      expect(screen.getByRole("button", { name: "닫기" })).toHaveProp(
+        "hitSlop",
+        12,
+      );
+    });
+
+    test("액션은 36px Action Button 으로 렌더하고, 누르면 onPress 를 부른다", async () => {
+      const user = userEvent.setup();
+      const onPress = jest.fn();
+      await render(
+        <InlineNotice
+          message={TITLE}
+          description={DESCRIPTION}
+          action={{ label: "확장 프로그램 설치", onPress }}
+          onDismiss={jest.fn()}
+        />,
+      );
+      const button = screen.getByRole("button", { name: "확장 프로그램 설치" });
+      // Action Button xsmall 만 터치 44 를 hitSlop 4 로 채운다.
+      expect(button).toHaveProp("hitSlop", { top: 4, bottom: 4 });
+      await user.press(button);
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+  });
 });
