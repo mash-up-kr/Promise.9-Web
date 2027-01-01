@@ -395,8 +395,6 @@ function LinkDetailContent() {
       <Stack.Screen
         options={{
           headerTransparent: true,
-          // iOS 는 스와이프 뒤로가 시작될 때 키보드를 내리며 입력칸을 blur 시킨다 — 고치던 제목이 묻기도 전에 저장되지 않게 그동안만 끈다.
-          keyboardHandlingEnabled: !titleEdit.isDirty,
           header: () => (
             <Header
               left={<HeaderBackButton />}
@@ -436,7 +434,8 @@ function LinkDetailContent() {
       <View className="flex-1 bg-background-base">
         <KeyboardAwareScrollView
           testID="link-detail-scroll"
-          className="flex-1"
+          // 서드파티 컴포넌트라 className 이 적용된다는 보장이 없어 style 로 준다.
+          style={{ flex: 1 }}
           // 제목·메모를 고칠 때 입력칸이 키보드 위에 보이도록 스크롤한다.
           bottomOffset={KEYBOARD_GAP}
           // react-native-css 는 contentContainerClassName 을 contentContainerStyle 과 합치지 않는다 — 한곳에 둔다.

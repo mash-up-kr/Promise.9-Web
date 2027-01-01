@@ -15,19 +15,18 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
     mutateAsync: updateTitle,
     variables,
     isPending,
-    isSuccess,
   } = useUpdateLinkMutation();
   // null 이면 읽기 상태.
   const [draft, setDraft] = useState<string | null>(null);
   // 완료(return)와 blur 가 한 번에 와도 한 번만 끝낸다.
   const isEditingRef = useRef(false);
+  const latestSaveRef = useRef(0);
 
-  // 보낸 제목을 응답 전부터 보여 준다 — 실패하면 서버 값(수정 전 제목)으로 돌아간다.
-  const isSentTitleShown =
-    (isPending || isSuccess) && variables?.linkId === linkDetail.linkId;
-  const customTitle = isSentTitleShown
-    ? (variables.customTitle ?? null)
-    : linkDetail.customTitle;
+  // 저장 중에만 보낸 제목을 앞서 보여 준다. 끝나면 서버 값을 따른다 — 성공하면 응답으로 갱신된 상세, 실패하면 수정 전 제목.
+  const customTitle =
+    isPending && variables
+      ? (variables.customTitle ?? null)
+      : linkDetail.customTitle;
   // 고친 제목이 있는 링크는 서버가 원본 제목을 주지 않는다.
   const originalTitle =
     linkDetail.customTitle === null ? linkDetail.title : null;
@@ -35,12 +34,15 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
     draft === null ? customTitle : toCustomTitle(draft, originalTitle);
 
   const save = (nextTitle: string | null) => {
+    latestSaveRef.current += 1;
+    const saveId = latestSaveRef.current;
     updateTitle({ linkId: linkDetail.linkId, customTitle: nextTitle }).catch(
       () =>
         show(
-          snackbarPresets.failed("제목을 저장하지 못했어요", () =>
-            save(nextTitle),
-          ),
+          snackbarPresets.failed("제목을 저장하지 못했어요", () => {
+            // 그 뒤에 다른 제목을 저장했으면 지난 '다시 시도'로 덮지 않는다.
+            if (saveId === latestSaveRef.current) save(nextTitle);
+          }),
         ),
     );
   };
@@ -62,7 +64,8 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
       if (isEditingRef.current) setDraft(value);
     },
     start: () => {
-      if (isEditingRef.current) return;
+      // 저장 중에는 서버 값이 아직 예전 것이라, 그때 채운 입력칸은 바꾸지 않아도 바뀐 것으로 보인다.
+      if (isEditingRef.current || isPending) return;
       isEditingRef.current = true;
       setDraft(customTitle ?? normalizeCustomTitle(linkDetail.title));
     },

@@ -45,10 +45,6 @@ const mockNavigationListeners: Record<
   string,
   (event: { data: { closing: boolean } }) => void
 > = {};
-// 화면이 내비게이터에 준 옵션.
-const mockScreenOptions: {
-  current?: { keyboardHandlingEnabled?: boolean };
-} = {};
 
 // 테스트별로 웹 분기를 켠다 — import 중(mockPlatform 초기화 전)에 읽히면 앱(false)으로 본다.
 jest.mock("@/constants/platform.constants", () =>
@@ -77,17 +73,8 @@ jest.mock("@tanstack/react-query", () => ({
 // 즐겨찾기 버튼이 헤더에 있어 검증하려면 header 를 실제로 렌더해야 한다.
 jest.mock("expo-router", () => ({
   Stack: {
-    Screen: ({
-      options,
-    }: {
-      options?: {
-        header?: () => React.ReactNode;
-        keyboardHandlingEnabled?: boolean;
-      };
-    }) => {
-      mockScreenOptions.current = options;
-      return options?.header?.() ?? null;
-    },
+    Screen: ({ options }: { options?: { header?: () => React.ReactNode } }) =>
+      options?.header?.() ?? null,
   },
   useLocalSearchParams: () => ({ id: mockRoute.id }),
   useNavigation: () => ({
@@ -920,6 +907,82 @@ describe("LinkDetailScreen — 제목 수정", () => {
     expect(titleHeading("toss.tech")).toBeOnTheScreen();
   });
 
+  // 저장 중에는 보낸 제목만 앞서 보일 뿐 서버 값은 아직 예전 것이다 — 그때 채운 입력칸은 바꾸지 않아도 바뀐 것으로 보인다.
+  test("저장 중에는 제목을 눌러도 수정에 들어가지 않는다", async () => {
+    const patch = deferred();
+    mockUpdate.mockReturnValueOnce(patch.promise);
+    await renderScreen();
+    const input = await startEditing();
+    await fireEvent.changeText(input, "고친 제목");
+    await fireEvent(input, "blur");
+    await userEvent.setup().press(titleHeading("고친 제목"));
+
+    expect(screen.queryByLabelText("제목")).toBeNull();
+    await act(async () => patch.resolve());
+  });
+
+  test("고친 제목을 해제하고 서버 값이 오면 원래 제목이 보이고, 다시 들어가도 바뀐 것으로 보지 않는다", async () => {
+    mockDetailData.current = {
+      ...mockLinkDetail,
+      title: "고친 제목",
+      customTitle: "고친 제목",
+    };
+    const client = createClient();
+    const { rerender } = await render(screenTree(client));
+    await userEvent.setup().press(titleHeading("고친 제목"));
+    await fireEvent.changeText(titleInput(), "");
+    await fireEvent(titleInput(), "blur");
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    mockDetailData.current = mockLinkDetail;
+    await rerender(screenTree(client));
+
+    const input = await startEditing();
+    expect(input.props.value).toBe(mockLinkDetail.title);
+    expect(mockPreventRemove.isPrevented).toBe(false);
+    await fireEvent(input, "blur");
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  // 성공한 뒤에도 보낸 값을 계속 우선하면, 서버 값(예전 고친 제목)으로 채운 입력칸이 '바뀐 것'이 되어 해제한 제목이 되살아난다.
+  test("해제가 끝났는데 상세가 아직 예전 값이어도, 다시 들어가 그대로 끝내면 아무것도 보내지 않는다", async () => {
+    mockDetailData.current = {
+      ...mockLinkDetail,
+      title: "고친 제목",
+      customTitle: "고친 제목",
+    };
+    await renderScreen();
+    await userEvent.setup().press(titleHeading("고친 제목"));
+    await fireEvent.changeText(titleInput(), "");
+    await fireEvent(titleInput(), "blur");
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+
+    await userEvent.setup().press(titleHeading("고친 제목"));
+    expect(mockPreventRemove.isPrevented).toBe(false);
+    await fireEvent(titleInput(), "blur");
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test("실패한 뒤 다른 제목을 저장했으면 지난 '다시 시도'가 새 제목을 덮지 않는다", async () => {
+    mockUpdate.mockRejectedValueOnce(new Error("PATCH 실패"));
+    await renderScreen();
+    const input = await startEditing();
+    await fireEvent.changeText(input, "실패한 제목");
+    await fireEvent(input, "blur");
+    const retry = await screen.findByText("다시 시도");
+
+    await fireEvent.changeText(await startEditing(), "새 제목");
+    await fireEvent(titleInput(), "blur");
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
+    await userEvent.setup().press(retry);
+
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+    expect(mockUpdate).toHaveBeenLastCalledWith({
+      linkId: mockLinkDetail.linkId,
+      customTitle: "새 제목",
+    });
+  });
+
   test("저장에 실패하면 수정 전 제목으로 되돌리고 같은 제목으로 다시 시도할 수 있다", async () => {
     mockUpdate.mockRejectedValueOnce(new Error("PATCH 실패"));
     await renderScreen();
@@ -948,16 +1011,6 @@ describe("LinkDetailScreen — 제목 수정", () => {
 
     await fireEvent.changeText(input, "고친 제목");
     expect(mockPreventRemove.isPrevented).toBe(true);
-  });
-
-  // iOS 는 스와이프 뒤로가 시작될 때 키보드를 내리며 입력칸을 blur 시킨다 — 묻기도 전에 '다른 곳 누름'으로 저장돼 버린다(기기 확인).
-  test("제목을 고치는 동안에는 스와이프 뒤로가 키보드를 내려 저장해 버리지 않게 한다", async () => {
-    await renderScreen();
-    const input = await startEditing();
-    expect(mockScreenOptions.current?.keyboardHandlingEnabled).toBe(true);
-
-    await fireEvent.changeText(input, "고친 제목");
-    expect(mockScreenOptions.current?.keyboardHandlingEnabled).toBe(false);
   });
 
   // iOS 스와이프 뒤로는 화면을 떼어 냈다가 되붙여서, 막았다는 알림보다 입력칸 blur 가 먼저 온다(기기 확인).
@@ -1121,6 +1174,12 @@ describe("LinkDetailScreen — 스크롤 영역", () => {
   test("iOS 자동 인셋 없이 직접 계산한 여백만 쓴다", async () => {
     await renderScreen();
     expect(scroll().props.contentInsetAdjustmentBehavior).toBeUndefined();
+  });
+
+  // 서드파티 스크롤 컴포넌트라 className 이 스타일로 바뀐다는 보장이 없다.
+  test("스크롤 영역이 남은 높이를 채우도록 style 로 지정한다", async () => {
+    await renderScreen();
+    expect(StyleSheet.flatten(scroll().props.style)).toMatchObject({ flex: 1 });
   });
 
   test("다른 화면처럼 세로 스크롤바를 숨긴다", async () => {
