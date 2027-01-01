@@ -1,4 +1,4 @@
-import { ArrowUpDown, Ellipsis, Plus } from "lucide-react-native";
+import { ArrowDownUp, Ellipsis, Plus } from "lucide-react-native";
 import { View } from "react-native";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { Popover } from "@/components/ui/popover/Popover";
@@ -41,7 +41,7 @@ export function ArchiveMoreMenu({
             }}
           />
           <PopoverMenuItem
-            icon={ArrowUpDown}
+            icon={ArrowDownUp}
             label="폴더 정렬 편집"
             onPress={() => {
               close();
