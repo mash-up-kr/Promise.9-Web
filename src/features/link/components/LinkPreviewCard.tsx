@@ -157,7 +157,7 @@ export function LinkPreviewCard({
           <Pressable
             accessible={false}
             onPress={startEditing}
-            className="flex-1"
+            className="flex-1 self-stretch"
           >
             {title}
           </Pressable>
@@ -251,7 +251,7 @@ function PreviewShell({
 
 function PreviewTitle({ title }: { title: string }) {
   return (
-    <View className="flex-1">
+    <View className="flex-1 justify-center">
       <Text
         variant="body-2-normal"
         numberOfLines={2}
