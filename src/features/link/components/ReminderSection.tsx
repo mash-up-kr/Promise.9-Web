@@ -2,9 +2,9 @@ import { useReduceMotion } from "@promise9/ui/hooks/useReduceMotion";
 import { DiceIcon } from "@promise9/ui/icon/DiceIcon";
 import {
   ReminderDiceButton,
-  ReminderOffRow,
   ReminderOnCard,
 } from "@promise9/ui/reminder-card/ReminderCard";
+import { ReminderCardTransition } from "@promise9/ui/reminder-card/ReminderCardTransition";
 import { Text } from "@promise9/ui/text/Text";
 import { Toggle } from "@promise9/ui/toggle/Toggle";
 import { REMINDER_PRESETS } from "@shared/reminder/reminder.constants";
@@ -73,21 +73,21 @@ export function ReminderSection({ value, onChange }: ReminderSectionProps) {
           accessibilityLabel="리마인드"
         />
       </View>
-      {value === null ? (
-        <ReminderOffRow />
-      ) : (
-        <ReminderOnCard
-          presets={REMINDER_PRESETS}
-          selectedPresetDays={selectedPresetDays}
-          onPreset={handlePreset}
-          diceButton={<DiceButton onPress={handleRandom} />}
-          dateLabel={formatReminderDate(value.date)}
-          remainingLabel={formatRemainingPeriod(value.date)}
-          timeLabel={formatReminderTime(value.hour, value.minute)}
-          onOpenDate={() => setOpenPicker("date")}
-          onOpenTime={() => setOpenPicker("time")}
-        />
-      )}
+      <ReminderCardTransition>
+        {value && (
+          <ReminderOnCard
+            presets={REMINDER_PRESETS}
+            selectedPresetDays={selectedPresetDays}
+            onPreset={handlePreset}
+            diceButton={<DiceButton onPress={handleRandom} />}
+            dateLabel={formatReminderDate(value.date)}
+            remainingLabel={formatRemainingPeriod(value.date)}
+            timeLabel={formatReminderTime(value.hour, value.minute)}
+            onOpenDate={() => setOpenPicker("date")}
+            onOpenTime={() => setOpenPicker("time")}
+          />
+        )}
+      </ReminderCardTransition>
       {openPicker === "date" && value && (
         <DatePickerModal
           value={value.date}
