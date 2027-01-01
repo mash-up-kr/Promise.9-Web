@@ -108,7 +108,7 @@ describe("Snackbar", () => {
     expect(screen.queryByText("실행 취소")).toBeNull();
   });
 
-  test("2500ms 이 지나면 자동으로 사라진다", async () => {
+  test("4초가 지나면 자동으로 사라진다", async () => {
     jest.useFakeTimers();
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
     try {
@@ -116,7 +116,7 @@ describe("Snackbar", () => {
       await user.press(screen.getByLabelText("show"));
       expect(screen.getByText("링크를 저장했어요.")).toBeOnTheScreen();
       await act(async () => {
-        jest.advanceTimersByTime(2400);
+        jest.advanceTimersByTime(3900);
       });
       expect(screen.getByText("링크를 저장했어요.")).toBeOnTheScreen();
       await act(async () => {
@@ -298,7 +298,7 @@ describe("Snackbar", () => {
         await render(<App isSheetOpen />);
         await user.press(screen.getByLabelText("show"));
         await act(async () => {
-          jest.advanceTimersByTime(2000);
+          jest.advanceTimersByTime(3500);
         });
 
         await screen.rerender(<App isSheetOpen={false} />);

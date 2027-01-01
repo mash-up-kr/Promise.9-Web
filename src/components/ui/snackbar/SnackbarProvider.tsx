@@ -21,7 +21,7 @@ export interface SnackbarOptions {
   message: string;
   icon?: ReactNode;
   action?: SnackbarAction;
-  // 자동 dismiss 까지 ms. 기본 2500.
+  // 자동 dismiss 까지 ms. 기본 4000.
   duration?: number;
   // 세션을 끝내며 띄운 안내 — 로그아웃 전환(hideOnSignOut)보다 먼저 떠도 닫지 않는다.
   keepOnSignOut?: boolean;
@@ -33,7 +33,7 @@ interface SnackbarContextValue {
   hideOnSignOut: () => void;
 }
 
-const DEFAULT_DURATION = 2500;
+const DEFAULT_DURATION = 4000;
 const ROOT_OUTLET_ID = "root";
 
 const SnackbarContext = createContext<SnackbarContextValue | null>(null);

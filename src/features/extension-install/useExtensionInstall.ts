@@ -10,8 +10,6 @@ import { useCanInstallExtension } from "./useCanInstallExtension";
 const OPENED_STORE_KEY = "promise9_extension_install_opened_store";
 const INSTALLED_MESSAGE =
   "확장 프로그램을 설치했어요. 툴바의 퍼즐 아이콘을 눌러 링띵동을 열어 보세요.";
-// TODO(#252): 스낵바 기본 노출 시간이 4초가 되면 지운다.
-const INSTALLED_DURATION = 4000;
 
 function saveOpenedStore() {
   try {
@@ -40,10 +38,7 @@ export function useExtensionInstall() {
 
   useEffect(() => {
     if (!isWeb || canInstall || !takeOpenedStore()) return;
-    show({
-      ...snackbarPresets.success(INSTALLED_MESSAGE),
-      duration: INSTALLED_DURATION,
-    });
+    show(snackbarPresets.success(INSTALLED_MESSAGE));
   }, [canInstall, show]);
 
   const openStore = () => {

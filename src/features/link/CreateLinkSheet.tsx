@@ -81,9 +81,6 @@ import {
 } from "@/features/tutorial/tutorialTargets";
 import { useTrackClick } from "@/hooks/useTrackClick";
 
-// 시안: 저장 완료·중복 스낵바는 자동 dismiss 를 4초 뒤로 늦춘다(Snackbar 기본 2.5초와 다르다).
-const SAVE_SNACKBAR_DURATION = 4000;
-
 export function CreateLinkSheet() {
   const analytics = useAnalytics();
   const queryClient = useQueryClient();
@@ -189,17 +186,16 @@ export function CreateLinkSheet() {
               if (status === "promptComing") return;
               // 튜토리얼은 5단계 말풍선과 겹치는 완료 스낵바 대신 알림이 닿지 않는다는 경고만 띄운다.
               if (isTutorial && status !== "undeliverable") return;
-              show({
-                ...(status === "undeliverable"
+              show(
+                status === "undeliverable"
                   ? snackbarPresets.notificationsOff(
                       REMINDER_UNDELIVERABLE_MESSAGE,
                       () => navigateFromSheet(ROUTES.SETTINGS),
                     )
                   : snackbarPresets.success("링크를 저장했어요", () =>
                       navigateFromSheet(linkDetailHref(String(created.linkId))),
-                    )),
-                duration: SAVE_SNACKBAR_DURATION,
-              });
+                    ),
+              );
             });
           },
           onError: (error) => {
@@ -215,8 +211,8 @@ export function CreateLinkSheet() {
             if (isAlreadySavedLinkError(error)) {
               // 409 가 담아준 기존 linkId 로 '보기'를 연결한다(서버 PR #109). 없으면(구버전) 문구만.
               const duplicateLinkId = getDuplicateLinkId(error);
-              showInSheet({
-                ...snackbarPresets.duplicate(
+              showInSheet(
+                snackbarPresets.duplicate(
                   "이미 저장된 링크예요",
                   duplicateLinkId != null
                     ? () =>
@@ -225,8 +221,7 @@ export function CreateLinkSheet() {
                         )
                     : undefined,
                 ),
-                duration: SAVE_SNACKBAR_DURATION,
-              });
+              );
               return;
             }
             showInSheet(

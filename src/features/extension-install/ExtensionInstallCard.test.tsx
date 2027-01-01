@@ -154,7 +154,7 @@ describe("ExtensionInstallCard", () => {
     expect(screen.queryByRole("button", INSTALL)).toBeNull();
     expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
     expect(mockShowSnackbar).toHaveBeenCalledWith(
-      expect.objectContaining({ message: INSTALLED_MESSAGE, duration: 4000 }),
+      expect.objectContaining({ message: INSTALLED_MESSAGE }),
     );
 
     await returnFromStore(false);
