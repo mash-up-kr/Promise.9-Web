@@ -1,9 +1,11 @@
+import { Icon } from "@promise9/ui/icon/Icon";
 import {
   type FolderListResponse,
   folderQueries,
 } from "@shared/entities/folder/folder.queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import clsx from "clsx";
+import { Plus } from "lucide-react-native";
 
 import type React from "react";
 
@@ -74,22 +76,14 @@ export function FolderSectionFrame({
             type="button"
             onClick={onCreateFolder}
             aria-label="새 폴더 만들기"
-            className="flex size-6 items-center justify-center rounded-full text-icon-accent hover:bg-state-hover"
+            className="flex size-6 items-center justify-center rounded-full hover:bg-state-hover"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              aria-hidden
-            >
-              <path
-                d="M10 4.5v11M4.5 10h11"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
+            <Icon
+              iconNode={Plus}
+              size={24}
+              strokeWidth={2}
+              className="text-icon-accent"
+            />
           </button>
         ) : null}
       </header>

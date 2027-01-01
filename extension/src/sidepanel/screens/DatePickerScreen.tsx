@@ -1,4 +1,6 @@
+import { Icon } from "@promise9/ui/icon/Icon";
 import clsx from "clsx";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 
 import { withDate } from "@/lib/remind";
@@ -31,7 +33,7 @@ export function DatePickerScreen({
     year: value.getFullYear(),
     month: value.getMonth() + 1,
   });
-  // 헤더의 "2026년 8월 ˅" 를 누르면 연·월 휠로 바뀐다(시안 date picker-month).
+  // 헤더의 "2026년 8월 ›" 를 누르면 연·월 휠로 바뀐다(시안 date picker-month).
   const [isPickingMonth, setIsPickingMonth] = useState(false);
 
   const years = Array.from(
@@ -62,19 +64,31 @@ export function DatePickerScreen({
             className="flex items-center gap-1 text-heading-3-medium text-text-strong"
           >
             {visible.year}년 {visible.month}월
-            <Chevron
-              direction={isPickingMonth ? "up" : "down"}
+            <Icon
+              iconNode={isPickingMonth ? ChevronDown : ChevronRight}
+              size={16}
               strokeWidth={isPickingMonth ? 1.5 : 1}
+              className="text-text-strong"
             />
           </button>
 
           {!isPickingMonth && (
-            <div className="flex gap-1">
+            <div className="flex gap-2">
               <IconButton label="이전 달" onClick={() => shiftMonth(-1)}>
-                <Chevron direction="left" strokeWidth={2} />
+                <Icon
+                  iconNode={ChevronLeft}
+                  size={24}
+                  strokeWidth={2}
+                  className="text-icon-normal"
+                />
               </IconButton>
               <IconButton label="다음 달" onClick={() => shiftMonth(1)}>
-                <Chevron direction="right" strokeWidth={2} />
+                <Icon
+                  iconNode={ChevronRight}
+                  size={24}
+                  strokeWidth={2}
+                  className="text-icon-normal"
+                />
               </IconButton>
             </div>
           )}
@@ -218,44 +232,9 @@ function IconButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="flex size-8 items-center justify-center rounded-full text-icon-normal hover:bg-state-hover"
+      className="flex size-8 items-center justify-center rounded-full hover:bg-state-hover"
     >
       {children}
     </button>
-  );
-}
-
-const ROTATION = {
-  down: "rotate-0",
-  up: "rotate-180",
-  left: "rotate-90",
-  right: "-rotate-90",
-} as const;
-
-// 시안 두께: 월 이동 화살표 2 · 월 선택 토글은 닫힘 1 / 펼침 1.5.
-function Chevron({
-  direction,
-  strokeWidth,
-}: {
-  direction: keyof typeof ROTATION;
-  strokeWidth: number;
-}) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden
-      className={ROTATION[direction]}
-    >
-      <path
-        d="m4 6 4 4 4-4"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

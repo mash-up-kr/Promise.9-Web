@@ -1,5 +1,5 @@
 import { NetworkError } from "@shared/api/errors";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +17,11 @@ vi.mock("@shared/api/client", () => ({
     get: (...args: unknown[]) => get(...args),
     post: vi.fn(),
   },
+}));
+
+// 어떤 글리프를 그리는지 보려고 해당 아이콘만 testid 스텁으로 바꾼다.
+vi.mock("@promise9/ui/icon/AlertCircleIcon", () => ({
+  AlertCircleIcon: () => <span data-testid="icon-alert-circle" />,
 }));
 
 const TAB = {
@@ -104,9 +109,10 @@ describe("SaveScreen 리마인드", () => {
     await user.click(screen.getByRole("button", { name: "저장" }));
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "선택한 시간이 이미 지났어요",
-    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("선택한 시간이 이미 지났어요");
+    // Figma popup (time-past-toast): 스낵바와 같은 20px 경고 아이콘(#276).
+    expect(within(alert).getByTestId("icon-alert-circle")).toBeInTheDocument();
   });
 
   it("미래 시각이면 ISO 8601 로 실어 보낸다", async () => {
