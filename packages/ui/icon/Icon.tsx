@@ -9,12 +9,26 @@ const iconStyleMapping = {
   className: { target: "style", nativeStyleMapping: { color: "color" } },
 } as const;
 
+// lucide 는 color 를 stroke 로만 넘겨 네이티브에서 fill="currentColor" 가 검정이 된다 — 매핑된 색으로 채운다.
+// 웹은 color 가 prop 으로 오지 않고 브라우저가 currentColor 를 해석하므로 그대로 둔다.
+function withCurrentColorFill(IconNode: IconComponent) {
+  return function CurrentColorFillIcon(props: LucideProps) {
+    if (props.fill === "currentColor" && props.color) {
+      return <IconNode {...props} fill={props.color} />;
+    }
+    return <IconNode {...props} />;
+  };
+}
+
 const styledIconCache = new WeakMap<IconComponent, IconComponent>();
 
 function getStyledIcon(iconNode: IconComponent): IconComponent {
   let StyledIcon = styledIconCache.get(iconNode);
   if (!StyledIcon) {
-    StyledIcon = styled(iconNode, iconStyleMapping) as IconComponent;
+    StyledIcon = styled(
+      withCurrentColorFill(iconNode),
+      iconStyleMapping,
+    ) as IconComponent;
     styledIconCache.set(iconNode, StyledIcon);
   }
   return StyledIcon;
