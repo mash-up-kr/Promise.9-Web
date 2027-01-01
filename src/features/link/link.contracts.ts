@@ -8,6 +8,9 @@ import type { ReminderValue } from "@/features/link/reminder.utils";
 /** 서버는 1000자까지 허용하지만 Figma 스펙상 300자로 더 좁게 제한한다(의도된 차이). */
 export const MEMO_MAX_LENGTH = 300;
 
+/** 서버 customTitle 상한과 같다. 글자 수는 보여 주지 않고 입력만 막는다(시안 정책). */
+export const CUSTOM_TITLE_MAX_LENGTH = 512;
+
 // 붙여넣기·프리뷰 커밋(blur)·저장 시점의 형식 검사에 쓰고, 통과하면 저장할 형태(스킴 보정)를 돌려준다.
 // 거부하면 사유별 안내 문구를 오류 메시지로 싣는다.
 // createLinkSchema.url 과는 분리된 스키마다(저장 버튼 활성화 조건은 형식 무관, 비어있지 않음뿐이라 시안 정책).

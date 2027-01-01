@@ -1,7 +1,13 @@
 import type { LinkPreview } from "@shared/types/link.types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react-native";
-import type { ReactNode } from "react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from "@testing-library/react-native";
+import { type ReactNode, useState } from "react";
 
 // LinkPreviewCard → useQuery → apiClient 로드 시 client.ts throw → 통째로 목.
 jest.mock("@shared/api", () => ({ apiClient: { get: jest.fn() } }));
@@ -35,6 +41,27 @@ function wrapper() {
 
 const renderCard = (url: string) =>
   render(<LinkPreviewCard url={url} />, { wrapper: wrapper() });
+
+// 고친 제목은 상위(저장 시트 폼)가 들고 있다 — 테스트도 상태를 가진 상위로 감싼다.
+function EditableCard({ url }: { url: string }) {
+  const [customTitle, setCustomTitle] = useState<string | null>(null);
+  return (
+    <LinkPreviewCard
+      url={url}
+      customTitle={customTitle}
+      onChangeCustomTitle={setCustomTitle}
+    />
+  );
+}
+
+const renderEditableCard = (url: string) =>
+  render(<EditableCard url={url} />, { wrapper: wrapper() });
+
+async function press(
+  element: Parameters<ReturnType<typeof userEvent.setup>["press"]>[0],
+) {
+  await userEvent.setup().press(element);
+}
 
 afterEach(() => jest.clearAllMocks());
 
@@ -121,5 +148,128 @@ describe("LinkPreviewCard", () => {
     });
     expect(await screen.findByText("프리뷰 제목")).toBeOnTheScreen();
     expect(screen.queryByTestId("link-preview-card")).toBeNull();
+  });
+
+  describe("제목 수정", () => {
+    test("제목 수정을 켜지 않으면 연필 버튼이 없다", async () => {
+      mockPreviewOnce(preview);
+      await renderCard("https://toss.tech/x");
+      await screen.findByText("프리뷰 제목");
+      expect(screen.queryByRole("button", { name: "제목 수정" })).toBeNull();
+    });
+
+    test("불러오는 중에는 연필 버튼을 숨긴다", async () => {
+      apiClient.get.mockReturnValue(new Promise(() => {}));
+      await renderEditableCard("https://toss.tech/x");
+      expect(screen.getByTestId("link-preview-skeleton")).toBeOnTheScreen();
+      expect(screen.queryByRole("button", { name: "제목 수정" })).toBeNull();
+    });
+
+    test("연필을 누르면 원본 제목이 채워진 입력칸과 완료 버튼이 보인다", async () => {
+      mockPreviewOnce(preview);
+      await renderEditableCard("https://toss.tech/x");
+      await press(await screen.findByRole("button", { name: "제목 수정" }));
+
+      expect(screen.getByText("제목 수정")).toBeOnTheScreen();
+      const input = screen.getByDisplayValue("프리뷰 제목");
+      expect(input).toHaveProp("returnKeyType", "done");
+      expect(input).toHaveProp("maxLength", 512);
+      expect(
+        screen.getByRole("button", { name: "제목 수정 완료" }),
+      ).toBeOnTheScreen();
+    });
+
+    test("제목 글자를 눌러도 수정 상태가 된다", async () => {
+      mockPreviewOnce(preview);
+      await renderEditableCard("https://toss.tech/x");
+      await press(await screen.findByText("프리뷰 제목"));
+      expect(screen.getByDisplayValue("프리뷰 제목")).toBeOnTheScreen();
+    });
+
+    test("고친 뒤 완료를 누르면 수정 상태를 닫고 고친 제목을 보여준다", async () => {
+      mockPreviewOnce(preview);
+      await renderEditableCard("https://toss.tech/x");
+      await press(await screen.findByRole("button", { name: "제목 수정" }));
+      await fireEvent.changeText(
+        screen.getByDisplayValue("프리뷰 제목"),
+        "다시 읽을 글",
+      );
+      await press(screen.getByRole("button", { name: "제목 수정 완료" }));
+
+      expect(screen.queryByDisplayValue("다시 읽을 글")).toBeNull();
+      expect(screen.getByText("다시 읽을 글")).toBeOnTheScreen();
+      expect(
+        screen.getByRole("button", { name: "제목 수정" }),
+      ).toBeOnTheScreen();
+    });
+
+    test("키보드 완료(return)나 포커스 해제로도 수정 상태를 닫는다", async () => {
+      mockPreviewOnce(preview);
+      await renderEditableCard("https://toss.tech/x");
+      await press(await screen.findByRole("button", { name: "제목 수정" }));
+      await fireEvent(screen.getByDisplayValue("프리뷰 제목"), "submitEditing");
+      expect(screen.queryByDisplayValue("프리뷰 제목")).toBeNull();
+
+      await press(screen.getByRole("button", { name: "제목 수정" }));
+      await fireEvent(screen.getByDisplayValue("프리뷰 제목"), "blur");
+      expect(screen.queryByDisplayValue("프리뷰 제목")).toBeNull();
+    });
+
+    // 비우면 원본 제목이 쓰인다는 규칙을 화면으로 보여 준다(G-4).
+    test("제목을 다 지우면 원본 제목을 흐린 안내로 보여 주고, 끝내면 원본 제목으로 돌아간다", async () => {
+      mockPreviewOnce(preview);
+      await renderEditableCard("https://toss.tech/x");
+      await press(await screen.findByRole("button", { name: "제목 수정" }));
+      await fireEvent.changeText(screen.getByDisplayValue("프리뷰 제목"), "");
+
+      expect(screen.getByPlaceholderText("프리뷰 제목")).toHaveProp(
+        "value",
+        "",
+      );
+
+      await press(screen.getByRole("button", { name: "제목 수정 완료" }));
+      expect(screen.getByText("프리뷰 제목")).toBeOnTheScreen();
+    });
+
+    // 도메인은 제목이 아니라 채워 두면 지우고 다시 써야 한다(G-6).
+    test("제목을 못 가져왔으면 빈 입력칸에 '제목을 직접 적어보세요'를 보여 준다", async () => {
+      const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+      apiClient.get.mockRejectedValueOnce(new Error("500"));
+      await renderEditableCard("https://bucketplace.com/x");
+      await screen.findByText("bucketplace.com");
+      await press(screen.getByRole("button", { name: "제목 수정" }));
+
+      expect(screen.getByPlaceholderText("제목을 직접 적어보세요")).toHaveProp(
+        "value",
+        "",
+      );
+      spy.mockRestore();
+    });
+
+    test("수정 중에 제목이 늦게 도착해도 입력한 글자를 덮어쓰지 않는다", async () => {
+      jest.useFakeTimers();
+      let resolvePreview: (value: unknown) => void = () => {};
+      apiClient.get.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolvePreview = resolve;
+        }),
+      );
+      await renderEditableCard("https://bucketplace.com/x");
+      await act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+      await press(screen.getByRole("button", { name: "제목 수정" }));
+      await fireEvent.changeText(
+        screen.getByPlaceholderText("제목을 직접 적어보세요"),
+        "내 제목",
+      );
+
+      await act(async () => {
+        resolvePreview({ data: { success: true, data: preview } });
+      });
+
+      expect(screen.getByDisplayValue("내 제목")).toBeOnTheScreen();
+      jest.useRealTimers();
+    });
   });
 });
