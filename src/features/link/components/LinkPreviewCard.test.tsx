@@ -115,7 +115,7 @@ describe("LinkPreviewCard", () => {
     expect(apiClient.get).not.toHaveBeenCalled();
   });
 
-  test("조회 실패 시 도메인 폴백 + 기본 아이콘", async () => {
+  test("조회 실패 시 도메인 폴백 + 대체 썸네일", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     apiClient.get.mockRejectedValueOnce(new Error("500"));
     await renderCard("https://bucketplace.com/x");
@@ -123,7 +123,7 @@ describe("LinkPreviewCard", () => {
     expect(screen.getByTestId("link-preview-placeholder")).toBeOnTheScreen();
   });
 
-  test("썸네일이 있으면 이미지, 없으면 기본 아이콘", async () => {
+  test("썸네일이 있으면 대체 썸네일 대신 이미지를 렌더한다", async () => {
     mockPreviewOnce(preview);
     await renderCard("https://toss.tech/x");
     expect(
@@ -133,12 +133,16 @@ describe("LinkPreviewCard", () => {
     expect(screen.queryByTestId("link-preview-placeholder")).toBeNull();
   });
 
-  test("썸네일이 없으면 링크 아이콘 placeholder 를 렌더한다", async () => {
+  test("썸네일이 없으면 저장 후 목록과 같은 캐릭터 그림을 렌더한다", async () => {
     mockPreviewOnce({ ...preview, thumbnailUrl: null });
     await renderCard("https://toss.tech/x");
     expect(
       await screen.findByTestId("link-preview-placeholder"),
     ).toBeOnTheScreen();
+    expect(screen.getByTestId("link-preview-fallback-image")).toHaveProp(
+      "source",
+      require("@/assets/images/no-thumbnail.png"),
+    );
     expect(screen.queryByTestId("link-preview-thumbnail")).toBeNull();
   });
 

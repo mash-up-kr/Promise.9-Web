@@ -51,6 +51,7 @@ import {
   SheetTextInput,
 } from "@/features/link/components/MemoField";
 import { ReminderSection } from "@/features/link/components/ReminderSection";
+import { UrlInput } from "@/features/link/components/UrlInput";
 import {
   type CreateLinkForm,
   createLinkSchema,
@@ -423,6 +424,7 @@ function UrlPreviewField({
       render={({ field }) => (
         <>
           <InputField
+            TextInputComponent={UrlInput}
             placeholder="링크 주소를 입력해주세요"
             autoCapitalize="none"
             keyboardType="url"

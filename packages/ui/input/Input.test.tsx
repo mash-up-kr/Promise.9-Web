@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { Text, TextInput, type TextInputProps } from "react-native";
 
 import {
   Input,
@@ -113,6 +113,28 @@ describe("InputField 타입별 폰트 스펙", () => {
     expect(cls).toContain("font-pretendard-medium");
     expect(cls).toContain("text-heading-3-medium");
     expect(cls).toContain("text-text-normal");
+  });
+});
+
+describe("InputField 입력 컴포넌트", () => {
+  test("TextInputComponent 를 주면 기본 입력 대신 그 컴포넌트로 그리고 clear 버튼은 그대로 둔다", async () => {
+    const CustomInput = (props: TextInputProps) => (
+      <TextInput {...props} testID="custom-input" />
+    );
+    await render(
+      <Input variant="field">
+        <InputField
+          TextInputComponent={CustomInput}
+          value="https://toss.tech"
+          onChangeText={jest.fn()}
+        />
+      </Input>,
+    );
+    expect(screen.getByTestId("custom-input")).toHaveProp(
+      "value",
+      "https://toss.tech",
+    );
+    expect(screen.getByLabelText("입력 지우기")).toBeOnTheScreen();
   });
 });
 
