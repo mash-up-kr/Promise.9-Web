@@ -1,6 +1,6 @@
 import { Icon } from "@promise9/ui/icon/Icon";
 import { Image, type ImageLoadEventData } from "expo-image";
-import { ExternalLink } from "lucide-react-native";
+import { ArrowUpRight } from "lucide-react-native";
 import { useState } from "react";
 import {
   type LayoutChangeEvent,
@@ -59,9 +59,10 @@ function OpenOriginalButton({ onPress }: { onPress: () => void }) {
         intensity={55}
         className="size-full items-center justify-center"
       >
+        {/* 시안 화살표는 8.7px — ArrowUpRight 글리프는 크기의 10/24 라 21 이어야 같다. */}
         <Icon
-          iconNode={ExternalLink}
-          size={16}
+          iconNode={ArrowUpRight}
+          size={21}
           className="text-icon-normal"
           strokeWidth={1.3}
         />
