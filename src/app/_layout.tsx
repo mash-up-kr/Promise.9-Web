@@ -102,130 +102,126 @@ export default function RootLayout() {
     isSignedOut: authStatus === "unauthenticated",
   });
   usePushTokenSync(authStatus === "authenticated");
-  const splashPhase = useSplashPhase(isFontsReady && authStatus !== "checking");
-
-  if (!isFontsReady || authStatus === "checking") {
-    return (
-      <View className="flex-1 bg-background-base">
-        {isSplashEnabled && <SplashOverlay isFadingOut={false} />}
-      </View>
-    );
-  }
+  const isInitialized = isFontsReady && authStatus !== "checking";
+  const splashPhase = useSplashPhase(isInitialized);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AnalyticsProvider>
-        <GestureHandlerRootView className="flex-1 bg-background-base">
-          <SafeAreaProvider>
-            <KeyboardProvider>
-              {/* 웹에서 앱 폭을 제한하고 중앙 정렬한다. 네이티브는 화면보다 넓어 영향 없음.
+    <GestureHandlerRootView className="flex-1 bg-background-base">
+      {isInitialized && (
+        <QueryClientProvider client={queryClient}>
+          <AnalyticsProvider>
+            <SafeAreaProvider>
+              <KeyboardProvider>
+                {/* 웹에서 앱 폭을 제한하고 중앙 정렬한다. 네이티브는 화면보다 넓어 영향 없음.
                 Modal 위치 보정(Popover)이 같은 상수를 참조하므로 리터럴 대신 상수를 쓴다. */}
-              <View
-                className="mx-auto w-full flex-1"
-                style={{ maxWidth: CONTENT_MAX_WIDTH }}
-                importantForAccessibility={
-                  isTutorialHomeStep ? "no-hide-descendants" : "auto"
-                }
-              >
-                <SnackbarProvider>
-                  <ResetOnSignOut status={authStatus} />
-                  <HeaderScrollProvider>
-                    <ThemeProvider value={transparentBackgroundTheme}>
-                      <AuthGateProvider status={authStatus}>
-                        <Stack
-                          screenOptions={{
-                            contentStyle: { backgroundColor: "transparent" },
-                          }}
-                          screenLayout={renderScreenLayout}
-                        >
-                          {/* 앱 스킴으로는 (tabs) 밖 라우트도 바로 열린다 — 로그인 안 된 상태면 보호 라우트가
+                <View
+                  className="mx-auto w-full flex-1"
+                  style={{ maxWidth: CONTENT_MAX_WIDTH }}
+                  importantForAccessibility={
+                    isTutorialHomeStep ? "no-hide-descendants" : "auto"
+                  }
+                >
+                  <SnackbarProvider>
+                    <ResetOnSignOut status={authStatus} />
+                    <HeaderScrollProvider>
+                      <ThemeProvider value={transparentBackgroundTheme}>
+                        <AuthGateProvider status={authStatus}>
+                          <Stack
+                            screenOptions={{
+                              contentStyle: { backgroundColor: "transparent" },
+                            }}
+                            screenLayout={renderScreenLayout}
+                          >
+                            {/* 앱 스킴으로는 (tabs) 밖 라우트도 바로 열린다 — 로그인 안 된 상태면 보호 라우트가
                             내비게이터에서 빠져 (auth) 가 첫 화면이 되고, 화면 위에서 세션이 끊겨도
                             (refresh 실패 → clearTokens) 같은 길로 나간다. */}
-                          <Stack.Protected
-                            guard={authStatus === "authenticated"}
-                          >
+                            <Stack.Protected
+                              guard={authStatus === "authenticated"}
+                            >
+                              <Stack.Screen
+                                name="(tabs)"
+                                options={{ headerShown: false }}
+                              />
+                              <Stack.Screen
+                                name="create-folder"
+                                options={sheetScreenOptions}
+                              />
+                              <Stack.Screen
+                                name="edit-folder"
+                                options={sheetScreenOptions}
+                              />
+                              <Stack.Screen
+                                name="move-links"
+                                options={sheetScreenOptions}
+                              />
+                              <Stack.Screen
+                                name="app-install"
+                                options={sheetScreenOptions}
+                              />
+                              <Stack.Screen
+                                name="notification-prompt"
+                                options={sheetScreenOptions}
+                              />
+                              <Stack.Screen
+                                name="share-guide"
+                                options={sheetScreenOptions}
+                              />
+                              <Stack.Screen
+                                name="shared-folder-saved"
+                                options={sheetScreenOptions}
+                              />
+                              <Stack.Screen name="link/[id]" />
+                              <Stack.Screen name="archive/[id]" />
+                              <Stack.Screen name="search" />
+                            </Stack.Protected>
                             <Stack.Screen
-                              name="(tabs)"
+                              name="(auth)"
                               options={{ headerShown: false }}
                             />
+                            {/* 약관·개인정보처리방침은 로그인 화면에서도 연다. 지원·탈퇴 안내는 스토어에 등록한 공개 주소다. */}
+                            <Stack.Screen name="settings/terms" />
+                            <Stack.Screen name="settings/privacy" />
+                            <Stack.Screen name="support" />
+                            <Stack.Screen name="settings/withdraw" />
+                            {/* 공유받은 폴더는 로그인 없이 열람한다. */}
+                            <Stack.Screen name="shared/[token]" />
+                            {/* QR·짧은 주소로 들어오는 앱 설치 주소 — 아직 계정이 없는 사람도 연다. */}
                             <Stack.Screen
-                              name="create-folder"
-                              options={sheetScreenOptions}
+                              name="app"
+                              options={{ headerShown: false }}
                             />
-                            <Stack.Screen
-                              name="edit-folder"
-                              options={sheetScreenOptions}
-                            />
-                            <Stack.Screen
-                              name="move-links"
-                              options={sheetScreenOptions}
-                            />
-                            <Stack.Screen
-                              name="app-install"
-                              options={sheetScreenOptions}
-                            />
-                            <Stack.Screen
-                              name="notification-prompt"
-                              options={sheetScreenOptions}
-                            />
-                            <Stack.Screen
-                              name="share-guide"
-                              options={sheetScreenOptions}
-                            />
-                            <Stack.Screen
-                              name="shared-folder-saved"
-                              options={sheetScreenOptions}
-                            />
-                            <Stack.Screen name="link/[id]" />
-                            <Stack.Screen name="archive/[id]" />
-                            <Stack.Screen name="search" />
-                          </Stack.Protected>
-                          <Stack.Screen
-                            name="(auth)"
-                            options={{ headerShown: false }}
-                          />
-                          {/* 약관·개인정보처리방침은 로그인 화면에서도 연다. 지원·탈퇴 안내는 스토어에 등록한 공개 주소다. */}
-                          <Stack.Screen name="settings/terms" />
-                          <Stack.Screen name="settings/privacy" />
-                          <Stack.Screen name="support" />
-                          <Stack.Screen name="settings/withdraw" />
-                          {/* 공유받은 폴더는 로그인 없이 열람한다. */}
-                          <Stack.Screen name="shared/[token]" />
-                          {/* QR·짧은 주소로 들어오는 앱 설치 주소 — 아직 계정이 없는 사람도 연다. */}
-                          <Stack.Screen
-                            name="app"
-                            options={{ headerShown: false }}
-                          />
-                          {/* 저장 시트는 로그인 안 된 딥링크에서 공유 URL 을 next 로 들고 로그인으로 가야 해서
+                            {/* 저장 시트는 로그인 안 된 딥링크에서 공유 URL 을 next 로 들고 로그인으로 가야 해서
                             보호 밖에서 라우트가 직접 가른다(create-link.tsx). */}
-                          <Stack.Screen
-                            name="create-link"
-                            options={sheetScreenOptions}
-                          />
-                        </Stack>
-                      </AuthGateProvider>
-                    </ThemeProvider>
-                  </HeaderScrollProvider>
-                </SnackbarProvider>
-              </View>
-              {/* 튜토리얼 홈 단계(1·5) — 헤더·탭바까지 덮어야 해 화면 폭 제한(위 View) 밖에 둔다. */}
-              {!isWeb && <TutorialOverlay scope="root" />}
-              {/* 업데이트 안내 — 스토어가 있는 네이티브에서만, 로그인 여부와 무관하게 띄운다.
+                            <Stack.Screen
+                              name="create-link"
+                              options={sheetScreenOptions}
+                            />
+                          </Stack>
+                        </AuthGateProvider>
+                      </ThemeProvider>
+                    </HeaderScrollProvider>
+                  </SnackbarProvider>
+                </View>
+                {/* 튜토리얼 홈 단계(1·5) — 헤더·탭바까지 덮어야 해 화면 폭 제한(위 View) 밖에 둔다. */}
+                {!isWeb && <TutorialOverlay scope="root" />}
+                {/* 업데이트 안내 — 스토어가 있는 네이티브에서만, 로그인 여부와 무관하게 띄운다.
                 자체 Modal 로 그려 화면 폭 제한(위 View) 밖에 두며, 스플래시 오버레이보다 위에
                 뜨므로 스플래시가 걷힌 뒤에 보인다(기준 조회는 그 전에 시작한다). */}
-              {!isWeb && (
-                <AppNoticeGate
-                  isVisible={splashPhase === "hidden"}
-                  isSignedIn={authStatus === "authenticated"}
-                />
-              )}
-            </KeyboardProvider>
-          </SafeAreaProvider>
-          {isSplashEnabled && splashPhase !== "hidden" && (
-            <SplashOverlay isFadingOut={splashPhase === "fading"} />
-          )}
-        </GestureHandlerRootView>
-      </AnalyticsProvider>
-    </QueryClientProvider>
+                {!isWeb && (
+                  <AppNoticeGate
+                    isVisible={splashPhase === "hidden"}
+                    isSignedIn={authStatus === "authenticated"}
+                  />
+                )}
+              </KeyboardProvider>
+            </SafeAreaProvider>
+          </AnalyticsProvider>
+        </QueryClientProvider>
+      )}
+      {/* 초기화 전후로 같은 자리에서 그려야 다시 마운트되지 않아 흔들기가 이어진다. */}
+      {isSplashEnabled && splashPhase !== "hidden" && (
+        <SplashOverlay isFadingOut={splashPhase === "fading"} />
+      )}
+    </GestureHandlerRootView>
   );
 }
