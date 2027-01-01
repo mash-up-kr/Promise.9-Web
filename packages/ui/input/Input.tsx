@@ -113,6 +113,8 @@ export function InputField({
           accessibilityRole="button"
           accessibilityLabel="입력 지우기"
           onPress={() => onChangeText?.("")}
+          // 보이는 크기는 시안의 16 그대로 두고 터치 타깃만 44 로 채운다.
+          hitSlop={14}
           // Figma clear icon: white-50 원 + 배경색(gray-800) X
           className="size-4 rounded-full bg-opacity-white-50"
         >

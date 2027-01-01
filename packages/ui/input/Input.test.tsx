@@ -145,6 +145,19 @@ describe("InputField clear 버튼", () => {
     expect(onChangeText).toHaveBeenCalledWith("");
   });
 
+  test("clear 버튼은 보이는 크기(16)는 두고 hitSlop 으로 터치 타깃을 44 로 채운다", async () => {
+    await render(
+      <Input variant="field">
+        <InputField
+          placeholder="폴더"
+          value="디자인"
+          onChangeText={jest.fn()}
+        />
+      </Input>,
+    );
+    expect(screen.getByLabelText("입력 지우기").props.hitSlop).toBe(14);
+  });
+
   test("값이 비어 있으면 clear 버튼이 없다", async () => {
     await render(
       <Input variant="field">
