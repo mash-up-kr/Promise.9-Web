@@ -2,8 +2,10 @@ import MaskedView from "@react-native-masked-view/masked-view";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { Text, TextInput, type TextInputProps, View } from "react-native";
+import { isAndroid } from "@/constants/platform.constants";
 
 const FADE_WIDTH = 48;
+const CARET_AT_START = { start: 0, end: 0 };
 
 /**
  * 저장 시트의 주소 입력 — 주소가 칸보다 길면 오른쪽 끝에서 글자가 투명해진다(시안 S-1).
@@ -42,6 +44,10 @@ export function UrlInput({ value, onFocus, onBlur, ...props }: TextInputProps) {
       >
         <TextInput
           value={value}
+          // iOS 가 넘친 글자 끝에 붙이는 말줄임표를 없앤다.
+          lineBreakModeIOS="clip"
+          // Android 는 포커스를 벗어나도 끝까지 스크롤된 채라, 커서를 맨 앞으로 옮겨 주소의 처음을 보여 준다.
+          selection={isAndroid && !isFocused ? CARET_AT_START : undefined}
           onFocus={(event) => {
             setIsFocused(true);
             onFocus?.(event);

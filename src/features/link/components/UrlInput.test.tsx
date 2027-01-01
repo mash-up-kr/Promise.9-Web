@@ -1,5 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+const mockPlatform = { isAndroid: false };
+jest.mock("@/constants/platform.constants", () => ({
+  get isAndroid() {
+    return mockPlatform.isAndroid;
+  },
+}));
+
 import { UrlInput } from "./UrlInput";
 
 const URL = "https://www.bucketplace.com/post/2025-11";
@@ -32,6 +39,10 @@ const queryFade = () =>
   screen.queryByTestId("url-input-fade", { includeHiddenElements: true });
 
 describe("UrlInput", () => {
+  afterEach(() => {
+    mockPlatform.isAndroid = false;
+  });
+
   test("주소가 칸보다 길면 오른쪽 끝을 흐린다", async () => {
     await renderUrlInput({ fieldWidth: 200, textWidth: 300 });
     expect(queryFade()).not.toBeNull();
@@ -53,5 +64,16 @@ describe("UrlInput", () => {
 
     await fireEvent(input, "blur");
     expect(queryFade()).not.toBeNull();
+  });
+
+  // Android 는 포커스를 벗어나도 끝까지 스크롤된 채라, 그대로 두면 주소의 앞이 아니라 마지막 글자가 흐려진다.
+  test("Android 는 포커스가 없을 때만 커서를 맨 앞에 둬 주소의 처음을 보여 준다", async () => {
+    mockPlatform.isAndroid = true;
+    await render(<UrlInput value={URL} />);
+    const input = screen.getByDisplayValue(URL);
+    expect(input).toHaveProp("selection", { start: 0, end: 0 });
+
+    await fireEvent(input, "focus");
+    expect(input.props.selection).toBeUndefined();
   });
 });
