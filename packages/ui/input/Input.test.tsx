@@ -145,7 +145,8 @@ describe("InputField clear 버튼", () => {
     expect(onChangeText).toHaveBeenCalledWith("");
   });
 
-  test("clear 버튼은 보이는 크기(16)는 두고 hitSlop 으로 터치 타깃을 44 로 채운다", async () => {
+  // 왼쪽은 글자 칸과의 간격(8)까지만 — 더 넓히면 주소 끝을 누를 때 입력이 지워진다.
+  test("clear 버튼은 보이는 크기(16)는 두고 글자 칸을 덮지 않게 터치 타깃을 44 로 넓힌다", async () => {
     await render(
       <Input variant="field">
         <InputField
@@ -155,7 +156,13 @@ describe("InputField clear 버튼", () => {
         />
       </Input>,
     );
-    expect(screen.getByLabelText("입력 지우기").props.hitSlop).toBe(14);
+    expect(screen.getByLabelText("입력 지우기").props.hitSlop).toEqual({
+      top: 14,
+      bottom: 14,
+      left: 8,
+      right: 20,
+    });
+    expect(inputStyles({ variant: "field" })).toContain("gap-2");
   });
 
   test("값이 비어 있으면 clear 버튼이 없다", async () => {
