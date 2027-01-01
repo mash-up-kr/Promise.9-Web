@@ -8,6 +8,7 @@ import {
   useUpdateLinkMutation,
 } from "@shared/entities/link/link.queries";
 import {
+  getDisplayTitle,
   isOpenableLinkUrl,
   isWebUrl,
   normalizeLinkUrl,
@@ -380,7 +381,7 @@ function LinkDetailContent() {
               variant="heading-1"
               numberOfLines={isUrlTitle ? URL_MAX_LINES : undefined}
             >
-              {isUrlTitle ? linkDetail.url : linkDetail.title}
+              {isUrlTitle ? linkDetail.url : getDisplayTitle(linkDetail)}
             </Text>
             <Text variant="caption-1" className="text-opacity-white-70">
               {displaySource ? (

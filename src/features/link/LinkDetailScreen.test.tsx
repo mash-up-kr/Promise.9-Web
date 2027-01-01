@@ -315,6 +315,24 @@ describe("LinkDetailScreen", () => {
     }
   });
 
+  test("제목을 못 가져온 웹 링크는 도메인을 제목으로 보여주고 AI 요약은 숨긴다", async () => {
+    mockDetailData.current = {
+      ...mockLinkDetail,
+      title: "",
+      processingStatus: "FAILED",
+      aiSummary: null,
+    };
+    await renderScreen();
+
+    // 제목 자리와 출처 줄에 도메인이 한 번씩 보인다. 출처 줄은 링크라 제목과 구분된다.
+    const domains = screen.getAllByText("toss.tech");
+    expect(domains).toHaveLength(2);
+    expect(
+      domains.filter((text) => text.props.accessibilityRole !== "link"),
+    ).toHaveLength(1);
+    expect(screen.queryByText("AI 요약으로 미리보기")).toBeNull();
+  });
+
   test("제목 없는 웹 링크(처리 중)는 주소로 대신하지 않는다", async () => {
     mockDetailData.current = { ...mockLinkDetail, title: "" };
     await renderScreen();
