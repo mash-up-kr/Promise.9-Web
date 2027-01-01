@@ -17,9 +17,7 @@ import { Header } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
 import { APP_VERSION } from "@/constants/app.constants";
-import { EXTENSION_STORE_URL } from "@/features/extension-install/extensionInstall";
-import { useCanInstallExtension } from "@/features/extension-install/useCanInstallExtension";
-import { openExternalUrl } from "@/utils/openExternalUrl";
+import { useExtensionInstall } from "@/features/extension-install/useExtensionInstall";
 
 import { settingsQueries } from "./api/settings.queries";
 import { NotificationSection } from "./components/NotificationSection";
@@ -44,7 +42,7 @@ export function SettingsScreen() {
   const bottomPadding = useTabScreenBottomPadding();
 
   const analyticsCollection = useAnalyticsCollection();
-  const canInstallExtension = useCanInstallExtension();
+  const extensionInstall = useExtensionInstall();
   const { logout, isPending: isLoggingOut } = useLogout();
   const [isLogoutOpen, setLogoutOpen] = useState(false);
   const closeLogout = () => setLogoutOpen(false);
@@ -104,11 +102,11 @@ export function SettingsScreen() {
 
           <ListSection title="서비스">
             <ListGroup>
-              {canInstallExtension && (
+              {extensionInstall.canInstall && (
                 <ListRow
                   label="Chrome 확장 프로그램 설치하고 바로 저장하기"
                   chevron
-                  onPress={() => openExternalUrl(EXTENSION_STORE_URL)}
+                  onPress={extensionInstall.openStore}
                 />
               )}
               <ListRow
