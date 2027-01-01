@@ -25,12 +25,13 @@ export function toCustomTitle(
   input: string | null,
   originalTitle: string | null,
 ): string | null {
-  const title = normalizeTitle(input);
-  if (!title || title === normalizeTitle(originalTitle)) return null;
+  const title = normalizeCustomTitle(input);
+  if (!title || title === normalizeCustomTitle(originalTitle)) return null;
   return title;
 }
 
-function normalizeTitle(title: string | null): string {
+/** customTitle 로 보낼 모양으로 다듬는다 — 입력칸을 원본 제목으로 채울 때도 써야 손대지 않으면 null 이 된다. */
+export function normalizeCustomTitle(title: string | null): string {
   return (title ?? "")
     .replace(/\r\n?|\n/g, " ")
     .trim()

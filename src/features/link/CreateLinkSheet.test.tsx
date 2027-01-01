@@ -961,6 +961,30 @@ describe("CreateLinkSheet", () => {
       );
     });
 
+    test("512자를 넘고 앞에 줄바꿈이 있는 원본 제목도 손대지 않고 끝내면 customTitle: null", async () => {
+      const longTitle = `\r\n${"가".repeat(600)}`;
+      mockGetByUrl({
+        "/links/preview": { ...TITLE_PREVIEW, title: longTitle },
+      });
+      await renderSheet();
+      const input = screen.getByPlaceholderText("링크 주소를 입력해주세요");
+      await fireEvent.changeText(input, "https://toss.tech/x");
+      await fireEvent(input, "blur");
+      const user = userEvent.setup();
+      await user.press(
+        await screen.findByRole("button", { name: "제목 수정" }),
+      );
+      await user.press(screen.getByRole("button", { name: "제목 수정 완료" }));
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({ customTitle: null }),
+        ),
+      );
+    });
+
     // 고친 제목은 이전 링크의 것이다 — 다른 주소의 미리보기가 뜨면 버린다.
     test("제목을 고친 뒤 URL 을 다른 주소로 바꾸면 고친 제목을 버린다", async () => {
       await openPreview();

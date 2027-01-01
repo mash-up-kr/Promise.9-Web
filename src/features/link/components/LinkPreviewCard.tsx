@@ -23,7 +23,7 @@ import {
   View,
 } from "react-native";
 import { CUSTOM_TITLE_MAX_LENGTH } from "@/features/link/link.contracts";
-import { getDomain } from "@/features/link/link.utils";
+import { getDomain, normalizeCustomTitle } from "@/features/link/link.utils";
 import { useWebTextareaAutoHeight } from "@/hooks/useWebTextareaAutoHeight";
 
 import { TitleEditButton } from "./TitleEditButton";
@@ -115,9 +115,7 @@ export function LinkPreviewCard({
   const startEditing = () => {
     // 늦게 온 제목이 고치던 글자를 덮지 않도록 처음 들어갈 때만 채운다.
     if (customTitle === null) {
-      onChangeCustomTitle?.(
-        (originalTitle ?? "").slice(0, CUSTOM_TITLE_MAX_LENGTH),
-      );
+      onChangeCustomTitle?.(normalizeCustomTitle(originalTitle));
     }
     switchEditing(true);
   };

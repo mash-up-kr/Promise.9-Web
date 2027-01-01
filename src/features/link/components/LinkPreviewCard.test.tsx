@@ -189,6 +189,14 @@ describe("LinkPreviewCard", () => {
       expect(screen.getByDisplayValue("가".repeat(512))).toBeOnTheScreen();
     });
 
+    // 저장 때와 같은 규칙으로 채워야 손대지 않고 끝냈을 때 원본 제목(null)이 유지된다.
+    test("원본 제목의 앞 줄바꿈·공백은 빼고 채운다", async () => {
+      mockPreviewOnce({ ...preview, title: `\r\n ${"가".repeat(600)}` });
+      await renderEditableCard("https://toss.tech/x");
+      await press(await screen.findByRole("button", { name: "제목 수정" }));
+      expect(screen.getByDisplayValue("가".repeat(512))).toBeOnTheScreen();
+    });
+
     test("제목 글자를 눌러도 수정 상태가 된다", async () => {
       mockPreviewOnce(preview);
       await renderEditableCard("https://toss.tech/x");
