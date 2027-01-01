@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 
 import { ActionButton } from "../action-button/ActionButton";
 import { Icon, type IconComponent } from "../icon/Icon";
+import { tv } from "../lib/tv";
 import { Text } from "../text/Text";
 
 export interface InlineNoticeAction {
@@ -21,6 +22,14 @@ export interface InlineNoticeProps {
   onDismiss?: () => void;
 }
 
+// 닫기 버튼은 절대 위치라 흐름에서 자리를 차지하지 않는다 — 오른쪽 48 을 비워 내용과 겹치지 않게 한다.
+const inlineNoticeStyles = tv({
+  base: "flex-row items-center gap-2.5 rounded-2xl bg-background-list p-4",
+  variants: {
+    isDismissible: { true: "pr-12", false: "" },
+  },
+});
+
 // Figma Inline Notice(한 줄) · Inline Notice / Dismissible(두 줄): 화면·그룹 위에 띄우는 상태 안내 카드.
 export function InlineNotice({
   icon,
@@ -30,9 +39,7 @@ export function InlineNotice({
   onDismiss,
 }: InlineNoticeProps) {
   return (
-    <View
-      className={`flex-row items-center gap-2.5 rounded-2xl bg-background-list p-4${onDismiss ? "pr-12" : ""}`}
-    >
+    <View className={inlineNoticeStyles({ isDismissible: onDismiss != null })}>
       {icon ? (
         <Icon iconNode={icon} size={20} className="text-icon-normal" />
       ) : null}
@@ -85,6 +92,7 @@ function TwoLineMessage({ title, description }: TwoLineMessageProps) {
   );
 }
 
+// 한 줄 변형의 액션. 노란색은 이 액션(Text Button primary)에만 쓴다.
 function NoticeAction({ label, onPress }: InlineNoticeAction) {
   return (
     <Pressable

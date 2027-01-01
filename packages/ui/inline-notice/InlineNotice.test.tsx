@@ -53,6 +53,18 @@ describe("InlineNotice", () => {
       expect(onDismiss).toHaveBeenCalledTimes(1);
     });
 
+    test("닫기가 있으면 카드 안쪽 여백을 유지하고 오른쪽에 닫기 자리를 비운다", async () => {
+      await render(
+        <InlineNotice
+          message={TITLE}
+          description={DESCRIPTION}
+          onDismiss={jest.fn()}
+        />,
+      );
+      const classNames = String(screen.root?.props.className).split(" ");
+      expect(classNames).toEqual(expect.arrayContaining(["p-4", "pr-12"]));
+    });
+
     test("onDismiss 가 없으면 닫기 버튼을 렌더하지 않는다", async () => {
       await render(<InlineNotice message={TITLE} description={DESCRIPTION} />);
       expect(
