@@ -1,3 +1,4 @@
+import { AlertCircleIcon } from "@promise9/ui/icon/AlertCircleIcon";
 import { Settings } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTrack } from "@/analytics/AnalyticsContext";
@@ -185,26 +186,12 @@ function PastTimeWarning({ onDismiss }: { onDismiss: () => void }) {
   return (
     <p
       role="alert"
-      className="flex items-center gap-2 bg-background-list px-4 py-3 text-body-3 text-text-normal"
+      className="flex items-center gap-2 bg-background-list px-4 py-2.5 text-body-3 text-text-normal"
     >
-      <span aria-hidden className="text-action-destructive">
-        <WarningIcon />
+      <span aria-hidden className="flex">
+        <AlertCircleIcon />
       </span>
       선택한 시간이 이미 지났어요. 날짜나 시간을 변경해 주세요.
     </p>
-  );
-}
-
-function WarningIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <circle cx="8" cy="8" r="7" fill="currentColor" />
-      <path
-        d="M8 4.5v4M8 11.2v.3"
-        stroke="var(--color-text-inverse)"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
