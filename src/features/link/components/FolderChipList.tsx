@@ -14,12 +14,13 @@ import { FolderChipScrollView } from "./FolderChipScrollView";
 const UNCLASSIFIED_ICON_COLOR = "#65656B";
 
 // 시안 Folder Chip / SaveSheet: h40·px12·gap4, 선택=white-10 bg, 비선택=white-05 테두리만.
+// 선택해도 칩 폭이 그대로이도록 테두리 폭은 두 상태 모두 두고 색만 바꾼다.
 const chipStyles = tv({
-  base: "h-10 flex-row items-center gap-1 rounded-full px-3",
+  base: "h-10 flex-row items-center gap-1 rounded-full border px-3",
   variants: {
     isSelected: {
-      true: "bg-opacity-white-10",
-      false: "border border-opacity-white-05",
+      true: "border-transparent bg-opacity-white-10",
+      false: "border-opacity-white-05",
     },
   },
 });

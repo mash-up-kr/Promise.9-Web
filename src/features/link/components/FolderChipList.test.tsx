@@ -74,6 +74,18 @@ describe("FolderChipList", () => {
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
+  // #266 — 선택한 칩만 테두리가 빠지면 칩 폭이 2px 줄어 뒤 칩들이 당겨진다.
+  it("선택한 칩도 비선택 칩과 같은 폭의 테두리를 둔다(투명)", async () => {
+    await renderList({ value: 1, onChange: jest.fn() });
+    const selected: string = screen.getByRole("button", { name: "디자인" })
+      .props.className;
+    const unselected: string = screen.getByRole("button", { name: "개발" })
+      .props.className;
+    expect(unselected.split(" ")).toContain("border");
+    expect(selected.split(" ")).toContain("border");
+    expect(selected.split(" ")).toContain("border-transparent");
+  });
+
   it("'+' 탭 → onAddFolder 호출", async () => {
     const user = userEvent.setup();
     const onAddFolder = jest.fn();
