@@ -38,7 +38,6 @@ import {
   SnackbarProvider,
   SnackbarScreen,
   useLeaveSnackbarScreen,
-  useRejoinSnackbarScreen,
   useSnackbar,
   useSnackbarBottomInset,
 } from "./SnackbarProvider";
@@ -333,24 +332,14 @@ describe("Snackbar", () => {
 
     function DismissButton() {
       const leave = useLeaveSnackbarScreen();
-      const rejoin = useRejoinSnackbarScreen();
       return (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="dismiss"
-            onPress={leave}
-          >
-            <Text>dismiss</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="reopen"
-            onPress={rejoin}
-          >
-            <Text>reopen</Text>
-          </Pressable>
-        </>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="dismiss"
+          onPress={leave}
+        >
+          <Text>dismiss</Text>
+        </Pressable>
       );
     }
 
@@ -463,27 +452,6 @@ describe("Snackbar", () => {
       await screen.rerender(<Screens isSheetOpen />);
 
       expect(getSnackbarBottom()).toBe(34 + 16);
-    });
-
-    // 닫히던 시트를 다시 잡아 올리면 시트는 열린 채 남는다 — 그 뒤의 스낵바는 다시 시트의 것이다.
-    test.each([
-      ["iOS", true],
-      ["Android·웹", false],
-    ])("%s: 닫히다 만 시트가 다시 열리면 이후의 스낵바를 다시 시트 안 바닥에 띄운다", async (_, isIOS) => {
-      mockPlatform.isIOS = isIOS;
-      const user = userEvent.setup();
-      await render(<Screens isSheetOpen />);
-      await user.press(screen.getByLabelText("dismiss"));
-      await user.press(screen.getByLabelText("reopen"));
-
-      await user.press(screen.getByLabelText("show"));
-
-      expect(getSnackbarBottom()).toBe(34 + 16);
-      expect(
-        within(screen.getByTestId("sheet-route")).queryAllByText(
-          "링크를 저장했어요.",
-        ),
-      ).toHaveLength(isIOS ? 1 : 0);
     });
 
     // 저장 직후 — 시트가 내려가는 동안 뜨는 스낵바는 아래 화면의 것이다.

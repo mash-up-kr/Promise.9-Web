@@ -52,7 +52,6 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn() }) }));
 const mockShow = jest.fn();
 const mockHide = jest.fn();
 jest.mock("@/components/ui/snackbar/SnackbarProvider", () => ({
-  ...jest.requireActual("@/components/ui/snackbar/SnackbarProvider"),
   useSnackbar: () => ({ show: mockShow, hide: mockHide }),
 }));
 jest.mock("@/lib/notifications", () => ({

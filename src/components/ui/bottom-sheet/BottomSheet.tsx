@@ -13,8 +13,6 @@ import type { ReactNode } from "react";
 import { useCallback, useRef } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useRejoinSnackbarScreen } from "@/components/ui/snackbar/SnackbarProvider";
-
 export interface BottomSheetProps {
   onClose: () => void;
   children: ReactNode;
@@ -58,15 +56,6 @@ export function BottomSheet({
     [notifyClose],
   );
 
-  // 닫히던 시트가 다시 열리면(다시 잡아 올림 · 키보드 복귀) useSheetDismiss 가 비운 스낵바 자리를 되돌린다.
-  const rejoinSnackbarScreen = useRejoinSnackbarScreen();
-  const handleAnimate = useCallback(
-    (_fromIndex: number, toIndex: number) => {
-      if (toIndex >= 0) rejoinSnackbarScreen();
-    },
-    [rejoinSnackbarScreen],
-  );
-
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
       <BottomSheetBackdrop
@@ -94,7 +83,6 @@ export function BottomSheet({
       // 키보드에 가려진다 — adjustPan 으로 두면 키보드 높이만큼 시트를 직접 올린다.
       android_keyboardInputMode="adjustPan"
       onChange={handleChange}
-      onAnimate={handleAnimate}
       onClose={notifyClose}
       animationConfigs={animationConfigs}
       backdropComponent={renderBackdrop}
