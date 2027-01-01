@@ -179,6 +179,14 @@ describe("LinkPreviewCard", () => {
       ).toBeOnTheScreen();
     });
 
+    // 512자를 넘는 원본을 그대로 채우면 조금만 고쳐도 서버가 거부하는 값이 된다.
+    test("원본 제목이 512자를 넘으면 512자로 잘라 채운다", async () => {
+      mockPreviewOnce({ ...preview, title: "가".repeat(600) });
+      await renderEditableCard("https://toss.tech/x");
+      await press(await screen.findByRole("button", { name: "제목 수정" }));
+      expect(screen.getByDisplayValue("가".repeat(512))).toBeOnTheScreen();
+    });
+
     test("제목 글자를 눌러도 수정 상태가 된다", async () => {
       mockPreviewOnce(preview);
       await renderEditableCard("https://toss.tech/x");

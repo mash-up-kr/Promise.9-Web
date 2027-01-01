@@ -114,7 +114,11 @@ export function LinkPreviewCard({
   };
   const startEditing = () => {
     // 늦게 온 제목이 고치던 글자를 덮지 않도록 처음 들어갈 때만 채운다.
-    if (customTitle === null) onChangeCustomTitle?.(originalTitle ?? "");
+    if (customTitle === null) {
+      onChangeCustomTitle?.(
+        (originalTitle ?? "").slice(0, CUSTOM_TITLE_MAX_LENGTH),
+      );
+    }
     switchEditing(true);
   };
   const finishEditing = () => switchEditing(false);
@@ -200,6 +204,8 @@ function TitleField({
       onBlur={onFinish}
       onSubmitEditing={onFinish}
       submitBehavior="blurAndSubmit"
+      // react-native-web 은 submitBehavior 를 읽지 않아 Enter 가 줄바꿈이 된다 — 네이티브에선 submitBehavior 가 우선한다.
+      blurOnSubmit
       returnKeyType="done"
       maxLength={CUSTOM_TITLE_MAX_LENGTH}
       // 비우면 원본 제목이 쓰인다는 것을 흐린 원본 제목으로 보여 준다(원본이 없으면 안내 문구).

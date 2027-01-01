@@ -103,6 +103,22 @@ describe("toCustomTitle", () => {
     expect(toCustomTitle(" 원본 ", "원본")).toBeNull();
   });
 
+  // 붙여넣은 줄바꿈이 그대로 제목에 들어가지 않게 한다.
+  test("줄바꿈은 공백 하나로 바꾼다", () => {
+    expect(toCustomTitle("다시\n읽을\r\n글\n", null)).toBe("다시 읽을 글");
+  });
+
+  // 서버는 512자를 넘는 customTitle 을 400 으로 거부한다.
+  test("512자를 넘으면 512자로 자른다", () => {
+    expect(toCustomTitle("가".repeat(600), null)).toBe("가".repeat(512));
+  });
+
+  // 입력칸은 원본 제목을 512자로 잘라 채운다 — 손대지 않고 끝내면 원본을 쓴다.
+  test("원본 제목이 길면 512자로 자른 원본과 같을 때 null", () => {
+    const original = "가".repeat(600);
+    expect(toCustomTitle(original.slice(0, 512), original)).toBeNull();
+  });
+
   test("원본 제목이 없으면 입력한 제목을 그대로 쓴다", () => {
     expect(toCustomTitle("직접 쓴 제목", null)).toBe("직접 쓴 제목");
   });
