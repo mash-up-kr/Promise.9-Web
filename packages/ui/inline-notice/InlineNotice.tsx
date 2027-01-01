@@ -13,7 +13,7 @@ export interface InlineNoticeAction {
 
 export interface InlineNoticeProps {
   /** 20px 아이콘 요소(예: BellOffIcon). 시안 아이콘에 lucide 에 없는 채움형 글리프가 있어 요소로 받는다. */
-  icon?: React.ReactNode;
+  icon?: React.ReactElement;
   /** 한 줄 문구. description 이 있으면 제목이 된다. */
   message: string;
   /** 있으면 제목·설명 두 줄로 보이고, 액션은 36px Action Button 이 된다. */
