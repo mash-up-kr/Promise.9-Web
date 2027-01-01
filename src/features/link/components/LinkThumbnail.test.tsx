@@ -71,6 +71,16 @@ describe("LinkThumbnail", () => {
     expect(screen.getByTestId("icon-arrow-up-right")).toBeOnTheScreen();
   });
 
+  // 시안 3-1 Open Link Button: 원형 아이콘 버튼 대신 '링크 열기 ↗' 텍스트 버튼(#246).
+  test("원문 이동 버튼은 '링크 열기' 글자를 보여준다", async () => {
+    await render(
+      <LinkThumbnail imageUrls={[THUMB]} onOpenOriginal={onOpenOriginal} />,
+    );
+    expect(screen.getByRole("button", { name: "링크 열기" })).toHaveTextContent(
+      "링크 열기",
+    );
+  });
+
   test("가로형 이미지는 blur-fill 배경을 렌더하지 않는다", async () => {
     await render(
       <LinkThumbnail imageUrls={[THUMB]} onOpenOriginal={onOpenOriginal} />,
