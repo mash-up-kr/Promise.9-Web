@@ -81,19 +81,36 @@ describe("AlertDialog", () => {
     );
   });
 
-  test("actionsLayout 이 column 이면 액션을 세로로 쌓는다", async () => {
+  test("가로 배치의 버튼은 남는 폭을 나눠 갖는다", async () => {
+    await renderDialog();
+    expect(
+      screen.getByRole("button", { name: "취소" }).props.className,
+    ).toContain("flex-1");
+  });
+
+  // 세로로 쌓은 버튼에 flex-1 을 주면 네이티브에서 높이가 무너져 글자가 잘린다(기기 확인).
+  test("actionsLayout 이 column 이면 액션을 세로로 쌓고 버튼 높이를 그대로 둔다", async () => {
     await render(
       <AlertDialog
         isOpen
         onClose={jest.fn()}
         title="바꾼 제목을 저장할까요?"
         actionsLayout="column"
-        actions={null}
+        actions={
+          <AlertDialogButton
+            variant="primary"
+            label="저장"
+            onPress={jest.fn()}
+          />
+        }
       />,
     );
     expect(screen.getByTestId("alert-dialog-actions").props.className).toBe(
       "w-full gap-2",
     );
+    expect(
+      screen.getByRole("button", { name: "저장" }).props.className,
+    ).not.toContain("flex-1");
   });
 
   test("backdrop 을 누르면 onClose 가 호출된다", async () => {

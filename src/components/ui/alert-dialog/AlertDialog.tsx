@@ -2,7 +2,7 @@ import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { useReduceMotion } from "@promise9/ui/hooks/useReduceMotion";
 import { Text } from "@promise9/ui/text/Text";
 import type { PropsWithChildren, ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { Animated, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Dialog } from "@/components/ui/dialog/Dialog";
 import { isWeb } from "@/constants/platform.constants";
@@ -109,6 +109,11 @@ function AlertDialogContent({
   );
 }
 
+type ActionsLayout = "row" | "column";
+
+// 버튼이 자기가 놓인 방향을 알아야 한다 — 가로에선 폭을 나눠 갖고(flex-1), 세로에선 높이를 그대로 둔다.
+const ActionsLayoutContext = createContext<ActionsLayout>("row");
+
 export interface AlertDialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -120,7 +125,7 @@ export interface AlertDialogProps {
   // 액션 버튼(들). 2개면 반반, 1개면 꽉 채운다.
   actions: ReactNode;
   /** 버튼이 3개라 한 줄에 들어가지 않을 때 column 으로 쌓는다. 기본 row. */
-  actionsLayout?: "row" | "column";
+  actionsLayout?: ActionsLayout;
 }
 
 export function AlertDialog({
@@ -169,7 +174,9 @@ export function AlertDialog({
               : "w-full flex-row gap-2"
           }
         >
-          {actions}
+          <ActionsLayoutContext.Provider value={actionsLayout}>
+            {actions}
+          </ActionsLayoutContext.Provider>
         </View>
       </AlertDialogContent>
     </Core>
@@ -198,10 +205,12 @@ export function AlertDialogButton({
   onPress,
   disabled,
 }: AlertDialogButtonProps) {
+  const layout = useContext(ActionsLayoutContext);
   return (
     <ActionButton
       variant={ACTION_VARIANT[variant]}
-      className="flex-1"
+      // 세로로 쌓은 버튼에 flex-1 을 주면 네이티브에서 높이가 무너진다.
+      className={layout === "column" ? undefined : "flex-1"}
       onPress={onPress}
       disabled={disabled}
     >
