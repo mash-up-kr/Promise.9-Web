@@ -118,6 +118,8 @@ export const linkDetailResponseSchema = z.looseObject({
     .nullable(),
   thumbnailUrl: z.string().nullable(),
   title: z.string().nullable(),
+  // 사용자가 고친 제목. 고치지 않았으면 null — 안 내려주는 응답도 통과하도록 nullish.
+  customTitle: z.string().nullish(),
   source: z.string().nullable(),
   publishedAt: z.string().nullable(),
   savedAt: z.string(),
@@ -148,6 +150,7 @@ export function toLinkDetail(item: LinkDetailResponse): LinkDetail {
       : undefined,
     thumbnailUrl: item.thumbnailUrl,
     title: item.title ?? "",
+    customTitle: item.customTitle ?? null,
     source: item.source ?? "",
     publishedAt: item.publishedAt,
     savedAt: item.savedAt,
@@ -362,6 +365,8 @@ export function useRestoreLinkMutation() {
 
 export interface UpdateLinkVariables {
   linkId: number;
+  /** 사용자가 고친 제목(앞뒤 공백을 뺀 1~512자). null 이면 해제하고 수집한 제목을 쓴다. */
+  customTitle?: string | null;
   /** null 은 미분류로 이동. */
   folderId?: number | null;
   memo?: string;
@@ -370,7 +375,7 @@ export interface UpdateLinkVariables {
   reminderAt?: string | null;
 }
 
-// PATCH /links/{linkId} — folder·memo·isFavorite·reminderAt 중 전달된 필드만 변경한다(상세 화면 저장용).
+// PATCH /links/{linkId} — customTitle·folder·memo·isFavorite·reminderAt 중 전달된 필드만 변경한다(상세 화면 저장용).
 export function useUpdateLinkMutation() {
   const queryClient = useQueryClient();
   const invalidateFolderCaches = useInvalidateFolderCaches();

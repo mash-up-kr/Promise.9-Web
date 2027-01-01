@@ -233,6 +233,17 @@ describe("useUpdateLinkMutation", () => {
     );
   });
 
+  it("customTitle 은 null(해제)도 그대로 보낸다", async () => {
+    const { result } = await renderMutation(useUpdateLinkMutation);
+    result.current.mutate({ linkId: 42, customTitle: null });
+
+    await waitFor(() =>
+      expect(mockPatch).toHaveBeenCalledWith("/links/42", {
+        customTitle: null,
+      }),
+    );
+  });
+
   it("성공 시 상세·폴더·홈 키워드 캐시를 무효화한다", async () => {
     const { result, invalidate } = await renderMutation(useUpdateLinkMutation);
     result.current.mutate({ linkId: 42, memo: "x" });
