@@ -122,7 +122,8 @@ function HomeSections() {
           title="아직 저장된 링크가 없어요"
           description="링크를 저장하고 한곳에서 모아보세요"
         />
-        <ExtensionInstallCard className="mt-8 mb-24 self-stretch" />
+        {/* 안내 폭 560 + 좌우 여백 20 — 좁은 창에서는 창에 맞게 줄어든다(시안). */}
+        <ExtensionInstallCard className="mt-8 mb-24 w-full max-w-[600px]" />
       </HomeMessage>
     );
   }
