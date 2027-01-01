@@ -1,10 +1,8 @@
 import type { Href } from "expo-router";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { X } from "lucide-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { isWeb } from "@/constants/platform.constants";
 import {
@@ -30,13 +28,18 @@ import {
   SocialLoginCancelledError,
 } from "./auth.errors";
 import { AgreementText } from "./components/AgreementText";
+import { BackToSharedFolderButton } from "./components/BackToSharedFolderButton";
 import { ExtensionConnect } from "./components/ExtensionConnect";
 import { InAppBrowserLoginSheet } from "./components/InAppBrowserLoginSheet";
+import { InAppBrowserOpenApp } from "./components/InAppBrowserOpenApp";
 import { LoginGraphic } from "./components/LoginGraphic";
 import { TrackedSocialLoginButton } from "./components/TrackedSocialLoginButton";
 import { canConnectExtension, isExtensionReturn } from "./extensionHandoff";
 import { useSocialAuth } from "./hooks/useSocialAuth";
-import { isGoogleBlockedInAppBrowser } from "./inAppBrowser";
+import {
+  getMobileInAppBrowser,
+  isGoogleBlockedInAppBrowser,
+} from "./inAppBrowser";
 
 const LOGIN_FAILED_MESSAGE = "로그인에 실패했어요. 다시 시도해주세요.";
 const SAVE_AGAIN_MESSAGE = "로그인했어요. 폴더 저장하기를 눌러 저장해 주세요.";
@@ -182,6 +185,19 @@ export function LoginScreen() {
     if (authStatus === "checking") return null;
   }
 
+  // 카카오톡·인스타그램 모바일 인앱은 로그인(카카오 포함)을 모두 막고 앱으로 보낸다.
+  const mobileInAppBrowser = isWeb
+    ? getMobileInAppBrowser(navigator.userAgent)
+    : null;
+  if (mobileInAppBrowser) {
+    return (
+      <InAppBrowserOpenApp
+        browser={mobileInAppBrowser}
+        shareToken={sharedFolderToken}
+      />
+    );
+  }
+
   return (
     <View
       className="flex-1 bg-background-base"
@@ -233,28 +249,6 @@ export function LoginScreen() {
         <InAppBrowserLoginSheet onClose={() => setIsInAppGuideOpen(false)} />
       )}
     </View>
-  );
-}
-
-// 시안 login / from-shared-folder: 상태 바 아래 10.
-const CLOSE_BUTTON_TOP = 10;
-
-// 정책 3-⑥: 닫으면 저장하지 않고 공유 폴더로 돌아간다.
-function BackToSharedFolderButton({ shareToken }: { shareToken: string }) {
-  const router = useRouter();
-  const { top } = useSafeAreaInsets();
-
-  return (
-    <IconButton
-      iconNode={X}
-      accessibilityLabel="닫기"
-      onPress={() => {
-        cancelSharedFolderAutoSaveRequest();
-        if (router.canGoBack()) router.back();
-        else router.replace(sharedFolderHref(shareToken));
-      }}
-      style={{ position: "absolute", left: 20, top: top + CLOSE_BUTTON_TOP }}
-    />
   );
 }
 
