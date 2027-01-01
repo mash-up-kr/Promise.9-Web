@@ -14,15 +14,24 @@ import {
   normalizeLinkUrl,
 } from "@shared/link/link.utils";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import {
+  Stack,
+  useLocalSearchParams,
+  useNavigation,
+  usePathname,
+  useRouter,
+} from "expo-router";
+import { usePreventRemove } from "expo-router/react-navigation";
 import { Star } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Controller,
   type ControllerRenderProps,
   useForm,
 } from "react-hook-form";
-import { ScrollView, View } from "react-native";
+import type { TextInput } from "react-native";
+import { View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AlertDialog,
@@ -33,6 +42,7 @@ import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
+import { isWeb } from "@/constants/platform.constants";
 import {
   archiveDetailHref,
   moveLinksHref,
@@ -50,11 +60,13 @@ import { COPY_FAILED_MESSAGE, shareUrl } from "@/utils/share";
 
 import { AiSummarySection } from "./components/AiSummarySection";
 import { FolderBadge } from "./components/FolderBadge";
+import { LinkDetailTitle } from "./components/LinkDetailTitle";
 import { LinkPopover } from "./components/LinkPopover";
 import { LinkThumbnail } from "./components/LinkThumbnail";
 import { MemoField } from "./components/MemoField";
 import { RelatedLinksList } from "./components/RelatedLinksList";
 import { ReminderSection } from "./components/ReminderSection";
+import { useLinkTitleEdit } from "./hooks/useLinkTitleEdit";
 import { type LinkDetailForm, linkDetailFormSchema } from "./link.contracts";
 import { getDetailRefetchInterval, shouldShowAiSummary } from "./link.utils";
 import {
@@ -66,6 +78,10 @@ import {
 
 // 앱 링크 주소는 2,048자까지 길 수 있다 — 제목·확인 창에서 주소를 보여줄 땐 줄 수를 제한한다(스킴·앞부분은 보인다).
 const URL_MAX_LINES = 3;
+// 키보드와 입력 중인 줄 사이 여백.
+const KEYBOARD_GAP = 16;
+// react-native-web Modal 의 사라지는 애니메이션(250ms)과 그 뒤 포커스 복원까지 기다리는 시간.
+const MENU_CLOSE_MS = 350;
 
 // 로딩·에러 상태에도 뒤로가기는 유지한다(즐겨찾기·더보기는 데이터가 있어야 해 콘텐츠 상태에서만).
 function LinkDetailBackHeader() {
@@ -137,6 +153,8 @@ function LinkDetailContent() {
   const displaySource = isWebLink ? linkDetail.source : "";
 
   const router = useRouter();
+  const navigation = useNavigation();
+  const pathname = usePathname();
   const { show } = useSnackbar();
   const { mutateAsync: deleteLink } = useDeleteLinkMutation();
   // 변경 시점 저장(추천안): 이탈 이벤트(뒤로가기·홈·강제종료 등)에 의존하지 않아 유실이 없고,
@@ -145,6 +163,48 @@ function LinkDetailContent() {
     useUpdateLinkMutation();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isLinkConfirmOpen, setIsLinkConfirmOpen] = useState(false);
+
+  const titleEdit = useLinkTitleEdit(linkDetail);
+  const titleInputRef = useRef<TextInput>(null);
+  // 고치던 제목을 어떻게 할지 묻는 동안 미뤄 둔 다음 동작(막은 화면 이동 등). null 이면 묻고 있지 않다.
+  const [continueAfterTitleConfirm, setContinueAfterTitleConfirm] = useState<
+    (() => void) | null
+  >(null);
+  const confirmUnsavedTitle = (continueAfter: () => void) =>
+    setContinueAfterTitleConfirm(() => continueAfter);
+  const resolveTitleConfirm = (resolveTitle: () => void) => {
+    setContinueAfterTitleConfirm(null);
+    resolveTitle();
+    continueAfterTitleConfirm?.();
+  };
+  const continueTitleEditing = () => {
+    setContinueAfterTitleConfirm(null);
+    titleInputRef.current?.focus();
+    // 브라우저 '뒤로'는 주소를 먼저 바꾼 뒤에 막힌다 — 머물기로 했으니 주소를 이 화면으로 되돌린다.
+    // ponytail: '뒤로'만 되돌린다. 브라우저 '앞으로'로 떠나려던 경우는 주소가 어긋난 채 남는다.
+    if (isWeb && window.location.pathname !== pathname)
+      window.history.forward();
+  };
+
+  // 제목은 메모와 달리 떠날 때 자동 저장하지 않고 묻는다 — 화면이 스택에서 빠지는 이동(뒤로 · 교체)만 막는다.
+  usePreventRemove(titleEdit.isDirty, ({ data }) =>
+    confirmUnsavedTitle(() => navigation.dispatch(data.action)),
+  );
+
+  const handleEditTitle = () => {
+    const startEditing = () => {
+      titleEdit.start();
+      titleInputRef.current?.focus();
+    };
+    // react-native-web 의 Modal(더보기 메뉴)은 사라지는 애니메이션이 끝나야 포커스를 놓아 준다 — 그 전에 연 입력칸은 포커스를 뺏겨 곧바로 닫힌다.
+    // ponytail: 시간으로 기다린다. 공용 Popover 가 웹에서도 닫힘이 끝난 시점을 알려 주면 그때로 바꾼다.
+    if (isWeb) setTimeout(startEditing, MENU_CLOSE_MS);
+    else startEditing();
+  };
+  const handleTitleFinish = () => {
+    // 묻는 창이 뜨면서 생긴 blur 는 끝내기로 보지 않는다.
+    if (!continueAfterTitleConfirm) titleEdit.finish();
+  };
 
   // 별은 낙관적으로 먼저 뒤집고, PATCH 가 실패하면 원복 + 스낵바로 알린다
   // (성공 시에만 refetch 되므로, 실패를 삼키면 서버와 어긋난 별이 그대로 남는다).
@@ -330,9 +390,14 @@ function LinkDetailContent() {
                     )}
                   />
                   <LinkPopover
+                    onEditTitle={handleEditTitle}
                     onMove={handleMove}
                     onShare={handleShare}
-                    onDelete={() => setIsDeleteOpen(true)}
+                    onDelete={() => {
+                      // 삭제 뒤의 이동이 제목을 묻는 창에 막히지 않게, 다른 곳을 누른 것처럼 고치던 제목부터 끝낸다.
+                      titleEdit.finish();
+                      setIsDeleteOpen(true);
+                    }}
                   />
                 </>
               }
@@ -342,9 +407,11 @@ function LinkDetailContent() {
       />
       {/* 배경은 다른 화면과 동일한 기본 배경 — 이미지 블러·대표색 추출 없음(Figma 정책 106:12076). */}
       <View className="flex-1 bg-background-base">
-        <ScrollView
+        <KeyboardAwareScrollView
           testID="link-detail-scroll"
           className="flex-1"
+          // 제목·메모를 고칠 때 입력칸이 키보드 위에 보이도록 스크롤한다.
+          bottomOffset={KEYBOARD_GAP}
           // react-native-css 는 contentContainerClassName 을 contentContainerStyle 과 합치지 않는다 — 한곳에 둔다.
           contentContainerStyle={{
             paddingTop: headerHeight + 16,
@@ -377,12 +444,27 @@ function LinkDetailContent() {
                 />
               )}
             />
-            <Text
-              variant="heading-1"
-              numberOfLines={isUrlTitle ? URL_MAX_LINES : undefined}
-            >
-              {isUrlTitle ? linkDetail.url : getDisplayTitle(linkDetail)}
-            </Text>
+            <LinkDetailTitle
+              title={
+                titleEdit.customTitle ??
+                (isUrlTitle ? linkDetail.url : getDisplayTitle(linkDetail))
+              }
+              numberOfLines={
+                titleEdit.customTitle === null && isUrlTitle
+                  ? URL_MAX_LINES
+                  : undefined
+              }
+              draft={titleEdit.draft}
+              placeholder={titleEdit.placeholder}
+              inputRef={titleInputRef}
+              onStart={titleEdit.start}
+              onChangeDraft={titleEdit.change}
+              onFinish={handleTitleFinish}
+              onCancel={() => {
+                if (titleEdit.isDirty) confirmUnsavedTitle(() => {});
+                else titleEdit.discard();
+              }}
+            />
             <Text variant="caption-1" className="text-opacity-white-70">
               {displaySource ? (
                 <>
@@ -445,7 +527,7 @@ function LinkDetailContent() {
           <View className="mt-6">
             <RelatedLinksList items={linkDetail.relatedLinks} />
           </View>
-        </ScrollView>
+        </KeyboardAwareScrollView>
       </View>
       <AlertDialog
         isOpen={isDeleteOpen}
@@ -463,6 +545,32 @@ function LinkDetailContent() {
               label="삭제"
               variant="destructive"
               onPress={handleDeleteConfirm}
+            />
+          </>
+        }
+      />
+      <AlertDialog
+        isOpen={continueAfterTitleConfirm !== null}
+        onClose={continueTitleEditing}
+        title="바꾼 제목을 저장할까요?"
+        description="저장하지 않으면 바꾼 내용이 사라져요."
+        actionsLayout="column"
+        actions={
+          <>
+            <AlertDialogButton
+              label="저장"
+              variant="primary"
+              onPress={() => resolveTitleConfirm(titleEdit.finish)}
+            />
+            <AlertDialogButton
+              label="저장하지 않음"
+              variant="secondary"
+              onPress={() => resolveTitleConfirm(titleEdit.discard)}
+            />
+            <AlertDialogButton
+              label="계속 수정"
+              variant="secondary"
+              onPress={continueTitleEditing}
             />
           </>
         }

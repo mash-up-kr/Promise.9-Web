@@ -12,6 +12,7 @@ const renderMenu = (props?: Partial<Parameters<typeof LinkPopover>[0]>) =>
       }}
     >
       <LinkPopover
+        onEditTitle={jest.fn()}
         onMove={jest.fn()}
         onShare={jest.fn()}
         onDelete={jest.fn()}
@@ -32,12 +33,24 @@ describe("LinkPopover", () => {
     expect(screen.queryByText("링크 공유")).toBeNull();
   });
 
-  test("더보기를 누르면 세 항목이 나타난다", async () => {
+  test("더보기를 누르면 네 항목이 나타난다", async () => {
     await renderMenu();
     await fireEvent.press(screen.getByLabelText("더보기"));
+    expect(screen.getByText("제목 수정")).toBeOnTheScreen();
     expect(screen.getByText("폴더 이동")).toBeOnTheScreen();
     expect(screen.getByText("링크 공유")).toBeOnTheScreen();
     expect(screen.getByText("삭제")).toBeOnTheScreen();
+  });
+
+  test("제목 수정을 누르고 메뉴가 닫히면 onEditTitle 을 호출한다", async () => {
+    const onEditTitle = jest.fn();
+    await renderMenu({ onEditTitle });
+    await fireEvent.press(screen.getByLabelText("더보기"));
+    const dismiss = captureDismiss();
+    await fireEvent.press(screen.getByText("제목 수정"));
+    expect(onEditTitle).not.toHaveBeenCalled();
+    await act(async () => dismiss());
+    expect(onEditTitle).toHaveBeenCalledTimes(1);
   });
 
   test("삭제를 누르고 메뉴가 닫히면 onDelete 를 호출한다", async () => {
