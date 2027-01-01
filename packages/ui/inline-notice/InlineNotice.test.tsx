@@ -1,7 +1,8 @@
 import { render, screen, userEvent } from "@testing-library/react-native";
-import { BellOff } from "lucide-react-native";
+import { View } from "react-native";
 
-import { InlineNotice } from "./InlineNotice";
+import { BellOffIcon } from "../icon/BellOffIcon";
+import { InlineNotice, type InlineNoticeProps } from "./InlineNotice";
 
 const MESSAGE = "기기 알림이 꺼져 있어 앱 푸시를 받을 수 없어요.";
 
@@ -11,7 +12,7 @@ describe("InlineNotice", () => {
     const onPress = jest.fn();
     await render(
       <InlineNotice
-        icon={BellOff}
+        icon={<BellOffIcon />}
         message={MESSAGE}
         action={{ label: "설정 열기", onPress }}
       />,
@@ -22,8 +23,24 @@ describe("InlineNotice", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  test("icon 으로 넘긴 요소를 그대로 렌더한다", async () => {
+    await render(
+      <InlineNotice icon={<View testID="notice-icon" />} message={MESSAGE} />,
+    );
+    expect(screen.getByTestId("notice-icon")).toBeOnTheScreen();
+  });
+
+  test("icon 은 요소만 받는다 — 문자열은 네이티브에서 View 아래 텍스트 오류를 낸다", () => {
+    const props: InlineNoticeProps = {
+      message: MESSAGE,
+      // @ts-expect-error 문자열 아이콘은 타입에서 막는다
+      icon: "🔕",
+    };
+    expect(props.message).toBe(MESSAGE);
+  });
+
   test("action 이 없으면 버튼을 렌더하지 않는다", async () => {
-    await render(<InlineNotice icon={BellOff} message={MESSAGE} />);
+    await render(<InlineNotice icon={<BellOffIcon />} message={MESSAGE} />);
     expect(screen.getByText(MESSAGE)).toBeOnTheScreen();
     expect(screen.queryByRole("button")).not.toBeOnTheScreen();
   });

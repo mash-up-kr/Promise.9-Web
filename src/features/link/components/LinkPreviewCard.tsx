@@ -295,6 +295,8 @@ function ThumbnailSlot({
       <Icon
         iconNode={Link}
         size={isSmall ? 12 : 24}
+        // 시안 선 2(24 기준) — 20 칸의 작은 아이콘은 같은 비율로 줄인다.
+        strokeWidth={isSmall ? 1 : 2}
         className="text-text-assistive"
       />
     </View>

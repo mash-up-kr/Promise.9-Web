@@ -1,7 +1,7 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
 import { EmptyState } from "@promise9/ui/empty-state/EmptyState";
-import { Icon } from "@promise9/ui/icon/Icon";
+import { FolderIcon } from "@promise9/ui/icon/FolderIcon";
 import { Text } from "@promise9/ui/text/Text";
 import { VStack } from "@promise9/ui/vstack/VStack";
 import { folderQueries } from "@shared/entities/folder/folder.queries";
@@ -13,7 +13,6 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Folder } from "lucide-react-native";
 import {
   type PropsWithChildren,
   useCallback,
@@ -122,7 +121,8 @@ function HomeSections() {
           title="아직 저장된 링크가 없어요"
           description="링크를 저장하고 한곳에서 모아보세요"
         />
-        <ExtensionInstallCard className="mt-8 mb-24 self-stretch" />
+        {/* 안내 폭 560 + 좌우 여백 20 — 좁은 창에서는 창에 맞게 줄어든다(시안). */}
+        <ExtensionInstallCard className="mt-8 mb-24 w-full max-w-[600px]" />
       </HomeMessage>
     );
   }
@@ -254,7 +254,8 @@ function EmptyFolderState() {
       size="section"
       illustration={
         <View className="size-20 items-center justify-center rounded-full bg-gray-800">
-          <Icon iconNode={Folder} size={40} className="text-gray-400" />
+          {/* 시안 글리프 38x33(gray-400) — FolderIcon 글리프는 프레임의 16/20 이라 48. */}
+          <FolderIcon size={48} color="#65656B" />
         </View>
       }
       title="아직 폴더가 없어요"

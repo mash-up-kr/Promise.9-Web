@@ -2,7 +2,7 @@ import { X } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
 import { ActionButton } from "../action-button/ActionButton";
-import { Icon, type IconComponent } from "../icon/Icon";
+import { Icon } from "../icon/Icon";
 import { tv } from "../lib/tv";
 import { Text } from "../text/Text";
 
@@ -12,7 +12,8 @@ export interface InlineNoticeAction {
 }
 
 export interface InlineNoticeProps {
-  icon?: IconComponent;
+  /** 20px 아이콘 요소(예: BellOffIcon). 시안 아이콘에 lucide 에 없는 채움형 글리프가 있어 요소로 받는다. */
+  icon?: React.ReactElement;
   /** 한 줄 문구. description 이 있으면 제목이 된다. */
   message: string;
   /** 있으면 제목·설명 두 줄로 보이고, 액션은 36px Action Button 이 된다. */
@@ -40,9 +41,7 @@ export function InlineNotice({
 }: InlineNoticeProps) {
   return (
     <View className={inlineNoticeStyles({ isDismissible: onDismiss != null })}>
-      {icon ? (
-        <Icon iconNode={icon} size={20} className="text-icon-normal" />
-      ) : null}
+      {icon}
       {description ? (
         <TwoLineMessage title={message} description={description} />
       ) : (
@@ -123,7 +122,7 @@ function DismissButton({ onPress }: { onPress: () => void }) {
       <Icon
         iconNode={X}
         size={20}
-        strokeWidth={1.5}
+        strokeWidth={1.25}
         className="text-icon-alternative"
       />
     </Pressable>

@@ -20,7 +20,6 @@ export function TitleEditButton({ isEditing, onPress }: TitleEditButtonProps) {
       <Icon
         iconNode={isEditing ? Check : Pencil}
         size={16}
-        strokeWidth={1.5}
         className="text-icon-normal"
       />
     </Pressable>

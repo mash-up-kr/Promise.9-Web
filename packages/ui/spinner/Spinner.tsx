@@ -27,6 +27,9 @@ export function Spinner({ size = "small", tone = "on-light" }: SpinnerProps) {
         <Icon
           iconNode={LoaderCircle}
           size={SIZES[size]}
+          // 시안 호 두께는 크기에 비례한다(24 기준 2.4).
+          strokeWidth={2.4}
+          absoluteStrokeWidth={false}
           className={TONES[tone]}
         />
       </SpinView>

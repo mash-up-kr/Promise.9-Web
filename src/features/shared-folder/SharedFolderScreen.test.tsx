@@ -90,6 +90,7 @@ import {
   consumeSharedFolderAutoSave,
   markSharedFolderAutoSave,
   requestSharedFolderAutoSave,
+  resetSharedFolderAutoSaveForTest,
 } from "@/lib/sharedFolderAutoSave";
 
 import { SharedFolderScreen } from "./SharedFolderScreen";
@@ -838,6 +839,45 @@ describe("SharedFolderScreen", () => {
       await user.press(screen.getByRole("button", { name: "앱 다운로드" }));
 
       expect(mockPush).toHaveBeenCalledWith("/app");
+    });
+
+    test.each([
+      [
+        "카카오톡",
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 KAKAOTALK 10.9.0",
+      ],
+      [
+        "인스타그램",
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 Instagram 350.0.0.0",
+      ],
+    ])("%s 모바일 인앱은 안내 시트 없이 바로 로그인 주소로 가고, 자동 저장 요청은 남기지 않는다", async (_name, userAgent) => {
+      const originalUserAgent = globalThis.navigator.userAgent;
+      Object.defineProperty(globalThis.navigator, "userAgent", {
+        value: userAgent,
+        configurable: true,
+      });
+      resetSharedFolderAutoSaveForTest();
+      mockPlatform.isWeb = true;
+      mockDevice.isMobileWeb = true;
+      const user = userEvent.setup();
+      try {
+        await renderScreen();
+
+        await user.press(await screen.findByRole("button", { name: SAVE }));
+
+        expect(screen.queryByText(GUIDE_TITLE)).toBeNull();
+        expect(mockPush).toHaveBeenCalledWith({
+          pathname: "/login",
+          params: { next: "shared-folder", token: "share-token" },
+        });
+        markSharedFolderAutoSave("share-token");
+        expect(consumeSharedFolderAutoSave("share-token")).toBe(false);
+      } finally {
+        Object.defineProperty(globalThis.navigator, "userAgent", {
+          value: originalUserAgent,
+          configurable: true,
+        });
+      }
     });
 
     test("데스크톱 웹은 [로그인]만 있는 가운데 모달을 띄운다", async () => {

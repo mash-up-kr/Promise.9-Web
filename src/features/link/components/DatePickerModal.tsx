@@ -233,6 +233,7 @@ function CalendarView({
             iconNode={ChevronRight}
             className="text-text-strong"
             size={16}
+            strokeWidth={1}
           />
         </Pressable>
         <View className="flex-row gap-2">
@@ -241,14 +242,22 @@ function CalendarView({
             accessibilityLabel="이전 달"
             onPress={onPrevMonth}
           >
-            <Icon iconNode={ChevronLeft} className="text-text-strong" />
+            <Icon
+              iconNode={ChevronLeft}
+              strokeWidth={2}
+              className="text-icon-normal"
+            />
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="다음 달"
             onPress={onNextMonth}
           >
-            <Icon iconNode={ChevronRight} className="text-text-strong" />
+            <Icon
+              iconNode={ChevronRight}
+              strokeWidth={2}
+              className="text-icon-normal"
+            />
           </Pressable>
         </View>
       </View>
