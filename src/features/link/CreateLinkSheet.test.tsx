@@ -676,12 +676,13 @@ describe("CreateLinkSheet", () => {
     await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
   });
 
-  test("백드롭을 누르면 시트가 닫힌다", async () => {
+  // 시안 닫기 정책: 배경을 눌러 닫히면 입력하던 내용이 사라진다 — 취소 버튼·아래로 내리기로만 닫는다.
+  test("백드롭을 눌러도 시트가 닫히지 않는다", async () => {
     await renderSheet();
 
     await fireEvent.press(screen.getByLabelText("sheet-backdrop"));
 
-    await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   test("저장 중에는 취소 버튼을 눌러도 시트가 닫히지 않는다", async () => {

@@ -237,7 +237,7 @@ export function CreateLinkSheet() {
   const sheet = (
     <SheetScreen
       onClose={closeSheet}
-      backdropPressBehavior={isSaving || isTutorial ? "none" : "close"}
+      backdropPressBehavior="none"
       isLocked={isSaving || isTutorial}
       header={
         <CreateLinkSheetHeader
