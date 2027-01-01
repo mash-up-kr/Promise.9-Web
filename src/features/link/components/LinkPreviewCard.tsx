@@ -11,7 +11,6 @@ import {
   type ReactNode,
   type RefAttributes,
   useEffect,
-  useRef,
   useState,
 } from "react";
 import {
@@ -22,11 +21,10 @@ import {
   type TextInputProps,
   View,
 } from "react-native";
-import { CUSTOM_TITLE_MAX_LENGTH } from "@/features/link/link.contracts";
 import { getDomain, normalizeCustomTitle } from "@/features/link/link.utils";
-import { useWebTextareaAutoHeight } from "@/hooks/useWebTextareaAutoHeight";
 
 import { TitleEditButton } from "./TitleEditButton";
+import { EMPTY_TITLE_PLACEHOLDER, TitleField } from "./TitleField";
 
 const FALLBACK_TITLE = "제목을 불러오지 못했어요";
 // 스켈레톤 최대 노출 시간(시안 정책) — 이후엔 도메인 폴백으로 전환한다.
@@ -137,7 +135,9 @@ export function LinkPreviewCard({
             value={customTitle ?? ""}
             onChangeText={onChangeCustomTitle}
             onFinish={finishEditing}
-            placeholder={originalTitle ?? "제목을 직접 적어보세요"}
+            // 비우면 원본 제목이 쓰인다는 것을 흐린 원본 제목으로 보여 준다(원본이 없으면 안내 문구).
+            placeholder={originalTitle ?? EMPTY_TITLE_PLACEHOLDER}
+            className="w-full font-pretendard text-body-2-reading text-icon-normal"
           />
         </View>
       </PreviewShell>
@@ -171,50 +171,6 @@ export function LinkPreviewCard({
         title
       )}
     </PreviewShell>
-  );
-}
-
-interface TitleFieldProps {
-  Input: ComponentType<TextInputProps & RefAttributes<TextInput>>;
-  value: string;
-  onChangeText: (value: string) => void;
-  onFinish: () => void;
-  placeholder: string;
-}
-
-function TitleField({
-  Input,
-  value,
-  onChangeText,
-  onFinish,
-  placeholder,
-}: TitleFieldProps) {
-  const inputRef = useRef<TextInput>(null);
-  useWebTextareaAutoHeight(inputRef, value);
-
-  return (
-    <Input
-      ref={inputRef}
-      autoFocus
-      multiline
-      value={value}
-      onChangeText={onChangeText}
-      onBlur={onFinish}
-      onSubmitEditing={onFinish}
-      submitBehavior="blurAndSubmit"
-      // react-native-web 은 submitBehavior 를 읽지 않아 Enter 가 줄바꿈이 된다 — 네이티브에선 submitBehavior 가 우선한다.
-      blurOnSubmit
-      returnKeyType="done"
-      maxLength={CUSTOM_TITLE_MAX_LENGTH}
-      // 비우면 원본 제목이 쓰인다는 것을 흐린 원본 제목으로 보여 준다(원본이 없으면 안내 문구).
-      placeholder={placeholder}
-      // placeholderTextColor 는 className 으로 못 받아 리터럴로 지정 — #ffffff4d = --color-opacity-white-30
-      placeholderTextColor="#ffffff4d"
-      accessibilityLabel="제목"
-      className="w-full font-pretendard text-body-2-reading text-icon-normal web:outline-none"
-      // iOS 상단 여백 이슈 우회 — MemoFieldBase 와 같다
-      style={{ verticalAlign: "top", padding: 0 }}
-    />
   );
 }
 
