@@ -76,7 +76,7 @@ function useSnackbarOutletContext(): SnackbarOutletContextValue {
   const ctx = useContext(SnackbarOutletContext);
   if (!ctx) {
     throw new Error(
-      "SnackbarOutlet 은 <SnackbarProvider> 안에서만 쓸 수 있습니다.",
+      "SnackbarSlot 은 <SnackbarProvider> 안에서만 쓸 수 있습니다.",
     );
   }
   return ctx;
