@@ -1,5 +1,5 @@
 import { X } from "lucide-react-native";
-import { createContext, useContext } from "react";
+import { type ComponentType, createContext, useContext } from "react";
 import type { PressableProps, TextInputProps, ViewProps } from "react-native";
 import { Platform, Pressable, TextInput, View } from "react-native";
 
@@ -20,7 +20,7 @@ export const inputStyles = tv({
   variants: {
     variant: {
       pill: "h-10 flex-1 rounded-full bg-gray-800 px-3",
-      field: "min-h-13 w-full rounded-[20px] bg-opacity-white-10 p-4",
+      field: "min-h-13 w-full gap-2 rounded-[20px] bg-opacity-white-10 p-4",
     },
   },
 });
@@ -84,11 +84,17 @@ export interface InputFieldProps extends Omit<TextInputProps, "className"> {
   className?: string;
   // 값이 있을 때 우측 clear(X) 노출 여부 (Figma Filled 상태). 기본 노출.
   clearable?: boolean;
+  /**
+   * 입력 컴포넌트 — 마스크처럼 앱에만 있는 의존성을 쓰는 입력을 넘긴다.
+   * 이 패키지는 공유 익스텐션 번들에도 들어가 직접 import 하지 못한다.
+   */
+  TextInputComponent?: ComponentType<TextInputProps>;
 }
 
 export function InputField({
   className,
   clearable = true,
+  TextInputComponent = TextInput,
   value,
   onChangeText,
   ...props
@@ -97,7 +103,7 @@ export function InputField({
   const showClear = clearable && !!value && !!onChangeText;
   return (
     <>
-      <TextInput
+      <TextInputComponent
         value={value}
         onChangeText={onChangeText}
         placeholderTextColor={PLACEHOLDER_COLOR[variant]}

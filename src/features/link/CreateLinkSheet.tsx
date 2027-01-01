@@ -51,6 +51,7 @@ import {
   SheetTextInput,
 } from "@/features/link/components/MemoField";
 import { ReminderSection } from "@/features/link/components/ReminderSection";
+import { UrlInput } from "@/features/link/components/UrlInput";
 import {
   type CreateLinkForm,
   createLinkSchema,
@@ -423,6 +424,7 @@ function UrlPreviewField({
       render={({ field }) => (
         <>
           <InputField
+            TextInputComponent={UrlInput}
             placeholder="링크 주소를 입력해주세요"
             autoCapitalize="none"
             keyboardType="url"
@@ -441,7 +443,7 @@ function UrlPreviewField({
             <InputSlot
               accessibilityRole="button"
               onPress={handlePasteUrl}
-              className="pl-3"
+              className="pl-1"
             >
               <Text variant="label-2-semibold" className="text-action-inverse">
                 붙여넣기
@@ -475,7 +477,7 @@ function UrlPreviewField({
         />
         <View className="mt-4 h-px w-full bg-opacity-white-10" />
       </View>
-      <View className="h-13 flex-row items-center px-4">{urlField}</View>
+      <View className="h-13 flex-row items-center gap-2 px-4">{urlField}</View>
     </View>
   );
 }
