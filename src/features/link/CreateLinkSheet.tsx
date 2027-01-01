@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
-import { Input, InputField, InputSlot } from "@promise9/ui/input/Input";
+import { InputField, InputSlot } from "@promise9/ui/input/Input";
 import { Text } from "@promise9/ui/text/Text";
 import { ANALYTICS_EVENTS } from "@shared/analytics/analytics.events";
 import {
@@ -23,6 +23,7 @@ import {
   useWatch,
 } from "react-hook-form";
 import { Keyboard, View } from "react-native";
+import { useDebounce } from "react-simplikit";
 import { useAnalytics } from "@/components/analytics/AnalyticsContext";
 import {
   BottomSheetHeader,
@@ -80,6 +81,8 @@ import {
   useTutorialTargetAction,
 } from "@/features/tutorial/tutorialTargets";
 import { useTrackClick } from "@/hooks/useTrackClick";
+
+const PREVIEW_COMMIT_DEBOUNCE_MS = 500;
 
 export function CreateLinkSheet() {
   const analytics = useAnalytics();
@@ -373,7 +376,7 @@ function UrlPreviewField({
   // 사용자가 붙여넣기를 눌렀을 때만 한다. 웹은 존재 확인조차 권한 프롬프트를
   // 유발해 버튼을 항상 노출한다.
   const [canPaste, setCanPaste] = useState(isWeb);
-  // 프리뷰는 blur/붙여넣기로 확정된 유효 URL 에 대해서만 조회한다(입력 중엔 idle). previewUrl 은 폼 상태.
+  // 프리뷰는 확정된 유효 URL 에 대해서만 조회한다. previewUrl 은 폼 상태.
   // watch() 는 React Compiler 메모이제이션에 갱신이 막혀 useWatch 로 구독한다.
   const previewUrl = useWatch({ control, name: "previewUrl" }) ?? "";
   const hasPreview = previewUrl.length > 0;
@@ -385,6 +388,10 @@ function UrlPreviewField({
     if (nextPreviewUrl !== previewUrl) setValue("customTitle", null);
     setValue("previewUrl", nextPreviewUrl);
   };
+  const debouncedCommitPreview = useDebounce(
+    commitPreview,
+    PREVIEW_COMMIT_DEBOUNCE_MS,
+  );
 
   useEffect(
     function checkClipboardHasText() {
@@ -429,11 +436,19 @@ function UrlPreviewField({
             value={field.value}
             onChangeText={(text) => {
               field.onChange(text);
-              // 비우면(clear 버튼·전부 삭제) 확정할 URL 이 없다 — blur 를 기다리면 지운 뒤에도 카드가 남는다.
-              if (text.length === 0) commitPreview("");
+              // 한 번에 여러 글자가 들어오면 붙여넣기라 바로 확정하고, 한 글자씩 입력하는 동안은 멈출 때까지 미뤄 요청을 줄인다.
+              // 비우면(clear 버튼·전부 삭제) 확정할 URL 이 없다 — 기다리면 지운 뒤에도 카드가 남는다.
+              const isPasted = text.length - field.value.length > 1;
+              if (isPasted || text.length === 0) {
+                debouncedCommitPreview.cancel();
+                commitPreview(text);
+                return;
+              }
+              debouncedCommitPreview(text);
             }}
             onBlur={() => {
               field.onBlur();
+              debouncedCommitPreview.cancel();
               commitPreview(field.value);
             }}
           />
@@ -453,29 +468,32 @@ function UrlPreviewField({
     />
   );
 
-  if (!hasPreview) {
-    return <Input variant="field">{urlField}</Input>;
-  }
-
+  // 입력 중에 프리뷰가 생겨도 입력칸이 다시 만들어져 포커스를 잃지 않게 두 상태를 한 트리로 그린다.
   return (
     <View className="w-full rounded-[20px] bg-opacity-white-10">
-      <View className="px-4 pt-4">
-        <Controller
-          control={control}
-          name="customTitle"
-          render={({ field }) => (
-            <LinkPreviewCard
-              url={previewUrl}
-              isBare
-              customTitle={field.value}
-              onChangeCustomTitle={field.onChange}
-              TitleInput={SheetTextInput}
-            />
-          )}
-        />
-        <View className="mt-4 h-px w-full bg-opacity-white-10" />
+      {hasPreview && (
+        <View className="px-4 pt-4">
+          <Controller
+            control={control}
+            name="customTitle"
+            render={({ field }) => (
+              <LinkPreviewCard
+                url={previewUrl}
+                isBare
+                customTitle={field.value}
+                onChangeCustomTitle={field.onChange}
+                TitleInput={SheetTextInput}
+              />
+            )}
+          />
+          <View className="mt-4 h-px w-full bg-opacity-white-10" />
+        </View>
+      )}
+      <View
+        className={`flex-row items-center ${hasPreview ? "h-13 px-4" : "min-h-13 p-4"}`}
+      >
+        {urlField}
       </View>
-      <View className="h-13 flex-row items-center px-4">{urlField}</View>
     </View>
   );
 }
