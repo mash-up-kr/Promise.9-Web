@@ -757,6 +757,53 @@ describe("CreateLinkSheet", () => {
     );
   });
 
+  describe("붙여넣기 — 복사한 글에서 링크 찾기", () => {
+    async function pasteText(text: string) {
+      const Clipboard = jest.requireMock("expo-clipboard");
+      Clipboard.hasStringAsync.mockResolvedValueOnce(true);
+      Clipboard.getStringAsync.mockResolvedValueOnce(text);
+      await renderSheet();
+      await waitFor(() => expect(screen.getByText("붙여넣기")).toBeTruthy());
+      await fireEvent.press(screen.getByText("붙여넣기"));
+    }
+    const urlInputValue = () =>
+      screen.getByPlaceholderText("링크 주소를 입력해주세요").props.value;
+
+    test("글과 링크가 섞여 있으면 첫 번째 링크만 안내 없이 넣는다", async () => {
+      await pasteText(
+        "이 글 꼭 봐 https://toss.tech/a 그리고 https://toss.tech/b",
+      );
+      await waitFor(() => expect(urlInputValue()).toBe("https://toss.tech/a"));
+      expect(screen.queryByText(/찾지 못했어요/)).toBeNull();
+    });
+
+    test("링크가 없는 글이면 칸을 비우고 실패 스낵바로 알린다", async () => {
+      await pasteText("오늘 점심 뭐 먹지");
+      expect(
+        await screen.findByText("복사한 내용에서 링크 주소를 찾지 못했어요"),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText("다시 시도")).toBeNull();
+      expect(urlInputValue()).toBe("");
+    });
+
+    test("저장할 수 없는 링크면 칸을 비우고 사유 문구를 스낵바로 알린다", async () => {
+      await pasteText("여기 https://toss.tech@evil.com 눌러봐");
+      expect(
+        await screen.findByText(
+          "보안상 계정 정보(@)가 담긴 링크는 저장할 수 없어요",
+        ),
+      ).toBeOnTheScreen();
+      expect(urlInputValue()).toBe("");
+    });
+
+    test("클립보드가 비어 있으면 아무 일도 없다", async () => {
+      await pasteText("   ");
+      await act(async () => {});
+      expect(screen.queryByText(/찾지 못했어요/)).toBeNull();
+      expect(urlInputValue()).toBe("");
+    });
+  });
+
   test("클립보드 읽기가 실패해도 크래시 없이 console.error 로만 남긴다", async () => {
     const Clipboard = jest.requireMock("expo-clipboard");
     const error = new Error("clipboard denied");
