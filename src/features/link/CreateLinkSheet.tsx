@@ -46,13 +46,17 @@ import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
 import { FolderChipList } from "@/features/link/components/FolderChipList";
 import { LinkPreviewCard } from "@/features/link/components/LinkPreviewCard";
 import { LinkSaveHeaderButton } from "@/features/link/components/LinkSaveHeaderButton";
-import { MemoField } from "@/features/link/components/MemoField";
+import {
+  MemoField,
+  SheetTextInput,
+} from "@/features/link/components/MemoField";
 import { ReminderSection } from "@/features/link/components/ReminderSection";
 import {
   type CreateLinkForm,
   createLinkSchema,
   linkUrlSchema,
 } from "@/features/link/link.contracts";
+import { toCustomTitle } from "@/features/link/link.utils";
 import {
   isPastReminder,
   toReminderAtIso,
@@ -107,6 +111,7 @@ export function CreateLinkSheet() {
       folderId: null,
       reminder: null,
       memo: "",
+      customTitle: null,
       previewUrl: parsedInitialUrl.success ? parsedInitialUrl.data : "",
     },
   });
@@ -150,11 +155,20 @@ export function CreateLinkSheet() {
         });
         return;
       }
+      const originalTitle =
+        queryClient.getQueryData(
+          linkQueries.preview(values.previewUrl ?? "").queryKey,
+        )?.title ?? null;
       createLinkMutation.mutate(
         {
           url: parsedUrl.data,
           folderId: values.folderId,
           memo: values.memo?.trim() || null,
+          // 주소를 고치고 확정(blur) 전에 저장하면 고친 제목은 이전 주소의 것이라 보내지 않는다.
+          customTitle:
+            parsedUrl.data === values.previewUrl
+              ? toCustomTitle(values.customTitle, originalTitle)
+              : null,
           reminderAt: values.reminder ? toReminderAtIso(values.reminder) : null,
         },
         {
@@ -371,7 +385,10 @@ function UrlPreviewField({
 
   const commitPreview = (value: string) => {
     const parsed = linkUrlSchema.safeParse(value);
-    setValue("previewUrl", parsed.success ? parsed.data : "");
+    const nextPreviewUrl = parsed.success ? parsed.data : "";
+    // 고친 제목은 이전 링크의 것이다 — 다른 주소의 미리보기로 바뀌면 버린다.
+    if (nextPreviewUrl !== previewUrl) setValue("customTitle", null);
+    setValue("previewUrl", nextPreviewUrl);
   };
 
   useEffect(
@@ -448,7 +465,19 @@ function UrlPreviewField({
   return (
     <View className="w-full rounded-[20px] bg-opacity-white-10">
       <View className="px-4 pt-4">
-        <LinkPreviewCard url={previewUrl} isBare />
+        <Controller
+          control={control}
+          name="customTitle"
+          render={({ field }) => (
+            <LinkPreviewCard
+              url={previewUrl}
+              isBare
+              customTitle={field.value}
+              onChangeCustomTitle={field.onChange}
+              TitleInput={SheetTextInput}
+            />
+          )}
+        />
         <View className="mt-4 h-px w-full bg-opacity-white-10" />
       </View>
       <View className="h-13 flex-row items-center px-4">{urlField}</View>

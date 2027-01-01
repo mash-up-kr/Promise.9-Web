@@ -32,6 +32,8 @@ export const createLinkSchema = z.object({
   folderId: z.number().nullable(),
   reminder: z.custom<ReminderValue>().nullable(),
   memo: z.string().max(MEMO_MAX_LENGTH, "메모가 너무 깁니다").optional(),
+  // 입력 중인 고친 제목 — null 이면 손대지 않았다. 저장 시 toCustomTitle 로 정규화한다.
+  customTitle: z.string().nullable(),
   // LinkPreviewCard 트리거용 — blur 로 확정된 URL(저장 payload 엔 미포함).
   previewUrl: z.string().optional(),
 });

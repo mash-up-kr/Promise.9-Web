@@ -265,6 +265,7 @@ describe("CreateLinkSheet", () => {
         url: "https://example.com",
         folderId: 1,
         memo: null,
+        customTitle: null,
         reminderAt: expect.stringMatching(
           /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00[+-]\d{2}:\d{2}$/,
         ),
@@ -433,6 +434,7 @@ describe("CreateLinkSheet", () => {
         url: "https://example.com",
         folderId: null,
         memo: null,
+        customTitle: null,
         reminderAt: null,
       }),
     );
@@ -454,6 +456,7 @@ describe("CreateLinkSheet", () => {
         url: "https://example.com",
         folderId: null,
         memo: "기억할 것",
+        customTitle: null,
         reminderAt: null,
       }),
     );
@@ -902,6 +905,124 @@ describe("CreateLinkSheet", () => {
     );
   });
 
+  describe("제목 수정", () => {
+    const TITLE_PREVIEW = {
+      title: "프리뷰 제목",
+      source: "toss.tech",
+      thumbnailUrl: null,
+    };
+
+    async function openPreview(url = "https://toss.tech/x") {
+      mockGetByUrl({ "/links/preview": TITLE_PREVIEW });
+      await renderSheet();
+      const input = screen.getByPlaceholderText("링크 주소를 입력해주세요");
+      await fireEvent.changeText(input, url);
+      await fireEvent(input, "blur");
+      await screen.findByText("프리뷰 제목");
+    }
+
+    // 프리뷰가 뜨면 URL 입력이 통합 카드 안으로 옮겨져 다시 그려진다 — 그때마다 새로 찾는다.
+    const urlInput = () =>
+      screen.getByPlaceholderText("링크 주소를 입력해주세요");
+
+    async function editTitle(title: string) {
+      const user = userEvent.setup();
+      await user.press(screen.getByRole("button", { name: "제목 수정" }));
+      await fireEvent.changeText(
+        screen.getByDisplayValue("프리뷰 제목"),
+        title,
+      );
+    }
+
+    // 수정 중에 헤더 [저장]을 눌러도 입력 중인 제목으로 저장한다(시안 G-2).
+    test("고친 제목을 앞뒤 공백을 빼고 customTitle 로 저장한다", async () => {
+      await openPreview();
+      await editTitle("  다시 읽을 글 ");
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({ customTitle: "다시 읽을 글" }),
+        ),
+      );
+    });
+
+    test("원본 제목과 같게 두면 customTitle: null 로 저장한다", async () => {
+      await openPreview();
+      await editTitle("프리뷰 제목");
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({ customTitle: null }),
+        ),
+      );
+    });
+
+    // 고친 제목은 이전 링크의 것이다 — 다른 주소의 미리보기가 뜨면 버린다.
+    test("제목을 고친 뒤 URL 을 다른 주소로 바꾸면 고친 제목을 버린다", async () => {
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "제목 수정 완료" }));
+
+      await fireEvent.changeText(urlInput(), "https://toss.tech/y");
+      await fireEvent(urlInput(), "blur");
+      expect(await screen.findByText("프리뷰 제목")).toBeOnTheScreen();
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({
+            url: "https://toss.tech/y",
+            customTitle: null,
+          }),
+        ),
+      );
+    });
+
+    test("같은 주소로 다시 확정하면 고친 제목을 유지한다", async () => {
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "제목 수정 완료" }));
+
+      await fireEvent(urlInput(), "blur");
+      expect(screen.getByText("다시 읽을 글")).toBeOnTheScreen();
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({ customTitle: "다시 읽을 글" }),
+        ),
+      );
+    });
+
+    // 주소만 고치고 확정(blur) 없이 바로 저장하면 고친 제목은 이전 주소의 것이다.
+    test("주소를 바꾸고 확정 전에 저장하면 고친 제목을 보내지 않는다", async () => {
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await fireEvent.changeText(urlInput(), "https://toss.tech/y");
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({
+            url: "https://toss.tech/y",
+            customTitle: null,
+          }),
+        ),
+      );
+    });
+  });
+
   describe("튜토리얼", () => {
     const TUTORIAL_URL = "https://www.instagram.com/p/DgPUUjqGECQ/";
 
@@ -916,6 +1037,14 @@ describe("CreateLinkSheet", () => {
     afterEach(() => {
       configure({ defaultIncludeHiddenElements: false });
       resetTutorial();
+    });
+
+    // 같은 저장 시트라 튜토리얼에서만 숨기는 예외를 두지 않는다(시안 핸드오프).
+    test("튜토리얼 저장 시트에도 제목 수정 버튼이 보인다", async () => {
+      await renderSheet();
+      expect(
+        await screen.findByRole("button", { name: "제목 수정" }),
+      ).toBeOnTheScreen();
     });
 
     test("1단계에서 열리면 2단계로 가고 튜토리얼 링크를 채운다", async () => {
@@ -939,6 +1068,7 @@ describe("CreateLinkSheet", () => {
           url: TUTORIAL_URL,
           folderId: null,
           memo: null,
+          customTitle: null,
           reminderAt: expect.stringMatching(/T09:00:00\+09:00$/),
         }),
       );

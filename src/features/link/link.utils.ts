@@ -17,6 +17,19 @@ export function shouldShowAiSummary(
   return status === "PENDING" || (!isNil(summary) && summary.trim() !== "");
 }
 
+/**
+ * 입력한 제목을 서버 `customTitle` 로 바꾼다 — 비었거나 원본 제목과 같으면 null(원본 제목을 쓴다).
+ * 서버는 빈 customTitle 을 400 으로 거부한다.
+ */
+export function toCustomTitle(
+  input: string | null,
+  originalTitle: string | null,
+): string | null {
+  const title = input?.trim();
+  if (!title || title === originalTitle?.trim()) return null;
+  return title;
+}
+
 // Hermes 의 URL 구현이 불완전해 정규식으로 파싱한다.
 export function getDomain(url: string): string | null {
   const matched = url.match(/^https?:\/\/([^/?#:]+)/i);

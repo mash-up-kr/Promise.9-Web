@@ -252,6 +252,11 @@ export interface CreateLinkPayload {
   folderId: number | null;
   memo: string | null;
   /**
+   * 사용자가 고친 제목 — 앞뒤 공백을 뺀 1~512자(빈 값은 서버가 400).
+   * 생략하거나 null 이면 수집한 제목을 쓴다.
+   */
+  customTitle?: string | null;
+  /**
    * 리마인드 시각 — 타임존을 포함한 ISO 8601 **미래** 시각(서버 `reminderAt` 검증).
    * null 이면 리마인드를 걸지 않는다.
    */
