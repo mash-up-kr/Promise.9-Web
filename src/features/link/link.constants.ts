@@ -16,3 +16,30 @@ export const LINK_PROCESSING = {
   /** 저장 시각으로부터 이 시간이 지나면 더 이상 처리 중으로 보지 않는다(ms). 서버 재시도 일정(약 7~8분)보다 길게 둔다. */
   maxWaitMs: 10 * 60_000,
 } as const;
+
+/**
+ * AI 요약 카드 모션(시안 '링크 저장 시트 · 링크 상세 개선' 3-2 · 3-3) — 네이티브·웹 모션 조각이 함께 쓴다.
+ * 동작 줄이기면 회전 · 빛은 멈추고 완료 전환은 건너뛴다.
+ */
+export const AI_SUMMARY_MOTION = {
+  /** 요약 중 한 줄 카드 높이 — 완료 전환이 이 높이에서 늘어난다 */
+  pendingCardHeight: 56,
+  /** ✦ 세로축 회전 1.2s + 쉼 0.9s */
+  sparkleTurnMs: 1_200,
+  sparkleCycleMs: 2_100,
+  /** 테두리 빛 한 바퀴 */
+  glowCycleMs: 2_000,
+  /** 글자 빛 띠가 한 번 지나가는 시간 */
+  shineCycleMs: 1_600,
+  /** 단계 문구가 바뀔 때 · 2분 뒤 숨길 때 흐려지는 시간 */
+  fadeMs: 300,
+  /** 완료 전환: 높이가 늘어나고, 그 사이 delay 뒤부터 글이 위에서 아래로 나타난다 */
+  expandMs: 500,
+  revealDelayMs: 200,
+  revealMs: 800,
+  /** 테두리 빛 색 — yellow-300(--color-yellow-300) → 시안 주황 */
+  glowFrom: "#fffe66",
+  glowTo: "#ff9e42",
+  /** 정지 모습 테두리 — yellow-300 30% */
+  ringColor: "rgba(255, 254, 102, 0.3)",
+} as const;

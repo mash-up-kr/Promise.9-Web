@@ -8,7 +8,7 @@ import { CUSTOM_TITLE_MAX_LENGTH } from "./link.contracts";
 
 /**
  * AI 요약 영역 노출 여부 — 처리 중이거나 요약 텍스트가 있을 때만 보인다.
- * 실패·미지원(요약 없음)이면 영역 자체를 숨긴다(정책). 스크린이 래퍼 조건부 렌더에 재사용한다.
+ * 실패·미지원(요약 없음)이면 영역 자체를 숨긴다(정책). 요약 중 카드의 2분 상한은 AiSummarySection 이 따로 본다.
  */
 export function shouldShowAiSummary(
   status: LinkProcessingStatus,
