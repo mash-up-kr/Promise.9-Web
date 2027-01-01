@@ -25,13 +25,15 @@ import {
   within,
 } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
-  SnackbarOutlet,
   SnackbarProvider,
+  SnackbarScreen,
+  useLeaveSnackbarScreen,
   useSnackbar,
+  useSnackbarBottomInset,
 } from "./SnackbarProvider";
 
 const SAFE_AREA_METRICS = {
@@ -166,13 +168,13 @@ describe("Snackbar", () => {
             <Harness />
             {isSheetOpen && (
               <View testID="sheet-route">
-                <SnackbarOutlet />
+                <SnackbarScreen isModal />
               </View>
             )}
             {/* 시트 위에 연 시트(링크 저장 → 폴더 추가) */}
             {isFolderSheetOpen && (
               <View testID="folder-sheet-route">
-                <SnackbarOutlet />
+                <SnackbarScreen isModal />
               </View>
             )}
           </SnackbarProvider>
@@ -311,6 +313,147 @@ describe("Snackbar", () => {
       } finally {
         jest.useRealTimers();
       }
+    });
+  });
+  describe("위치", () => {
+    // getTabBarBottom(34) + 탭 바 높이 60
+    const TAB_BAR_INSET = 94;
+
+    function BottomBar({ inset }: { inset: number }) {
+      useSnackbarBottomInset(inset);
+      return null;
+    }
+
+    function DismissButton() {
+      const leave = useLeaveSnackbarScreen();
+      return (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="dismiss"
+          onPress={leave}
+        >
+          <Text>dismiss</Text>
+        </Pressable>
+      );
+    }
+
+    function Screens({
+      hasTabBar = true,
+      isDetailOpen = false,
+      isSheetOpen = false,
+    }: {
+      hasTabBar?: boolean;
+      isDetailOpen?: boolean;
+      isSheetOpen?: boolean;
+    }) {
+      return (
+        <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+          <SnackbarProvider>
+            <SnackbarScreen isModal={false}>
+              {hasTabBar && <BottomBar inset={TAB_BAR_INSET} />}
+              <Harness />
+            </SnackbarScreen>
+            {isDetailOpen && <SnackbarScreen isModal={false} />}
+            {isSheetOpen && (
+              <View testID="sheet-route">
+                <SnackbarScreen isModal>
+                  <DismissButton />
+                </SnackbarScreen>
+              </View>
+            )}
+          </SnackbarProvider>
+        </SafeAreaProvider>
+      );
+    }
+
+    const getSnackbarBottom = () =>
+      StyleSheet.flatten(screen.getByTestId("snackbar-host").props.style)
+        .bottom;
+
+    test("하단 고정 요소가 없는 화면에서는 바닥(safe area + 16)에 뜬다", async () => {
+      const user = userEvent.setup();
+      await render(<Screens hasTabBar={false} />);
+
+      await user.press(screen.getByLabelText("show"));
+
+      expect(getSnackbarBottom()).toBe(34 + 16);
+    });
+
+    test("탭 바처럼 하단에 고정된 요소가 있으면 그 위 16px 에 뜬다", async () => {
+      const user = userEvent.setup();
+      await render(<Screens />);
+
+      await user.press(screen.getByLabelText("show"));
+
+      expect(getSnackbarBottom()).toBe(TAB_BAR_INSET + 16);
+    });
+
+    test("하단 고정 요소가 사라지면 바닥으로 돌아온다", async () => {
+      const user = userEvent.setup();
+      await render(<Screens />);
+      await user.press(screen.getByLabelText("show"));
+
+      await screen.rerender(<Screens hasTabBar={false} />);
+
+      expect(getSnackbarBottom()).toBe(34 + 16);
+    });
+
+    test("탭 바가 없는 화면이 위에 쌓이면 아래 화면의 탭 바를 따르지 않는다", async () => {
+      const user = userEvent.setup();
+      await render(<Screens isDetailOpen />);
+
+      await user.press(screen.getByLabelText("show"));
+
+      expect(getSnackbarBottom()).toBe(34 + 16);
+    });
+
+    test("iOS 는 시트가 열린 동안 띄우면 시트 안 바닥에 뜬다", async () => {
+      const user = userEvent.setup();
+      await render(<Screens isSheetOpen />);
+
+      await user.press(screen.getByLabelText("show"));
+
+      expect(
+        within(screen.getByTestId("sheet-route")).getByText(
+          "링크를 저장했어요.",
+        ),
+      ).toBeOnTheScreen();
+      expect(getSnackbarBottom()).toBe(34 + 16);
+    });
+
+    // Android·웹은 루트 자리가 시트 위에 그려진다 — 탭 바 높이로 올리면 시트 한가운데를 가린다.
+    test("iOS 가 아니어도 시트가 열린 동안 띄우면 탭 바 위로 올리지 않는다", async () => {
+      mockPlatform.isIOS = false;
+      const user = userEvent.setup();
+      await render(<Screens isSheetOpen />);
+
+      await user.press(screen.getByLabelText("show"));
+
+      expect(getSnackbarBottom()).toBe(34 + 16);
+    });
+
+    // 저장 직후 — 시트가 내려가는 동안 뜨는 스낵바는 아래 화면의 것이다.
+    test.each([
+      ["iOS", true],
+      ["Android·웹", false],
+    ])("%s: 시트가 닫히기 시작한 뒤 띄우면 처음부터 탭 바 위에 뜨고 움직이지 않는다", async (_, isIOS) => {
+      mockPlatform.isIOS = isIOS;
+      const user = userEvent.setup();
+      await render(<Screens isSheetOpen />);
+      await user.press(screen.getByLabelText("dismiss"));
+
+      await user.press(screen.getByLabelText("show"));
+
+      expect(
+        within(screen.getByTestId("sheet-route")).queryByText(
+          "링크를 저장했어요.",
+        ),
+      ).toBeNull();
+      expect(getSnackbarBottom()).toBe(TAB_BAR_INSET + 16);
+
+      await screen.rerender(<Screens />);
+
+      expect(getSnackbarBottom()).toBe(TAB_BAR_INSET + 16);
     });
   });
 });

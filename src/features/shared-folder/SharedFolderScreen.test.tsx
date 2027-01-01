@@ -83,7 +83,7 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type { AxiosResponse } from "axios";
-import { Linking } from "react-native";
+import { Linking, StyleSheet } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
 import {
@@ -225,6 +225,21 @@ describe("SharedFolderScreen", () => {
     expect(
       await screen.findByText("보안상 열 수 없는 링크예요"),
     ).toBeOnTheScreen();
+  });
+
+  test("스낵바는 [폴더 저장하기] 버튼을 가리지 않게 그 위 16px 에 뜬다", async () => {
+    mockOpenExternalUrl.mockResolvedValue("blocked");
+    const user = userEvent.setup();
+    await renderScreen();
+
+    await user.press(await screen.findByLabelText(sampleLink.title));
+    await screen.findByText("보안상 열 수 없는 링크예요");
+
+    // 버튼 48 + 바닥 여백 max(34, 20) + 16
+    expect(
+      StyleSheet.flatten(screen.getByTestId("snackbar-host").props.style)
+        .bottom,
+    ).toBe(48 + 34 + 16);
   });
 
   test("끝까지 내리면 다음 커서로 이어서 조회한다", async () => {

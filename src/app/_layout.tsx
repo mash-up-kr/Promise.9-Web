@@ -10,8 +10,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
 import { HeaderScrollProvider } from "@/components/ui/header/HeaderScrollProvider";
 import {
-  SnackbarOutlet,
   SnackbarProvider,
+  SnackbarScreen,
 } from "@/components/ui/snackbar/SnackbarProvider";
 import { CONTENT_MAX_WIDTH } from "@/constants/layout.constants";
 import { isWeb } from "@/constants/platform.constants";
@@ -64,8 +64,7 @@ const sheetScreenOptions = {
   contentStyle: { backgroundColor: "transparent" },
 };
 
-// iOS 는 투명 모달 라우트를 네이티브 모달로 띄워 루트에 그린 스낵바가 그 아래에 깔린다 —
-// 열려 있는 동안의 스낵바는 그 화면 안의 자리에 그린다(Android·웹은 SnackbarOutlet 이 아무것도 그리지 않는다).
+// 스낵바가 맨 위 화면의 탭 바 · 하단 버튼을 피하고, 투명 모달이 열린 동안에는 그 안에 뜨게 화면마다 알린다.
 function renderScreenLayout({
   children,
   options,
@@ -74,10 +73,9 @@ function renderScreenLayout({
   options: { presentation?: string };
 }) {
   return (
-    <>
+    <SnackbarScreen isModal={options.presentation === "transparentModal"}>
       {children}
-      {options.presentation === "transparentModal" && <SnackbarOutlet />}
-    </>
+    </SnackbarScreen>
   );
 }
 

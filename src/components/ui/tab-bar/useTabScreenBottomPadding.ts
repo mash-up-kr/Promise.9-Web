@@ -1,6 +1,6 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const TAB_BAR_HEIGHT = 60;
+export const TAB_BAR_HEIGHT = 60;
 const TAB_BAR_MIN_BOTTOM = 20;
 const GAP_ABOVE_TAB_BAR = 36;
 
