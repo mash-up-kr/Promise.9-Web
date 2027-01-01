@@ -70,7 +70,9 @@ import { LinkThumbnail } from "./components/LinkThumbnail";
 import { MemoField } from "./components/MemoField";
 import { RelatedLinksList } from "./components/RelatedLinksList";
 import { ReminderSection } from "./components/ReminderSection";
+import { TitleEditHelpBubble } from "./components/TitleEditHelpBubble";
 import { useLinkTitleEdit } from "./hooks/useLinkTitleEdit";
+import { useTitleEditHelp } from "./hooks/useTitleEditHelp";
 import { type LinkDetailForm, linkDetailFormSchema } from "./link.contracts";
 import { getDetailRefetchInterval, shouldShowAiSummary } from "./link.utils";
 import {
@@ -171,6 +173,7 @@ function LinkDetailContent() {
   const [isLinkConfirmOpen, setIsLinkConfirmOpen] = useState(false);
 
   const titleEdit = useLinkTitleEdit(linkDetail);
+  const titleHelp = useTitleEditHelp();
   const titleInputRef = useRef<TextInput>(null);
   // 고치던 제목을 어떻게 할지 묻는 동안 미뤄 둔 다음 동작(막은 화면 이동 등). null 이면 묻고 있지 않다.
   const [continueAfterTitleConfirm, setContinueAfterTitleConfirm] = useState<
@@ -218,6 +221,7 @@ function LinkDetailContent() {
 
   const handleEditTitle = () => {
     const startEditing = () => {
+      titleHelp.dismiss();
       titleEdit.start();
       titleInputRef.current?.focus();
     };
@@ -431,7 +435,18 @@ function LinkDetailContent() {
         }}
       />
       {/* 배경은 다른 화면과 동일한 기본 배경 — 이미지 블러·대표색 추출 없음(Figma 정책 106:12076). */}
-      <View className="flex-1 bg-background-base">
+      <View
+        className="flex-1 bg-background-base"
+        // 제목 수정 도움말은 화면 어디를 눌러도 닫힌다 — 누른 곳의 동작(제목을 누르면 수정)은 그대로 이어진다.
+        onStartShouldSetResponderCapture={
+          titleHelp.isVisible
+            ? () => {
+                titleHelp.dismiss();
+                return false;
+              }
+            : undefined
+        }
+      >
         <KeyboardAwareScrollView
           testID="link-detail-scroll"
           // 서드파티 컴포넌트라 className 이 적용된다는 보장이 없어 style 로 준다.
@@ -445,6 +460,10 @@ function LinkDetailContent() {
             paddingBottom: bottomPadding,
           }}
           showsVerticalScrollIndicator={false}
+          // ponytail: 끌어서 스크롤할 때만 닫는다. 웹 마우스 휠 스크롤로는 닫히지 않는다(누르면 닫힌다).
+          onScrollBeginDrag={
+            titleHelp.isVisible ? titleHelp.dismiss : undefined
+          }
         >
           <View className="px-5">
             {/* 서버는 현재 대표 이미지를 단수(thumbnailUrl)로 준다 — 배열로 매핑해
@@ -457,7 +476,8 @@ function LinkDetailContent() {
             />
           </View>
 
-          <View className="gap-2 px-5">
+          {/* 제목 수정 도움말이 아래 영역을 덮도록 뒤 형제보다 위에 그린다. */}
+          <View className="z-10 gap-2 px-5">
             <Controller
               control={control}
               name="folder"
@@ -470,27 +490,35 @@ function LinkDetailContent() {
                 />
               )}
             />
-            <LinkDetailTitle
-              title={
-                titleEdit.customTitle ??
-                (isUrlTitle ? linkDetail.url : getDisplayTitle(linkDetail))
-              }
-              numberOfLines={
-                titleEdit.customTitle === null && isUrlTitle
-                  ? URL_MAX_LINES
-                  : undefined
-              }
-              draft={titleEdit.draft}
-              placeholder={titleEdit.placeholder}
-              inputRef={titleInputRef}
-              onStart={titleEdit.start}
-              onChangeDraft={titleEdit.change}
-              onFinish={handleTitleFinish}
-              onCancel={() => {
-                if (titleEdit.isDirty) confirmUnsavedTitle(() => {});
-                else titleEdit.discard();
-              }}
-            />
+            <View className="z-10">
+              <LinkDetailTitle
+                title={
+                  titleEdit.customTitle ??
+                  (isUrlTitle ? linkDetail.url : getDisplayTitle(linkDetail))
+                }
+                numberOfLines={
+                  titleEdit.customTitle === null && isUrlTitle
+                    ? URL_MAX_LINES
+                    : undefined
+                }
+                draft={titleEdit.draft}
+                placeholder={titleEdit.placeholder}
+                inputRef={titleInputRef}
+                onStart={() => {
+                  titleHelp.dismiss();
+                  titleEdit.start();
+                }}
+                onChangeDraft={titleEdit.change}
+                onFinish={handleTitleFinish}
+                onCancel={() => {
+                  if (titleEdit.isDirty) confirmUnsavedTitle(() => {});
+                  else titleEdit.discard();
+                }}
+              />
+              {titleHelp.isVisible && (
+                <TitleEditHelpBubble onClose={titleHelp.dismiss} />
+              )}
+            </View>
             <Text variant="caption-1" className="text-opacity-white-70">
               {displaySource ? (
                 <>

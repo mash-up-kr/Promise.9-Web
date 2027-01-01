@@ -11,6 +11,7 @@ import Animated, {
 import Svg, { Path } from "react-native-svg";
 
 import { useAnalytics } from "@/components/analytics/AnalyticsContext";
+import { deferTitleEditHelp } from "@/features/link/titleEditHelpStorage";
 
 import {
   TUTORIAL_ROLLED_COPY,
@@ -66,6 +67,8 @@ export function TutorialOverlay({ scope, onSkip }: TutorialOverlayProps) {
   useEffect(
     function finishWhenCardOpened() {
       if (scope === "root" && step === 5 && topRoute === "link") {
+        // 카드로 연 이 상세에는 제목 수정 도움말을 띄우지 않고 다음 진입에 띄운다.
+        deferTitleEditHelp();
         finishTutorial();
       }
     },

@@ -64,6 +64,9 @@ jest.mock("@/features/reminder-prompt/useReminderPromptGate", () => ({
   requestReminderPrompt: jest.fn().mockResolvedValue(undefined),
   showPendingReminderPrompt: jest.fn().mockResolvedValue(undefined),
 }));
+jest.mock("./titleEditHelpStorage", () => ({
+  markTitleEditHelpDone: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock("@/features/tutorial/tutorialStorage", () => ({
   writeTutorialStage: jest.fn().mockResolvedValue(undefined),
 }));
@@ -87,6 +90,7 @@ import {
 } from "@/features/tutorial/tutorialTargets";
 
 import { CreateLinkSheet } from "./CreateLinkSheet";
+import { markTitleEditHelpDone } from "./titleEditHelpStorage";
 
 const mockGet = apiClient.get as jest.Mock;
 const mockPost = apiClient.post as jest.Mock;
@@ -1001,6 +1005,27 @@ describe("CreateLinkSheet", () => {
           expect.objectContaining({ customTitle: "다시 읽을 글" }),
         ),
       );
+    });
+
+    // 제목을 고쳐 본 사용자에게는 상세의 제목 수정 도움말을 띄우지 않는다.
+    test("고친 제목으로 저장하면 도움말을 다시 띄우지 않게 기록한다", async () => {
+      jest.mocked(markTitleEditHelpDone).mockClear();
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await pressSave();
+
+      await waitFor(() =>
+        expect(markTitleEditHelpDone).toHaveBeenCalledTimes(1),
+      );
+    });
+
+    test("제목을 고치지 않고 저장하면 기록하지 않는다", async () => {
+      jest.mocked(markTitleEditHelpDone).mockClear();
+      await openPreview();
+      await pressSave();
+
+      await waitFor(() => expect(mockPost).toHaveBeenCalled());
+      expect(markTitleEditHelpDone).not.toHaveBeenCalled();
     });
 
     test("원본 제목과 같게 두면 customTitle: null 로 저장한다", async () => {
