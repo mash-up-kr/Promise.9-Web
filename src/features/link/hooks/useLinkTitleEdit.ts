@@ -23,10 +23,11 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
   const latestSaveRef = useRef(0);
 
   // 저장 중에만 보낸 제목을 앞서 보여 준다. 끝나면 서버 값을 따른다 — 성공하면 응답으로 갱신된 상세, 실패하면 수정 전 제목.
-  const customTitle =
-    isPending && variables
-      ? (variables.customTitle ?? null)
-      : linkDetail.customTitle;
+  // 같은 화면이 다른 링크를 그리게 되면, 앞 링크에 보낸 제목을 이 링크에 보여 주지 않는다.
+  const isSaving = isPending && variables?.linkId === linkDetail.linkId;
+  const customTitle = isSaving
+    ? (variables.customTitle ?? null)
+    : linkDetail.customTitle;
   // 고친 제목이 있는 링크는 서버가 원본 제목을 주지 않는다.
   const originalTitle =
     linkDetail.customTitle === null ? linkDetail.title : null;
@@ -65,7 +66,7 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
     },
     start: () => {
       // 저장 중에는 서버 값이 아직 예전 것이라, 그때 채운 입력칸은 바꾸지 않아도 바뀐 것으로 보인다.
-      if (isEditingRef.current || isPending) return;
+      if (isEditingRef.current || isSaving) return;
       isEditingRef.current = true;
       setDraft(customTitle ?? normalizeCustomTitle(linkDetail.title));
     },

@@ -921,6 +921,25 @@ describe("LinkDetailScreen — 제목 수정", () => {
     await act(async () => patch.resolve());
   });
 
+  test("저장 중에 같은 화면이 다른 링크를 그리게 되면, 보낸 제목을 그 링크에 보여 주지 않는다", async () => {
+    const patch = deferred();
+    mockUpdate.mockReturnValueOnce(patch.promise);
+    const client = createClient();
+    const { rerender } = await render(screenTree(client));
+    const input = await startEditing();
+    await fireEvent.changeText(input, "고친 제목");
+    await fireEvent(input, "blur");
+    expect(titleHeading("고친 제목")).toBeOnTheScreen();
+
+    mockRoute.id = String(mockLinkDetailUnclassified.linkId);
+    mockDetailData.current = mockLinkDetailUnclassified;
+    await rerender(screenTree(client));
+
+    expect(titleHeading(mockLinkDetailUnclassified.title)).toBeOnTheScreen();
+    expect(screen.queryByText("고친 제목")).toBeNull();
+    await act(async () => patch.resolve());
+  });
+
   test("고친 제목을 해제하고 서버 값이 오면 원래 제목이 보이고, 다시 들어가도 바뀐 것으로 보지 않는다", async () => {
     mockDetailData.current = {
       ...mockLinkDetail,
