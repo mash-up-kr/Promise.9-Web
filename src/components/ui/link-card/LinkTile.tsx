@@ -34,8 +34,8 @@ function SelectedOverlay() {
         <Icon
           iconNode={Check}
           size={12}
-          strokeWidth={2}
-          className="text-icon-inverse"
+          strokeWidth={1.8}
+          className="text-gray-700"
         />
       </Box>
     </>

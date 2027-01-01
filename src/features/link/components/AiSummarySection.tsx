@@ -33,6 +33,7 @@ function AiSummaryHeaderLabel() {
       <Icon
         iconNode={Sparkle}
         size={14}
+        strokeWidth={2}
         className="text-icon-accent"
         fill="#FFFF66"
       />

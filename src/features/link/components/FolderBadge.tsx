@@ -127,7 +127,7 @@ export function FolderBadge({
           <Icon
             iconNode={ChevronRight}
             size={16}
-            strokeWidth={1.5}
+            strokeWidth={1}
             className="text-icon-accent"
           />
         </Pressable>

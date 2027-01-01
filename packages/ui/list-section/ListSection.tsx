@@ -48,7 +48,12 @@ export function ListSection({
             accessibilityLabel={action.label}
             onPress={action.onPress}
           >
-            <Icon iconNode={Plus} size={24} className="text-icon-accent" />
+            <Icon
+              iconNode={Plus}
+              size={24}
+              strokeWidth={2}
+              className="text-icon-accent"
+            />
           </Pressable>
         ) : null}
       </View>

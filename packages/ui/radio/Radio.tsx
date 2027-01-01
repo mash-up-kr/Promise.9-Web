@@ -113,7 +113,7 @@ export function RadioIcon() {
     <Icon
       iconNode={Check}
       size={12}
-      strokeWidth={3}
+      strokeWidth={1.5}
       className="text-icon-strong"
     />
   );

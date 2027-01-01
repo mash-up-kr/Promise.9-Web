@@ -158,7 +158,12 @@ function PlaceholderIcon() {
       testID="link-preview-placeholder"
       className="size-12 items-center justify-center rounded-xl bg-background-thumbnail"
     >
-      <Icon iconNode={Link} size={24} className="text-text-assistive" />
+      <Icon
+        iconNode={Link}
+        size={24}
+        strokeWidth={2}
+        className="text-text-assistive"
+      />
     </View>
   );
 }
