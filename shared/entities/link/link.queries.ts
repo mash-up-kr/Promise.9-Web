@@ -375,6 +375,12 @@ export interface UpdateLinkVariables {
   reminderAt?: string | null;
 }
 
+// PATCH /links/{linkId} 응답에서 제목만 읽는다 — title 은 확정된 표시 제목(고친 제목을 해제하면 수집한 제목).
+const updatedLinkTitleSchema = z.looseObject({
+  title: z.string().nullable(),
+  customTitle: z.string().nullable(),
+});
+
 // PATCH /links/{linkId} — customTitle·folder·memo·isFavorite·reminderAt 중 전달된 필드만 변경한다(상세 화면 저장용).
 export function useUpdateLinkMutation() {
   const queryClient = useQueryClient();
@@ -382,9 +388,31 @@ export function useUpdateLinkMutation() {
 
   return useMutation({
     mutationFn: async ({ linkId, ...body }: UpdateLinkVariables) => {
-      await apiClient.patch(`/links/${linkId}`, body);
+      const { data } = await apiClient.patch<SuccessResponse<unknown>>(
+        `/links/${linkId}`,
+        body,
+      );
+      return data.data;
     },
-    onSuccess: (_data, { linkId }) => {
+    onSuccess: (data, variables) => {
+      const { linkId } = variables;
+      // 제목을 바꿨으면 응답의 확정 값을 상세에 바로 싣는다 — 다시 조회가 끝날 때까지 예전 제목이 남으면 화면이 그 값을 기준으로 다시 고친다.
+      // 제목을 보내지 않은 수정의 응답은 쓰지 않는다(늦게 온 응답이 방금 고친 제목을 덮는다).
+      const updatedTitle =
+        "customTitle" in variables
+          ? updatedLinkTitleSchema.safeParse(data)
+          : undefined;
+      if (updatedTitle?.success) {
+        queryClient.setQueryData(
+          linkQueries.detail(String(linkId)).queryKey,
+          (cached) =>
+            cached && {
+              ...cached,
+              title: updatedTitle.data.title ?? "",
+              customTitle: updatedTitle.data.customTitle,
+            },
+        );
+      }
       queryClient.invalidateQueries({
         queryKey: linkKeys.detail(String(linkId)),
       });
