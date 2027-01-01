@@ -5,8 +5,10 @@ import { folderQueries } from "@shared/entities/folder/folder.queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react-native";
 import { useEffect, useRef } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { tv } from "@/lib/tv";
+
+import { FolderChipScrollView } from "./FolderChipScrollView";
 
 // 미분류 folder 아이콘 색 = folder/gray(#65656b), FolderBadge 와 동일한 Figma 기준.
 const UNCLASSIFIED_ICON_COLOR = "#65656B";
@@ -66,7 +68,7 @@ export function FolderChipList({
           <Icon iconNode={Plus} size={24} className="text-icon-accent" />
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <FolderChipScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View className="flex-row gap-1.5">
           <FolderChip
             label="미분류"
@@ -84,7 +86,7 @@ export function FolderChipList({
             />
           ))}
         </View>
-      </ScrollView>
+      </FolderChipScrollView>
     </View>
   );
 }
