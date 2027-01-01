@@ -40,6 +40,15 @@ const mockPreventRemove: {
   onPrevented: (options: { data: { action: unknown } }) => void;
 } = { isPrevented: false, onPrevented: () => {} };
 const mockPlatform = { isWeb: false };
+// 화면이 내비게이터에 건 이벤트 리스너.
+const mockNavigationListeners: Record<
+  string,
+  (event: { data: { closing: boolean } }) => void
+> = {};
+// 화면이 내비게이터에 준 옵션.
+const mockScreenOptions: {
+  current?: { keyboardHandlingEnabled?: boolean };
+} = {};
 
 // 테스트별로 웹 분기를 켠다 — import 중(mockPlatform 초기화 전)에 읽히면 앱(false)으로 본다.
 jest.mock("@/constants/platform.constants", () =>
@@ -68,11 +77,29 @@ jest.mock("@tanstack/react-query", () => ({
 // 즐겨찾기 버튼이 헤더에 있어 검증하려면 header 를 실제로 렌더해야 한다.
 jest.mock("expo-router", () => ({
   Stack: {
-    Screen: ({ options }: { options?: { header?: () => React.ReactNode } }) =>
-      options?.header?.() ?? null,
+    Screen: ({
+      options,
+    }: {
+      options?: {
+        header?: () => React.ReactNode;
+        keyboardHandlingEnabled?: boolean;
+      };
+    }) => {
+      mockScreenOptions.current = options;
+      return options?.header?.() ?? null;
+    },
   },
   useLocalSearchParams: () => ({ id: mockRoute.id }),
-  useNavigation: () => ({ dispatch: mockDispatch }),
+  useNavigation: () => ({
+    dispatch: mockDispatch,
+    addListener: (
+      type: string,
+      listener: (typeof mockNavigationListeners)[string],
+    ) => {
+      mockNavigationListeners[type] = listener;
+      return () => {};
+    },
+  }),
   usePathname: () => `/link/${mockRoute.id}`,
   // 헤더의 HeaderBackButton 이 사용한다.
   useRouter: () => ({
@@ -777,10 +804,14 @@ describe("LinkDetailScreen — 제목 수정", () => {
     expect(titleInput()).toBeOnTheScreen();
   });
 
-  test("더보기 메뉴의 '제목 수정'으로 수정에 들어간다", async () => {
+  // 메뉴(Modal)가 사라지기 전에 열면 웹은 포커스를 뺏기고, iOS 는 키보드에 맞춘 스크롤이 일어나지 않는다.
+  test("더보기 메뉴의 '제목 수정'은 메뉴가 사라진 뒤에 수정을 시작한다", async () => {
     await renderScreen();
     await userEvent.setup().press(screen.getByLabelText("mock-edit-title"));
-    expect(titleInput().props.value).toBe(mockLinkDetail.title);
+    expect(screen.queryByLabelText("제목")).toBeNull();
+
+    const input = await screen.findByLabelText("제목");
+    expect(input.props.value).toBe(mockLinkDetail.title);
   });
 
   test("고치고 끝내면 customTitle 을 저장하고 응답 전에도 고친 제목을 보여 준다", async () => {
@@ -830,6 +861,18 @@ describe("LinkDetailScreen — 제목 수정", () => {
     });
 
     expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  // 기기에서는 끝낸 뒤에 마지막 입력 이벤트가 늦게 올 수 있다 — 수정 상태가 되살아나면 끝낼 방법이 없다.
+  test("끝낸 뒤 늦게 온 입력 이벤트로 수정 상태가 되살아나지 않는다", async () => {
+    await renderScreen();
+    const input = await startEditing();
+    const { onChangeText } = input.props;
+    await fireEvent(input, "blur");
+    await act(async () => onChangeText("늦은 입력"));
+
+    expect(screen.queryByLabelText("제목")).toBeNull();
+    expect(titleHeading()).toBeOnTheScreen();
   });
 
   test("고친 제목을 다 지우고 끝내면 null 을 보내 원래 제목으로 돌린다", async () => {
@@ -905,6 +948,34 @@ describe("LinkDetailScreen — 제목 수정", () => {
 
     await fireEvent.changeText(input, "고친 제목");
     expect(mockPreventRemove.isPrevented).toBe(true);
+  });
+
+  // iOS 는 스와이프 뒤로가 시작될 때 키보드를 내리며 입력칸을 blur 시킨다 — 묻기도 전에 '다른 곳 누름'으로 저장돼 버린다(기기 확인).
+  test("제목을 고치는 동안에는 스와이프 뒤로가 키보드를 내려 저장해 버리지 않게 한다", async () => {
+    await renderScreen();
+    const input = await startEditing();
+    expect(mockScreenOptions.current?.keyboardHandlingEnabled).toBe(true);
+
+    await fireEvent.changeText(input, "고친 제목");
+    expect(mockScreenOptions.current?.keyboardHandlingEnabled).toBe(false);
+  });
+
+  // iOS 스와이프 뒤로는 화면을 떼어 냈다가 되붙여서, 막았다는 알림보다 입력칸 blur 가 먼저 온다(기기 확인).
+  test("화면이 닫히기 시작한 뒤의 blur 는 저장하지 않고 이탈 얼럿으로 묻는다", async () => {
+    await renderScreen();
+    await fireEvent.changeText(await startEditing(), "고친 제목");
+    await act(async () =>
+      mockNavigationListeners.transitionStart({ data: { closing: true } }),
+    );
+    await fireEvent(titleInput(), "blur");
+    expect(mockUpdate).not.toHaveBeenCalled();
+
+    await tryToLeave();
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "계속 수정" }));
+    await fireEvent(titleInput(), "blur");
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
   });
 
   test("이탈 얼럿에서 '저장'하면 저장한 뒤 막았던 이동을 이어 간다", async () => {
@@ -1018,15 +1089,6 @@ describe("LinkDetailScreen — 제목 수정", () => {
 
       expect(screen.queryByText("바꾼 제목을 저장할까요?")).toBeNull();
       expect(titleHeading()).toBeOnTheScreen();
-    });
-
-    // react-native-web 의 Modal 은 사라지는 동안 포커스를 붙잡고 있다가, 닫히면서 연 버튼(더보기)으로 되돌린다.
-    test("더보기 메뉴의 '제목 수정'은 메뉴가 사라진 뒤에 수정을 시작한다", async () => {
-      await renderScreen();
-      await userEvent.setup().press(screen.getByLabelText("mock-edit-title"));
-      expect(screen.queryByLabelText("제목")).toBeNull();
-
-      expect(await screen.findByLabelText("제목")).toBeOnTheScreen();
     });
 
     test("읽기 상태에서도 '제목 수정' 버튼으로 수정에 들어간다", async () => {

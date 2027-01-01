@@ -97,7 +97,14 @@ export function LinkDetailTitle({
   };
 
   return (
-    <View className="group flex-row items-start gap-2">
+    // group 은 웹의 hover 단서에만 쓴다 — 네이티브에서는 컨테이너로 취급돼, 수정 상태로 바뀔 때 자식이 다시 마운트된다.
+    <View
+      className={
+        isWeb
+          ? "group flex-row items-start gap-2"
+          : "flex-row items-start gap-2"
+      }
+    >
       {/* 제목은 버튼으로 바꾸지 않는다 — 누르기는 지름길이고, 화면 읽기는 heading 의 '제목 수정' 동작을 쓴다. */}
       <Pressable
         accessible={false}

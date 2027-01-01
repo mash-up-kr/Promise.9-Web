@@ -57,7 +57,10 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
         ? "비우면 원래 제목으로 돌아가요"
         : linkDetail.title.trim() || EMPTY_TITLE_PLACEHOLDER,
     isDirty: nextCustomTitle !== customTitle,
-    change: setDraft,
+    // 끝낸 뒤 늦게 온 입력 이벤트가 수정 상태를 되살리지 않게 한다.
+    change: (value: string) => {
+      if (isEditingRef.current) setDraft(value);
+    },
     start: () => {
       if (isEditingRef.current) return;
       isEditingRef.current = true;
