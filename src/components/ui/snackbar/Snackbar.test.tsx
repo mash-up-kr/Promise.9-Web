@@ -25,7 +25,13 @@ import {
   within,
 } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import {
@@ -454,6 +460,41 @@ describe("Snackbar", () => {
       await screen.rerender(<Screens />);
 
       expect(getSnackbarBottom()).toBe(TAB_BAR_INSET + 16);
+    });
+  });
+
+  describe("스크린 리더 알림", () => {
+    // jest 환경의 AccessibilityInfo 는 이미 mock 이라 앞선 테스트의 호출이 쌓여 있다.
+    const announce = jest.mocked(AccessibilityInfo.announceForAccessibility);
+
+    beforeEach(() => {
+      announce.mockClear();
+    });
+
+    // 웹 aria-live · Android accessibilityLiveRegion — 영역이 먼저 있어야 나중에 들어온 문구를 읽는다.
+    test("스낵바가 없을 때부터 있는 polite 알림 영역 안에 그린다", async () => {
+      mockPlatform.isIOS = false;
+      const user = userEvent.setup();
+      await renderWithProvider(<Harness />);
+      const region = screen.getByTestId("snackbar-live-region");
+      expect(region.props.role).toBe("status");
+      expect(region.props["aria-live"]).toBe("polite");
+
+      await user.press(screen.getByLabelText("show"));
+
+      expect(within(region).getByText("링크를 저장했어요.")).toBeOnTheScreen();
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    test("iOS 는 띄울 때마다 문구를 읽어 준다 — 같은 문구가 연달아 와도", async () => {
+      const user = userEvent.setup();
+      await renderWithProvider(<Harness />);
+
+      await user.press(screen.getByLabelText("show"));
+      await user.press(screen.getByLabelText("show"));
+
+      expect(announce).toHaveBeenCalledTimes(2);
+      expect(announce).toHaveBeenLastCalledWith("링크를 저장했어요.");
     });
   });
 });

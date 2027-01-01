@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { View } from "react-native";
+import { AccessibilityInfo, View } from "react-native";
 import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -145,6 +145,8 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
       id: idRef.current,
       outletIds: splitScreens(screensRef.current).modalIds,
     });
+    // iOS 에는 live region 이 없어 직접 읽어 준다(Android·웹은 RootSnackbarSlot 의 aria-live).
+    if (isIOS) AccessibilityInfo.announceForAccessibility(options.message);
   }, []);
 
   // 그리는 자리와 따로 잰다 — 시트가 닫혀 아래 화면으로 옮겨 그려도 처음부터 다시 재지 않는다.
@@ -203,7 +205,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
       <SnackbarLayoutContext.Provider value={layoutValue}>
         <SnackbarOutletContext.Provider value={outletValue}>
           {children}
-          <SnackbarSlot outletId={ROOT_OUTLET_ID} />
+          <RootSnackbarSlot />
         </SnackbarOutletContext.Provider>
       </SnackbarLayoutContext.Provider>
     </SnackbarContext.Provider>
@@ -285,6 +287,21 @@ export function useSnackbarBottomInset(inset: number) {
     layout.registerBottomInset({ id, screenId, inset });
     return () => layout.unregisterBottomInset(id);
   }, [layout, id, screenId, inset]);
+}
+
+// 알림 영역은 문구보다 먼저 있어야 스크린 리더가 나중에 들어온 문구를 읽는다(웹 aria-live · Android live region).
+function RootSnackbarSlot() {
+  return (
+    <View
+      testID="snackbar-live-region"
+      role="status"
+      aria-live="polite"
+      pointerEvents="box-none"
+      className="absolute inset-0"
+    >
+      <SnackbarSlot outletId={ROOT_OUTLET_ID} />
+    </View>
+  );
 }
 
 function SnackbarSlot({ outletId }: { outletId: string }) {
