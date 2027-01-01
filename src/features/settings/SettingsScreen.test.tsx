@@ -25,6 +25,9 @@ const mockCanInstallExtension = jest.fn(() => false);
 jest.mock("@/features/extension-install/useCanInstallExtension", () => ({
   useCanInstallExtension: () => mockCanInstallExtension(),
 }));
+jest.mock("@/components/ui/snackbar/SnackbarProvider", () => ({
+  useSnackbar: () => ({ show: jest.fn() }),
+}));
 const mockOpenExternalUrl = jest.fn();
 jest.mock("@/utils/openExternalUrl", () => ({
   openExternalUrl: (url: string) => mockOpenExternalUrl(url),
