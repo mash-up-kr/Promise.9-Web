@@ -11,6 +11,28 @@ describe("FolderColorPicker", () => {
     }
   });
 
+  test("색 버튼은 팔레트 순서대로 한국어 색 이름으로 읽힌다", async () => {
+    await render(<FolderColorPicker value="blue" onChange={jest.fn()} />);
+    expect(
+      screen
+        .getAllByRole("button")
+        .map((swatch) => swatch.props.accessibilityLabel),
+    ).toEqual([
+      "연두색",
+      "노란색",
+      "주황색",
+      "다홍색",
+      "빨간색",
+      "분홍색",
+      "라임색",
+      "초록색",
+      "민트색",
+      "파란색",
+      "청회색",
+      "보라색",
+    ]);
+  });
+
   test("선택된 색상만 selected 상태로 표시한다", async () => {
     await render(<FolderColorPicker value="blue" onChange={jest.fn()} />);
     expect(

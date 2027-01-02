@@ -58,6 +58,29 @@ describe("NewFolderScreen", () => {
     expect(input).toHaveValue("가".repeat(FOLDER_NAME_MAX_LENGTH));
   });
 
+  it("색 버튼은 팔레트 순서대로 한국어 색 이름으로 읽힌다", () => {
+    renderPanel(<NewFolderScreen onCancel={vi.fn()} onCreated={vi.fn()} />);
+
+    expect(
+      screen
+        .getAllByRole("button", { name: /색$/ })
+        .map((swatch) => swatch.getAttribute("aria-label")),
+    ).toEqual([
+      "연두색",
+      "노란색",
+      "주황색",
+      "다홍색",
+      "빨간색",
+      "분홍색",
+      "라임색",
+      "초록색",
+      "민트색",
+      "파란색",
+      "청회색",
+      "보라색",
+    ]);
+  });
+
   it("이름과 색을 골라 만들고, 만들어진 폴더 id 를 돌려준다", async () => {
     post.mockResolvedValue({
       data: { success: true, data: { folderId: 9, folderName: "개발" } },
@@ -71,7 +94,7 @@ describe("NewFolderScreen", () => {
       screen.getByPlaceholderText("폴더 이름을 입력해주세요"),
       "개발",
     );
-    await user.click(screen.getByRole("button", { name: "green" }));
+    await user.click(screen.getByRole("button", { name: "초록색" }));
     await user.click(screen.getByRole("button", { name: "저장" }));
 
     // tone 이 아니라 서버 팔레트 hex 로 나간다(엔티티가 변환).

@@ -1,4 +1,5 @@
 import {
+  FOLDER_COLOR_LABEL,
   FOLDER_COLOR_OPTIONS,
   FOLDER_TONE_HEX,
   type SelectableFolderColor,
@@ -51,6 +52,7 @@ function Swatch({ color, selected, onPress }: SwatchProps) {
     <Pressable
       testID={`folder-color-${color}`}
       accessibilityRole="button"
+      accessibilityLabel={FOLDER_COLOR_LABEL[color]}
       accessibilityState={{ selected }}
       // react-native-web 은 accessibilityState 를 aria 속성으로 내보내지 않는다.
       aria-pressed={selected}
