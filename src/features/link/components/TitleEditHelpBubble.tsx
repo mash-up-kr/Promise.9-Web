@@ -1,4 +1,5 @@
 import { Icon } from "@promise9/ui/icon/Icon";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { Text } from "@promise9/ui/text/Text";
 import { X } from "lucide-react-native";
 import { Pressable, View } from "react-native";
@@ -23,9 +24,8 @@ const CLOSE_HIT_SLOP = (44 - CLOSE_ICON_SIZE) / 2;
 export function TitleEditHelpBubble({ onClose }: { onClose: () => void }) {
   return (
     <View
-      pointerEvents="box-none"
       className="absolute bottom-full left-0 mb-1"
-      style={{ width: BUBBLE_WIDTH }}
+      style={[pointerEventsStyles.boxNone, { width: BUBBLE_WIDTH }]}
     >
       <HelpBubble
         tail={{

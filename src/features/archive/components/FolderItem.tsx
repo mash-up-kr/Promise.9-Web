@@ -1,4 +1,5 @@
 import { Icon } from "@promise9/ui/icon/Icon";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { MoreButton } from "@promise9/ui/more-button/MoreButton";
 import { Skeleton } from "@promise9/ui/skeleton/Skeleton";
 import { Text } from "@promise9/ui/text/Text";
@@ -59,21 +60,30 @@ export function FolderItem({
       />
 
       {/* 내용은 포인터를 통과시켜 뒤의 히트 영역이 받게 한다. */}
-      <View pointerEvents="none" className="flex-row items-center gap-3">
+      <View
+        style={pointerEventsStyles.none}
+        className="flex-row items-center gap-3"
+      >
         <FolderToneIcon tone={tone} />
         <Text variant="body-2-normal" className="text-text-normal">
           {name}
         </Text>
       </View>
       {/* Figma 행 구조: Left · More Button · Right(개수+chevron). "..." 는 hover 때만 낀다. */}
-      <View pointerEvents="box-none" className="flex-row items-center gap-2.5">
+      <View
+        style={pointerEventsStyles.boxNone}
+        className="flex-row items-center gap-2.5"
+      >
         {onMorePress && isHovered ? (
           <MoreButton
             accessibilityLabel="폴더 메뉴 열기"
             onPress={onMorePress}
           />
         ) : null}
-        <View pointerEvents="none" className="flex-row items-center gap-1">
+        <View
+          style={pointerEventsStyles.none}
+          className="flex-row items-center gap-1"
+        >
           {isShared ? (
             <View accessible accessibilityLabel="공유 중">
               <Icon

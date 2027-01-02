@@ -1,4 +1,5 @@
 import { Icon } from "@promise9/ui/icon/Icon";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
@@ -96,15 +97,17 @@ export function TabBar({ state, navigation }: TabBarProps) {
 
   return (
     <View
-      pointerEvents="box-none"
       className="absolute inset-x-0 bottom-0 items-center"
-      style={{ paddingBottom: getTabBarBottom(insets.bottom) }}
+      style={[
+        pointerEventsStyles.boxNone,
+        { paddingBottom: getTabBarBottom(insets.bottom) },
+      ]}
     >
       <LinearGradient
         testID="tab-bar-dim"
-        pointerEvents="none"
         colors={DIM_COLORS}
         style={{
+          pointerEvents: "none",
           position: "absolute",
           left: 0,
           right: 0,

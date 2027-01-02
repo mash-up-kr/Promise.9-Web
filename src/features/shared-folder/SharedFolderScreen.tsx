@@ -1,5 +1,6 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { Text } from "@promise9/ui/text/Text";
 import { getMobileOS } from "@shared/app-install/appInstall.utils";
 import {
@@ -382,14 +383,15 @@ function CtaContainer({ children }: PropsWithChildren) {
   useSnackbarBottomInset(CTA_BUTTON_HEIGHT + paddingBottom);
   return (
     <View
-      pointerEvents="box-none"
-      style={{ paddingTop: CTA_TOP_PADDING, paddingBottom }}
+      style={[
+        pointerEventsStyles.boxNone,
+        { paddingTop: CTA_TOP_PADDING, paddingBottom },
+      ]}
       className="absolute right-0 bottom-0 left-0 px-5"
     >
       <LinearGradient
         colors={CTA_GRADIENT}
-        pointerEvents="none"
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, pointerEventsStyles.none]}
       />
       {children}
     </View>
