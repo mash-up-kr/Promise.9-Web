@@ -36,20 +36,12 @@ iOS · Android · 웹 · 크롬 확장 프로그램을 이 저장소 하나에�
 
 iOS · Android · 웹은 Expo 앱 하나로, 크롬 확장 프로그램은 별도의 Vite 앱으로 빌드합니다. 두 앱이 서버 연동 코드, 디자인 토큰, 공용 컴포넌트를 함께 씁니다.
 
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
-flowchart TB
-  app["<b>src/</b><br/>iOS · Android · 웹<br/>Expo + Metro"]
-  ext["<b>extension/</b><br/>크롬 확장 프로그램<br/>Vite + react-native-web"]
-  ui["<b>packages/ui/</b><br/>공용 컴포넌트<br/>React Native + NativeWind"]
-  shared["<b>shared/</b><br/>서버 연동 · 타입 · 디자인 토큰<br/>화면에 의존하지 않는 코드"]
-  app --> ui
-  ext --> ui
-  app --> shared
-  ext --> shared
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+  <img src="docs/images/architecture-light.svg" alt="src(iOS · Android · 웹)와 extension(크롬 확장 프로그램)이 packages/ui와 shared를 각각 import하는 구조" width="100%">
+</picture>
 
-의존 방향은 위에서 아래로만 흐릅니다. `src/`와 `extension/`은 서로 import하지 않고, 함께 쓸 코드는 `shared/`나 `packages/ui/`로 옮깁니다.
+화살표는 import 방향이고, 노란색 상자는 두 앱이 함께 쓰는 코드입니다. `src/`와 `extension/`은 서로 import하지 않고, 함께 쓸 코드는 `shared/`나 `packages/ui/`로 옮깁니다.
 
 ### 코드를 두는 기준
 
