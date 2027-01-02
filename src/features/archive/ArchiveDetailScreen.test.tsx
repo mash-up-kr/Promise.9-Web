@@ -22,9 +22,10 @@ import {
   screen,
   userEvent,
   waitFor,
+  within,
 } from "@testing-library/react-native";
 
-import { StyleSheet } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
@@ -277,6 +278,53 @@ describe("ArchiveDetailScreen 선택 모드", () => {
 
     expect(mockPush).not.toHaveBeenCalled();
     expect(screen.getByText("1개 선택")).toBeOnTheScreen();
+  });
+
+  test("고른 카드만 선택됨으로 알린다", async () => {
+    await renderScreen();
+    await screen.findByText(sampleLink.title);
+    await enterSelectMode();
+    await fireEvent.press(screen.getByLabelText(sampleLink.title));
+
+    expect(
+      screen.getByRole("button", { name: sampleLink.title, selected: true }),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: otherLink.title, selected: false }),
+    ).toBeOnTheScreen();
+  });
+
+  // 알림 영역은 문구가 바뀌기 전부터 있어야 읽힌다(웹 aria-live).
+  test("헤더 제목의 알림 영역은 선택 모드에 들어가기 전부터 그대로 있다", async () => {
+    await renderScreen();
+    await screen.findByText(sampleLink.title);
+    const region = screen.getByTestId("archive-detail-title");
+    expect(region.props["aria-live"]).toBe("polite");
+    expect(within(region).getByText("개발")).toBeOnTheScreen();
+
+    await enterSelectMode();
+    await fireEvent.press(screen.getByLabelText(sampleLink.title));
+    expect(screen.getByTestId("archive-detail-title")).toBe(region);
+    expect(within(region).getByText("1개 선택")).toBeOnTheScreen();
+  });
+
+  test("앱은 선택 모드 진입과 개수 변경을 직접 읽어 준다", async () => {
+    const announce = jest.mocked(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    );
+    announce.mockClear();
+    await renderScreen();
+    await screen.findByText(sampleLink.title);
+    expect(announce).not.toHaveBeenCalled();
+
+    await enterSelectMode();
+    await fireEvent.press(screen.getByLabelText(sampleLink.title));
+    await fireEvent.press(screen.getByLabelText("완료"));
+
+    expect(announce.mock.calls).toEqual([
+      ["선택하기", { queue: true }],
+      ["1개 선택", { queue: true }],
+    ]);
   });
 
   test("아무것도 고르지 않으면 하단 액션을 쓸 수 없다", async () => {

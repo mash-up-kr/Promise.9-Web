@@ -4,6 +4,7 @@ import { VStack } from "@promise9/ui/vstack/VStack";
 import type { Link } from "@shared/types/link.types";
 import { Check } from "lucide-react-native";
 import type { PressableProps } from "react-native";
+import { isWeb } from "@/constants/platform.constants";
 
 import { LinkCard } from "./LinkCard";
 import { LINK_TILE_THUMBNAIL_RATIO, LINK_TILE_WIDTH } from "./link-grid.utils";
@@ -12,7 +13,7 @@ interface LinkTileProps extends Omit<PressableProps, "children"> {
   link: Link;
   /** 대표 태그·저장 시기 라인. 홈·검색 시안은 이 라인을 끈다. */
   showMeta?: boolean;
-  /** 다중 선택 모드의 선택 상태 — 썸네일에 yellow 보더·딤·체크 뱃지를 얹는다(Figma Content Card/Selected). */
+  /** 다중 선택 모드의 선택 상태 — 썸네일에 yellow 보더·딤·체크 뱃지를 얹는다(Figma Content Card/Selected). 선택 모드가 아니면 비운다. */
   isSelected?: boolean;
   /** 카드 폭 — 그리드가 화면 폭에 맞춰 넘긴다. 썸네일은 시안 비율(160×200)을 유지한다. */
   width?: number;
@@ -29,6 +30,7 @@ function SelectedOverlay() {
       />
       <Box
         testID="link-tile-selected-badge"
+        aria-hidden
         className="absolute top-2.5 left-2.5 size-5 items-center justify-center rounded-xl bg-yellow-300"
       >
         <Icon
@@ -46,12 +48,23 @@ function SelectedOverlay() {
 export function LinkTile({
   link,
   showMeta = true,
-  isSelected = false,
+  isSelected,
   width = LINK_TILE_WIDTH,
   ...props
 }: LinkTileProps) {
+  // ARIA 는 button 역할에 aria-selected 를 허용하지 않아 웹은 aria-pressed 로 알린다.
+  const selectionProps = isWeb
+    ? { "aria-pressed": isSelected }
+    : { "aria-selected": isSelected };
+
   return (
-    <LinkCard.Root link={link} className="gap-2" style={{ width }} {...props}>
+    <LinkCard.Root
+      link={link}
+      className="gap-2"
+      style={{ width }}
+      {...selectionProps}
+      {...props}
+    >
       <Box testID="link-tile-thumbnail">
         <LinkCard.Thumbnail
           className="rounded-[20px]"

@@ -50,13 +50,45 @@ describe("LinkTile", () => {
 
   test("isSelected 면 선택 표시(체크 뱃지)를 보여준다", async () => {
     await render(<LinkTile link={link} isSelected />);
-    expect(screen.getByTestId("link-tile-selected-badge")).toBeOnTheScreen();
+    expect(
+      screen.getByTestId("link-tile-selected-badge", {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
+  });
+
+  // #312 — 체크 그림만으로는 스크린 리더가 무엇을 골랐는지 알 수 없다.
+  test.each([
+    true,
+    false,
+  ])("선택 모드에서는 선택 여부(%s)를 버튼 상태로 알린다", async (isSelected) => {
+    await render(<LinkTile link={link} isSelected={isSelected} />);
+    expect(
+      screen.getByRole("button", { name: link.title }).props.accessibilityState
+        ?.selected,
+    ).toBe(isSelected);
+  });
+
+  test("선택 모드가 아니면 선택 상태를 알리지 않는다", async () => {
+    await render(<LinkTile link={link} />);
+    expect(
+      screen.getByRole("button", { name: link.title }).props.accessibilityState
+        ?.selected,
+    ).toBeUndefined();
+  });
+
+  test("체크 뱃지는 스크린 리더에서 숨긴다", async () => {
+    await render(<LinkTile link={link} isSelected />);
+    expect(screen.queryByTestId("link-tile-selected-badge")).toBeNull();
   });
 
   // Figma Checkbox/Selected: 12px 체크 · 선 1.8(#236).
   test("선택 뱃지의 체크는 시안 두께(1.8)로 그린다", async () => {
     await render(<LinkTile link={link} isSelected />);
-    expect(screen.getByTestId("icon-check").props.strokeWidth).toBe(1.8);
+    expect(
+      screen.getByTestId("icon-check", { includeHiddenElements: true }).props
+        .strokeWidth,
+    ).toBe(1.8);
   });
 
   // #235 — 선택 테두리가 썸네일 바깥에 붙으면 선택하는 순간 그리드가 밀린다.
