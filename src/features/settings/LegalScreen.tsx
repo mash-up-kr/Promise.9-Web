@@ -2,11 +2,16 @@ import { Stack } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { Header } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
-import { Markdown } from "@/components/ui/markdown/Markdown";
+import { COLOR_TEXT_NORMAL, Markdown } from "@/components/ui/markdown/Markdown";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 
 import { LEGAL_CONTENT } from "./legal/legal.content";
 import type { LegalKind } from "./legal/legal.types";
+
+// 시안(1:2436): 조항 사이 보이는 간격 24 — 조항 제목 위 여백을 24 → 8 로 줄인다.
+const CLAUSE_STYLE = { heading2: { marginTop: 8 } };
+// 시안: 약관 머리 단락(시행일·서비스명 등)만 text-normal 로 그린다. 방침은 본문색 그대로.
+const TERMS_PREAMBLE_STYLE = { body: { color: COLOR_TEXT_NORMAL } };
 
 export interface LegalScreenProps {
   kind: LegalKind;
@@ -15,6 +20,10 @@ export interface LegalScreenProps {
 export function LegalScreen({ kind }: LegalScreenProps) {
   const bottomPadding = useScreenBottomPadding();
   const { title, markdown } = LEGAL_CONTENT[kind];
+  // 첫 조항 제목 앞까지가 머리 단락 — 그 아래에 구분선을 긋는다(시안 1:2436 · 1:2469).
+  const firstClauseIndex = markdown.indexOf("\n## ");
+  const preamble = markdown.slice(0, firstClauseIndex);
+  const clauses = markdown.slice(firstClauseIndex + 1);
 
   return (
     <View className="flex-1 bg-background-base">
@@ -23,7 +32,14 @@ export function LegalScreen({ kind }: LegalScreenProps) {
       <Header title={title} left={<HeaderBackButton />} />
       <ScrollView showsVerticalScrollIndicator={false}>
         <View className="px-5 pt-5" style={{ paddingBottom: bottomPadding }}>
-          <Markdown>{markdown}</Markdown>
+          <Markdown style={kind === "terms" ? TERMS_PREAMBLE_STYLE : undefined}>
+            {preamble}
+          </Markdown>
+          <View
+            testID="legal-preamble-divider"
+            className="my-3 h-px bg-border-divider"
+          />
+          <Markdown style={CLAUSE_STYLE}>{clauses}</Markdown>
         </View>
       </ScrollView>
     </View>
