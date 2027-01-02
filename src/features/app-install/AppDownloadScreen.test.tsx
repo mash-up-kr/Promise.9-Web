@@ -1,10 +1,15 @@
-import { APP_STORE_URL } from "@shared/app-install/appInstall.constants";
+import {
+  APP_STORE_URL,
+  PLAY_STORE_URL,
+} from "@shared/app-install/appInstall.constants";
 import { render, screen } from "@testing-library/react-native";
 
 import { AppDownloadScreen } from "./AppDownloadScreen";
 
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const ANDROID_UA =
+  "Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
 const MAC_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
@@ -44,6 +49,16 @@ describe("AppDownloadScreen", () => {
     expect(mockReplace).toHaveBeenCalledWith(APP_STORE_URL);
     expect(
       screen.getByRole("link", { name: "App Store에서 다운로드하기" }),
+    ).toBeOnTheScreen();
+  });
+
+  test("Android 면 Google Play 로 바로 보내고, 안내도 함께 그린다", async () => {
+    setBrowser(ANDROID_UA);
+    await render(<AppDownloadScreen />);
+
+    expect(mockReplace).toHaveBeenCalledWith(PLAY_STORE_URL);
+    expect(
+      screen.getByRole("link", { name: "Google Play에서 다운로드" }),
     ).toBeOnTheScreen();
   });
 

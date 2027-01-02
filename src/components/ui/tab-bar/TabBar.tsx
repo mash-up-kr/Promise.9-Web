@@ -1,4 +1,5 @@
 import { Icon } from "@promise9/ui/icon/Icon";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
@@ -14,6 +15,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSnackbarBottomInset } from "@/components/ui/snackbar/SnackbarProvider";
 import { ROUTES } from "@/constants/routes.constants";
 import {
   tutorialTargetRef,
@@ -27,7 +29,7 @@ import {
   type TabGlyphProps,
   TabHomeGlyph,
 } from "./TabBarGlyphs";
-import { getTabBarBottom } from "./useTabScreenBottomPadding";
+import { getTabBarBottom, TAB_BAR_HEIGHT } from "./useTabScreenBottomPadding";
 
 // Figma Tab Bar: 화면 하단 중앙 gray-700 솔리드 pill(h60·px16·gap12).
 export const tabBarStyles = tv({
@@ -76,6 +78,7 @@ export function TabBar({ state, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const activeRouteName = state.routes[state.index]?.name;
+  useSnackbarBottomInset(getTabBarBottom(insets.bottom) + TAB_BAR_HEIGHT);
 
   const handleTabPress = (name: string) => {
     const route = state.routes.find((r) => r.name === name);
@@ -94,15 +97,17 @@ export function TabBar({ state, navigation }: TabBarProps) {
 
   return (
     <View
-      pointerEvents="box-none"
       className="absolute inset-x-0 bottom-0 items-center"
-      style={{ paddingBottom: getTabBarBottom(insets.bottom) }}
+      style={[
+        pointerEventsStyles.boxNone,
+        { paddingBottom: getTabBarBottom(insets.bottom) },
+      ]}
     >
       <LinearGradient
         testID="tab-bar-dim"
-        pointerEvents="none"
         colors={DIM_COLORS}
         style={{
+          pointerEvents: "none",
           position: "absolute",
           left: 0,
           right: 0,

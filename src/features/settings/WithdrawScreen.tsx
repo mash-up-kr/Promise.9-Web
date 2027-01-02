@@ -45,15 +45,13 @@ export function WithdrawScreen({ isSignedIn }: WithdrawScreenProps) {
       {isSignedOut ? (
         <WithdrawGuide />
       ) : (
-        <View className="flex-1 items-center justify-center gap-16 px-5">
+        // 시안 1:2391: 설명과 그림 박스(200×200, 위쪽 31 은 투명 여백) 사이 16.
+        <View className="flex-1 items-center justify-center gap-4 px-5">
           <View className="items-center gap-1">
             <Text variant="heading-2" className="text-center text-text-strong">
               링띵동을 정말 떠나시나요?
             </Text>
-            <Text
-              variant="body-2-normal"
-              className="text-center text-text-alternative"
-            >
+            <Text variant="body-1" className="text-center text-text-neutral">
               지금까지 저장된 링크, 폴더 내역이 모두 사라져요.
             </Text>
           </View>

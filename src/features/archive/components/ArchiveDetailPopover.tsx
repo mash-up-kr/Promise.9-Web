@@ -1,7 +1,7 @@
 import { Icon } from "@promise9/ui/icon/Icon";
 import { Text } from "@promise9/ui/text/Text";
 import {
-  ArrowUpDown,
+  ArrowDownUp,
   Check,
   ChevronDown,
   ChevronUp,
@@ -78,15 +78,19 @@ export function ArchiveDetailPopover({
             }}
           />
           <PopoverMenuItem
-            icon={ArrowUpDown}
+            icon={ArrowDownUp}
             label="정렬"
             isHighlighted={isSortExpanded}
             trailing={
-              <Icon
-                iconNode={isSortExpanded ? ChevronUp : ChevronDown}
-                size={20}
-                className="text-icon-normal"
-              />
+              // 시안 1:1824 · 1:1838: 화살표 중심이 메뉴 우측 끝에서 약 23 — 행의 pr-6 보다 20 더 붙인다.
+              <View className="-mr-5">
+                <Icon
+                  iconNode={isSortExpanded ? ChevronUp : ChevronDown}
+                  size={20}
+                  strokeWidth={1.3}
+                  className="text-opacity-white-70"
+                />
+              </View>
             }
             onPress={() => setIsSortExpanded((expanded) => !expanded)}
           />
@@ -121,6 +125,8 @@ function SortItem({ label, isSelected, onPress }: SortItemProps) {
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: isSelected }}
+      // react-native-web 은 accessibilityState 를 aria 속성으로 내보내지 않는다.
+      aria-pressed={isSelected}
       onPress={onPress}
       className="h-[42px] w-full flex-row items-center gap-2.5 rounded-2xl pr-6 pl-3"
     >

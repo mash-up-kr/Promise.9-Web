@@ -31,7 +31,8 @@ export function useReduceMotion(): boolean | null {
     );
     return () => {
       clearTimeout(timeout);
-      subscription.remove();
+      // react-native-web 은 matchMedia 가 없으면 구독 객체를 돌려주지 않는다(jsdom).
+      subscription?.remove();
     };
   }, []);
 

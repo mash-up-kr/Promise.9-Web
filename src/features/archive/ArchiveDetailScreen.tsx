@@ -1,5 +1,6 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { Text } from "@promise9/ui/text/Text";
 import {
   linkQueries,
@@ -14,9 +15,15 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Check, Search } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ListRenderItemInfo } from "react-native";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -26,6 +33,7 @@ import {
 import { Header, useHeaderHeight } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { useHeaderAwareScrollHandler } from "@/components/ui/header/useHeaderAwareScrollHandler";
+import { Heading } from "@/components/ui/heading/Heading";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { LinkTile } from "@/components/ui/link-card/LinkTile";
 import {
@@ -33,8 +41,12 @@ import {
   LINK_GRID_ROW_GAP,
 } from "@/components/ui/link-card/link-grid.utils";
 import { useLinkGridLayout } from "@/components/ui/link-card/useLinkGridLayout";
-import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import {
+  useSnackbar,
+  useSnackbarBottomInset,
+} from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
+import { isWeb } from "@/constants/platform.constants";
 import {
   linkDetailHref,
   moveLinksHref,
@@ -53,6 +65,26 @@ import { LinkContextMenu } from "./components/LinkContextMenu";
 function resolveTitle(id: string | undefined, name?: string): string {
   if (name) return name;
   return SYSTEM_FOLDERS.find((folder) => folder.id === id)?.name ?? "";
+}
+
+// 선택 모드의 헤더 타이틀. 선택 모드가 아니면 null.
+function resolveSelectionTitle(
+  selectedIds: number[] | null,
+  isTrash: boolean,
+): string | null {
+  if (selectedIds === null) return null;
+  if (selectedIds.length > 0) return `${selectedIds.length}개 선택`;
+  // 고르기 전 타이틀은 그 모드가 무엇을 위한 것인지 알려준다(복구 / 선택).
+  return isTrash ? "복구하기" : "선택하기";
+}
+
+// 웹 알림 영역 — 문구보다 먼저 있어야 바뀐 문구를 읽으므로 선택 모드 전후로 같은 자리에 둔다.
+function LiveTitle({ children }: { children: string }) {
+  return (
+    <View testID="archive-detail-title" aria-live="polite" className="shrink">
+      <Heading numberOfLines={1}>{children}</Heading>
+    </View>
+  );
 }
 
 /** 사용자 폴더 상세에서만 "원래 폴더"가 있다 — 이동 시트가 그 폴더를 미리 골라둔다. */
@@ -93,6 +125,16 @@ export function ArchiveDetailScreen() {
   const [idsToDelete, setIdsToDelete] = useState<number[] | null>(null);
 
   const isSelecting = selectedIds !== null;
+  const selectionTitle = resolveSelectionTitle(selectedIds, isTrash);
+
+  // 앱은 직접 읽어 준다 — iOS 에는 live region 이 없고, TalkBack 은 글자만 바뀌면 읽지 않는다.
+  // iOS 에서 카드의 "선택됨" 안내를 끊지 않게 queue 로 뒤에 잇는다.
+  useEffect(() => {
+    if (isWeb || selectionTitle === null) return;
+    AccessibilityInfo.announceForAccessibilityWithOptions(selectionTitle, {
+      queue: true,
+    });
+  }, [selectionTitle]);
 
   const toggleSelection = (linkId: number) => {
     setSelectedIds((current) => {
@@ -165,17 +207,14 @@ export function ArchiveDetailScreen() {
     }
   };
 
+  const title = (
+    <LiveTitle>{selectionTitle ?? resolveTitle(id, name)}</LiveTitle>
+  );
+
   const header = isSelecting ? (
     <Header
       scrollScope="archive-detail"
-      title={
-        selectedIds.length === 0
-          ? // 고르기 전 타이틀은 그 모드가 무엇을 위한 것인지 알려준다(복구 / 선택).
-            isTrash
-            ? "복구하기"
-            : "선택하기"
-          : `${selectedIds.length}개 선택`
-      }
+      title={title}
       right={
         <IconButton
           iconNode={Check}
@@ -188,7 +227,7 @@ export function ArchiveDetailScreen() {
     <Header
       scrollScope="archive-detail"
       left={<HeaderBackButton />}
-      title={resolveTitle(id, name)}
+      title={title}
       right={
         <>
           {/* 최근 삭제 폴더에는 검색이 없다(시안 62:7542). */}
@@ -518,6 +557,9 @@ const SELECTION_BAR_GRADIENT = [
   "rgb(14, 14, 19)",
 ] as const;
 
+// ActionButton small 의 높이.
+const SELECTION_BUTTON_HEIGHT = 44;
+
 interface SelectionActionBarProps {
   /** 폴더마다 할 수 있는 동작이 달라 버튼은 호출부가 넣는다(기본: 이동·삭제 / 최근 삭제: 복구). */
   children: React.ReactNode;
@@ -525,18 +567,19 @@ interface SelectionActionBarProps {
 
 function SelectionActionBar({ children }: SelectionActionBarProps) {
   const insets = useSafeAreaInsets();
+  // 시안 1:1754: 버튼 아래 여백 28.
+  const paddingBottom = Math.max(insets.bottom, 28);
+  useSnackbarBottomInset(SELECTION_BUTTON_HEIGHT + paddingBottom);
 
   return (
     <View
-      pointerEvents="box-none"
-      style={{ paddingBottom: Math.max(insets.bottom, 20) }}
+      style={[pointerEventsStyles.boxNone, { paddingBottom }]}
       className="absolute right-0 bottom-0 left-0 items-center pt-11"
     >
       {/* expo-linear-gradient 는 NativeWind className 을 받지 않아(무시된다) 배경만 style 로 채운다. */}
       <LinearGradient
         colors={SELECTION_BAR_GRADIENT}
-        pointerEvents="none"
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, pointerEventsStyles.none]}
       />
       <View className="flex-row gap-2">{children}</View>
     </View>

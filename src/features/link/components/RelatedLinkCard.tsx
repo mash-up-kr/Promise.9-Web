@@ -1,4 +1,5 @@
 import { Text } from "@promise9/ui/text/Text";
+import { getDisplayTitle } from "@shared/link/link.utils";
 import type { RelatedLink } from "@shared/types/link.types";
 import { Image, type ImageLoadEventData } from "expo-image";
 import { useRouter } from "expo-router";
@@ -29,15 +30,19 @@ export function RelatedLinkCard({ link }: RelatedLinkCardProps) {
   const hasThumbnail =
     link.thumbnailUrl.length > 0 && link.thumbnailUrl !== failedUrl;
 
+  // 서버 연관 링크 응답(RelatedLinkDto)에는 출처가 없어 빈 제목은 도메인 대신 고정 문구가 된다.
+  const title = getDisplayTitle({ title: link.title, source: "" });
+  const hasTitle = link.title.trim().length > 0;
+
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${link.title} 링크 열기`}
+      accessibilityLabel={hasTitle ? `${title} 링크 열기` : `${title} 열기`}
       onPress={() => router.push(linkDetailHref(String(link.linkId)))}
       className="w-[120px] shrink-0 gap-2"
     >
       {hasThumbnail ? (
-        <View className="h-[150px] w-[120px] shrink-0 overflow-hidden rounded-[12px] bg-background-thumbnail">
+        <View className="h-[150px] w-[120px] shrink-0 overflow-hidden rounded-[16px] bg-background-thumbnail">
           {isLandscape && (
             <Image
               testID="related-thumb-blur"
@@ -72,11 +77,11 @@ export function RelatedLinkCard({ link }: RelatedLinkCardProps) {
       ) : (
         <ThumbnailFallback
           testID="related-thumb-placeholder"
-          className="h-[150px] w-[120px] shrink-0 rounded-[12px]"
+          className="h-[150px] w-[120px] shrink-0 rounded-[16px]"
         />
       )}
       <Text variant="body-4" numberOfLines={2} className="w-[120px]">
-        {link.title}
+        {title}
       </Text>
     </Pressable>
   );

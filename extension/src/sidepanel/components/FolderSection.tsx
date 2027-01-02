@@ -1,9 +1,12 @@
+import { Icon } from "@promise9/ui/icon/Icon";
 import {
   type FolderListResponse,
   folderQueries,
 } from "@shared/entities/folder/folder.queries";
+import { hexToFolderTone } from "@shared/folder/folder.constants";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import clsx from "clsx";
+import { Plus } from "lucide-react-native";
 
 import type React from "react";
 
@@ -44,7 +47,12 @@ export function FolderSection({
           <FolderChip
             key={folder.folderId}
             label={folder.folderName}
-            color={folder.color}
+            // 팔레트 밖 색(기본색 #000000 등)은 앱과 같이 회색 폴더로 그린다.
+            color={
+              hexToFolderTone(folder.color) === "gray"
+                ? undefined
+                : folder.color
+            }
             selected={selectedFolderId === folder.folderId}
             onClick={() => onSelect(folder.folderId)}
           />
@@ -74,22 +82,14 @@ export function FolderSectionFrame({
             type="button"
             onClick={onCreateFolder}
             aria-label="새 폴더 만들기"
-            className="flex size-6 items-center justify-center rounded-full text-icon-accent hover:bg-state-hover"
+            className="flex size-6 items-center justify-center rounded-full hover:bg-state-hover"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 20 20"
-              fill="none"
-              aria-hidden
-            >
-              <path
-                d="M10 4.5v11M4.5 10h11"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
+            <Icon
+              iconNode={Plus}
+              size={24}
+              strokeWidth={2}
+              className="text-icon-accent"
+            />
           </button>
         ) : null}
       </header>

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { Text, TextInput, type TextInputProps } from "react-native";
 
 import {
   Input,
@@ -116,6 +116,28 @@ describe("InputField 타입별 폰트 스펙", () => {
   });
 });
 
+describe("InputField 입력 컴포넌트", () => {
+  test("TextInputComponent 를 주면 기본 입력 대신 그 컴포넌트로 그리고 clear 버튼은 그대로 둔다", async () => {
+    const CustomInput = (props: TextInputProps) => (
+      <TextInput {...props} testID="custom-input" />
+    );
+    await render(
+      <Input variant="field">
+        <InputField
+          TextInputComponent={CustomInput}
+          value="https://toss.tech"
+          onChangeText={jest.fn()}
+        />
+      </Input>,
+    );
+    expect(screen.getByTestId("custom-input")).toHaveProp(
+      "value",
+      "https://toss.tech",
+    );
+    expect(screen.getByLabelText("입력 지우기")).toBeOnTheScreen();
+  });
+});
+
 describe("InputField clear 버튼", () => {
   test("값이 있으면 clear(X) 버튼이 나타난다", async () => {
     await render(
@@ -143,6 +165,26 @@ describe("InputField clear 버튼", () => {
     );
     fireEvent.press(screen.getByLabelText("입력 지우기"));
     expect(onChangeText).toHaveBeenCalledWith("");
+  });
+
+  // 왼쪽은 글자 칸과의 간격(8)까지만 — 더 넓히면 주소 끝을 누를 때 입력이 지워진다.
+  test("clear 버튼은 보이는 크기(16)는 두고 글자 칸을 덮지 않게 터치 타깃을 44 로 넓힌다", async () => {
+    await render(
+      <Input variant="field">
+        <InputField
+          placeholder="폴더"
+          value="디자인"
+          onChangeText={jest.fn()}
+        />
+      </Input>,
+    );
+    expect(screen.getByLabelText("입력 지우기").props.hitSlop).toEqual({
+      top: 14,
+      bottom: 14,
+      left: 8,
+      right: 20,
+    });
+    expect(inputStyles({ variant: "field" })).toContain("gap-2");
   });
 
   test("값이 비어 있으면 clear 버튼이 없다", async () => {

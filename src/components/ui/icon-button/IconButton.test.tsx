@@ -53,7 +53,7 @@ describe("IconButton", () => {
   });
 
   // 즐겨찾기 별처럼 on/off 를 채움으로 구분하는 토글 버튼에 필요하다.
-  test("iconFill 을 아이콘의 fill 로 전달한다", async () => {
+  test("iconFill 이 currentColor 면 아이콘 색(icon-strong)으로 채운다", async () => {
     await render(
       <IconButton
         iconNode={StubIcon}
@@ -61,7 +61,7 @@ describe("IconButton", () => {
         iconFill="currentColor"
       />,
     );
-    expect(stubProps?.fill).toBe("currentColor");
+    expect(stubProps?.fill).toBe("#fafafa");
   });
 
   test("iconFill 을 주지 않으면 채우지 않는다(기존 호출부 영향 없음)", async () => {
@@ -83,6 +83,16 @@ describe("IconButton", () => {
       const classes = iconButtonStyles({ active: true });
       expect(classes).toContain("bg-gray-600");
       expect(classes).not.toContain("bg-gray-700");
+    });
+
+    test("tone 이 dark 면 기본 배경이 gray-800 이고, active 면 똑같이 gray-600 으로 스왑한다", () => {
+      const resting = iconButtonStyles({ tone: "dark", active: false });
+      expect(resting).toContain("bg-gray-800");
+      expect(resting).not.toContain("bg-gray-700");
+
+      const active = iconButtonStyles({ tone: "dark", active: true });
+      expect(active).toContain("bg-gray-600");
+      expect(active).not.toContain("bg-gray-800");
     });
   });
 });

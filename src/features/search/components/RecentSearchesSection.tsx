@@ -31,9 +31,13 @@ export function RecentSearchesSection({
           </Text>
         </Pressable>
       </HStack>
-      {/* 시안 ChipList — 줄바꿈 없이 한 줄 가로 스크롤 */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <HStack className="gap-1.5">
+      {/* 시안 ChipList — 줄바꿈 없이 한 줄 가로 스크롤. 좌우 여백 20 을 두되 화면 끝까지 스크롤된다(12:4233). */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="-mx-5"
+      >
+        <HStack className="gap-1.5 px-5">
           {keywords.map((keyword) => (
             <SearchChip
               key={keyword}

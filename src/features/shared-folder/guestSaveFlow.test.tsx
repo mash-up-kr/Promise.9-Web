@@ -196,7 +196,7 @@ describe("비로그인 공유 폴더 저장 흐름", () => {
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1), {
       timeout: FLOW_TIMEOUT,
     });
-    login.unmount();
+    await login.unmount();
 
     mockParams = { token: "share-token" };
     const shared = await renderWithProviders(<SharedFolderScreen isSignedIn />);
@@ -212,7 +212,7 @@ describe("비로그인 공유 폴더 저장 흐름", () => {
       pathname: "/archive/[id]",
       params: { id: "123" },
     });
-    shared.unmount();
+    await shared.unmount();
 
     await renderWithProviders(<SharedFolderScreen isSignedIn />);
     await screen.findByText("피그마 파일 PSD로 변환하는 방법", undefined, {

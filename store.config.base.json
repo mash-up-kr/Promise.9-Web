@@ -1,7 +1,7 @@
 {
   "configVersion": 0,
   "apple": {
-    "version": "1.4.1",
+    "version": "1.5.0",
     "copyright": "2026 Promise.9",
     "categories": ["PRODUCTIVITY", "UTILITIES"],
     "release": {
@@ -65,7 +65,7 @@
           "모아보기",
           "세이브"
         ],
-        "releaseNotes": "• 공유받은 폴더를 내 보관함에 저장할 수 있어요.\n• 공유 폴더 링크를 누르면 앱에서 바로 열려요.\n• 처음 가입하면 링크 저장부터 다시 보기까지 차례로 안내해 드려요.\n• 폴더가 30개일 때 새 폴더를 만들면 안내해 드려요.\n• 폴더를 저장한 뒤 뒤로 가면 공유 폴더로 돌아가던 문제를 수정했어요.",
+        "releaseNotes": "• 링크를 저장할 때는 물론 저장한 뒤에도 제목을 직접 바꿀 수 있어요.\n• 복사한 글을 붙여넣으면 그 안에서 링크를 찾아 드려요.\n• AI 요약을 펼치지 않아도 한 번에 모두 볼 수 있어요.\n• 시작 화면의 캐릭터를 새로 바꾸고, 화면 곳곳의 디자인을 다듬었어요.\n• 선택한 링크와 폴더를 스크린 리더가 정확히 읽어 드려요.\n• 링크 상세를 바로 닫으면 메모가 저장되지 않던 문제를 수정했어요.",
         "supportUrl": "https://link-ding-dong.com/support",
         "privacyPolicyUrl": "https://link-ding-dong.com/settings/privacy",
         "screenshots": {

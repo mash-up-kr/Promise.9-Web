@@ -1,3 +1,10 @@
+import {
+  getMobileOS,
+  getStoreUrl,
+  type MobileOS,
+} from "@shared/app-install/appInstall.utils";
+import { APP_SCHEME_URL } from "@/constants/sharedFolderRoutes.constants";
+
 export type InAppBrowser = "kakaotalk" | "instagram";
 
 export function getInAppBrowser(userAgent: string): InAppBrowser | null {
@@ -11,8 +18,29 @@ export function isGoogleBlockedInAppBrowser(userAgent: string) {
   return getInAppBrowser(userAgent) !== null;
 }
 
-/** 안드로이드 인앱 브라우저에서 같은 주소를 크롬으로 연다. */
-export function chromeIntentUrl(url: string) {
-  const { protocol, host, pathname, search } = new URL(url);
-  return `intent://${host}${pathname}${search}#Intent;scheme=${protocol.slice(0, -1)};package=com.android.chrome;end`;
+export interface MobileInAppBrowser {
+  inApp: InAppBrowser;
+  os: MobileOS;
+}
+
+/** 로그인 대신 앱 열기 화면을 띄울 인앱. OS 를 모르면(카카오톡 PC 등) 데스크톱으로 보고 null. */
+export function getMobileInAppBrowser(
+  userAgent: string,
+): MobileInAppBrowser | null {
+  const inApp = getInAppBrowser(userAgent);
+  const os = getMobileOS(userAgent);
+  return inApp && os ? { inApp, os } : null;
+}
+
+const ANDROID_PACKAGE = "com.mashup.promise9";
+
+/** 앱 스킴 주소를 안드로이드 intent 주소로 바꾼다. 앱이 없으면 Google Play 로 간다(게시 중일 때만). */
+export function appIntentUrl(appUrl: string) {
+  const path = appUrl.slice(APP_SCHEME_URL.length);
+  const scheme = APP_SCHEME_URL.slice(0, -"://".length);
+  const storeUrl = getStoreUrl("android");
+  const fallback = storeUrl
+    ? `S.browser_fallback_url=${encodeURIComponent(storeUrl)};`
+    : "";
+  return `intent://${path}#Intent;scheme=${scheme};package=${ANDROID_PACKAGE};${fallback}end`;
 }

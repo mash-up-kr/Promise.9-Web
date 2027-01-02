@@ -11,8 +11,20 @@ jest.mock("expo-router", () => {
 });
 
 jest.mock("@/features/link/CreateLinkSheet", () => {
+  const { useState } = require("react");
   const { Text } = require("react-native");
-  return { CreateLinkSheet: () => <Text>create-link-sheet</Text> };
+  return {
+    // 실제 시트처럼 공유 주소를 처음 열릴 때만 읽는다.
+    CreateLinkSheet: () => {
+      const [share] = useState(() => mockParams().share);
+      return (
+        <>
+          <Text>create-link-sheet</Text>
+          <Text>{`share:${share}`}</Text>
+        </>
+      );
+    },
+  };
 });
 
 import { render, screen } from "@testing-library/react-native";
@@ -66,5 +78,23 @@ describe("create-link 라우트 — 인증 가드", () => {
     await renderRoute("authenticated");
     expect(screen.getByText("create-link-sheet")).toBeOnTheScreen();
     expect(screen.queryByText(/^redirect:/)).not.toBeOnTheScreen();
+  });
+});
+
+describe("create-link 라우트 — 시트를 연 채 새로 공유", () => {
+  test("다른 주소가 들어오면 그 주소로 시트를 새로 연다", async () => {
+    mockParams.mockReturnValue({ share: "6161" });
+    const { rerender } = await renderRoute("authenticated");
+    expect(screen.getByText("share:6161")).toBeOnTheScreen();
+
+    mockParams.mockReturnValue({ share: "6262" });
+    await rerender(
+      <AuthGateProvider status="authenticated">
+        <CreateLinkRoute />
+      </AuthGateProvider>,
+    );
+
+    expect(screen.getByText("share:6262")).toBeOnTheScreen();
+    expect(screen.queryByText("share:6161")).not.toBeOnTheScreen();
   });
 });

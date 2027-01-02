@@ -49,7 +49,7 @@ export function HomeSkeleton() {
           </VStack>
         </SkeletonSection>
 
-        <SkeletonSection>
+        <SkeletonSection titleClassName="w-[120px]">
           <VStack className="gap-2 px-5">
             {Array.from({ length: LIST_ROW_COUNT }).map((_, index) => (
               <ListRowBlock key={index} />
@@ -74,38 +74,53 @@ export function HomeSkeleton() {
   );
 }
 
+interface SkeletonSectionProps extends PropsWithChildren {
+  titleClassName?: string;
+}
+
 /** 섹션 타이틀 자리 + 본문 */
-function SkeletonSection({ children }: PropsWithChildren) {
+function SkeletonSection({
+  titleClassName = "w-[180px]",
+  children,
+}: SkeletonSectionProps) {
   return (
     <VStack testID="home-skeleton-section" className="gap-4">
-      <Skeleton className="ml-5 h-7 w-28" />
+      <Skeleton className={`ml-5 h-7 ${titleClassName}`} />
       {children}
     </VStack>
   );
 }
 
-/** Content Card 자리 — 썸네일 160×200 + 제목 2줄 */
+/** Content Card 자리 — 썸네일 160×200 + 글 3줄 */
 function CardBlock() {
   return (
     <VStack className="w-40 gap-2">
       <Skeleton className="h-[200px] w-40 rounded-[20px]" />
-      <VStack className="gap-1">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-4 w-24" />
+      <VStack className="gap-1.5">
+        <Skeleton className="h-3.5 w-12" />
+        <Skeleton className="h-3.5 w-[140px]" />
+        <Skeleton className="h-3.5 w-[100px]" />
       </VStack>
     </VStack>
   );
 }
 
-/** List Card 자리 — 썸네일 96 + 제목 2줄 */
+/**
+ * List Card 자리 — 썸네일 96 + 제목 2줄.
+ * 실제 LinkListItem 처럼 아래 구분선 자리(gap-2 + 1px)를 비워 둬, 줄 간격 113 이 같아
+ * 로딩이 끝날 때 아래 섹션이 밀리지 않는다.
+ */
 function ListRowBlock() {
   return (
-    <HStack className="items-center gap-3">
-      <Skeleton className="size-24 rounded-2xl" />
-      <VStack className="gap-2">
-        <Skeleton className="h-4 w-48" />
-        <Skeleton className="h-4 w-32" />
-      </VStack>
-    </HStack>
+    <VStack className="gap-2">
+      <HStack className="items-center gap-3">
+        <Skeleton className="size-24 rounded-2xl" />
+        <VStack className="gap-2">
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="h-4 w-32" />
+        </VStack>
+      </HStack>
+      <View className="h-px" />
+    </VStack>
   );
 }

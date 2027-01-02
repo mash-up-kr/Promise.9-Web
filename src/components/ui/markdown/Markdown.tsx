@@ -4,7 +4,7 @@ import RNMarkdown from "react-native-markdown-display";
 // hex·폰트명은 src/global.css 토큰/_layout 폰트 등록명과 일치(Logo/FolderIcon 선례로 raw 값 허용).
 // 수치는 Figma setting/terms·privacy(node 1:2442·1:2475) 실측: 본문 13/18 alternative(Regular),
 // 조항 제목 18/26 normal(SemiBold, 자간 -0.18).
-const COLOR_TEXT_NORMAL = "#e9e9eb"; // --color-text-normal (조항 제목)
+export const COLOR_TEXT_NORMAL = "#e9e9eb"; // --color-text-normal (조항 제목)
 const COLOR_TEXT_ALTERNATIVE = "#8a8a93"; // --color-text-alternative (본문)
 const COLOR_DIVIDER = "#2f2f33"; // --color-border-divider (gray-700)
 
@@ -42,10 +42,22 @@ const markdownStyles = {
   },
 };
 
+type MarkdownStyleKey = keyof typeof markdownStyles;
+
 export interface MarkdownProps {
   children: string;
+  /** 규칙별로 기본 스타일 위에 덮어쓴다(예: 약관 조항 간격). */
+  style?: Partial<Record<MarkdownStyleKey, object>>;
 }
 
-export function Markdown({ children }: MarkdownProps) {
-  return <RNMarkdown style={markdownStyles}>{children}</RNMarkdown>;
+export function Markdown({ children, style }: MarkdownProps) {
+  const merged = style
+    ? Object.fromEntries(
+        Object.entries(markdownStyles).map(([key, base]) => [
+          key,
+          { ...base, ...style[key as MarkdownStyleKey] },
+        ]),
+      )
+    : markdownStyles;
+  return <RNMarkdown style={merged}>{children}</RNMarkdown>;
 }

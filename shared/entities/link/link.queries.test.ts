@@ -338,6 +338,25 @@ describe("toLinkDetail", () => {
     expect(parsed.reminderAt).toBeNull();
   });
 
+  it("서버 customTitle 을 그대로 싣고, 없으면 null 로 폴백한다", () => {
+    const withCustomTitle = toLinkDetail(
+      linkDetailResponseSchema.parse({
+        ...detailResponse,
+        customTitle: "고친 제목",
+      }),
+    );
+    expect(withCustomTitle.customTitle).toBe("고친 제목");
+
+    const { customTitle: _omit, ...withoutCustomTitle } = {
+      ...detailResponse,
+      customTitle: null,
+    };
+    expect(
+      toLinkDetail(linkDetailResponseSchema.parse(withoutCustomTitle))
+        .customTitle,
+    ).toBeNull();
+  });
+
   // 서버 문서(docs/api/link.md) 의 실제 예시 hex — 팔레트 밖이면 gray 로 떨어져야 하므로 회귀 방지.
   it("서버 문서 예시 hex(#d5d76a)를 yellow-green 으로 매핑한다", () => {
     const d = toLinkDetail(

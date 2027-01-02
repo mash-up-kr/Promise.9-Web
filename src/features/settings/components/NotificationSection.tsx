@@ -1,4 +1,5 @@
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
+import { BellOffIcon } from "@promise9/ui/icon/BellOffIcon";
 import { InlineNotice } from "@promise9/ui/inline-notice/InlineNotice";
 import { ListGroup } from "@promise9/ui/list-group/ListGroup";
 import { ListRow } from "@promise9/ui/list-row/ListRow";
@@ -17,7 +18,6 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { BellOff } from "lucide-react-native";
 import {
   type PropsWithChildren,
   type ReactNode,
@@ -154,7 +154,7 @@ function AppNotificationSettings() {
     <>
       {permission === "denied" && settings.push && (
         <InlineNotice
-          icon={BellOff}
+          icon={<BellOffIcon />}
           message="기기 알림이 꺼져 있어 앱 푸시를 받을 수 없어요."
           action={{ label: "설정 열기", onPress: openSettingsForGrant }}
         />

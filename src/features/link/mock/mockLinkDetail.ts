@@ -35,6 +35,7 @@ export const mockRelatedLinks: RelatedLink[] = [
 export const mockLinkDetail: LinkDetail = {
   linkId: 1,
   title: "신입 디자이너가 알아야 할 실험 설계 팁",
+  customTitle: null,
   url: "https://toss.tech/article/experiment-design-tips",
   thumbnailUrl: "https://picsum.photos/seed/link-detail-mock/335/235",
   source: "toss.tech",

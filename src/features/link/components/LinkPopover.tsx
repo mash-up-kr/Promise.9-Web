@@ -1,4 +1,10 @@
-import { Ellipsis, FolderInput, Share, Trash2 } from "lucide-react-native";
+import {
+  Ellipsis,
+  FolderInput,
+  Pencil,
+  Share,
+  Trash2,
+} from "lucide-react-native";
 import { useRef } from "react";
 import { View } from "react-native";
 
@@ -6,17 +12,23 @@ import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { Popover } from "@/components/ui/popover/Popover";
 import { PopoverMenuItem } from "@/components/ui/popover/PopoverMenuItem";
 
-// ArchiveMoreMenu 와 동일한 우측 앵커. 폭은 Figma more-menu 기준(대조 조정 가능).
-const MENU_WIDTH = 200;
-const MENU_ANCHOR = { right: 12 } as const;
+// Figma 946:15700: 폭 170, 오른쪽 끝이 더보기 버튼과 맞는다(화면 여백 20).
+const MENU_WIDTH = 170;
+const MENU_ANCHOR = { right: 20 } as const;
 
 export interface LinkPopoverProps {
+  onEditTitle: () => void;
   onMove: () => void;
   onShare: () => void;
   onDelete: () => void;
 }
 
-export function LinkPopover({ onMove, onShare, onDelete }: LinkPopoverProps) {
+export function LinkPopover({
+  onEditTitle,
+  onMove,
+  onShare,
+  onDelete,
+}: LinkPopoverProps) {
   // 이동 시트·삭제 다이얼로그는 또 다른 Modal 이라 팝오버가 닫히는 도중 띄우면 iOS 에서 안 뜬다.
   // 고른 동작을 담아뒀다가 팝오버가 완전히 닫힌 뒤 실행한다(LinkContextMenu 와 동일).
   const pendingRef = useRef<(() => void) | null>(null);
@@ -47,6 +59,11 @@ export function LinkPopover({ onMove, onShare, onDelete }: LinkPopoverProps) {
     >
       {(close) => (
         <View className="flex-col">
+          <PopoverMenuItem
+            icon={Pencil}
+            label="제목 수정"
+            onPress={() => selectAction(close, onEditTitle)}
+          />
           <PopoverMenuItem
             icon={FolderInput}
             label="폴더 이동"

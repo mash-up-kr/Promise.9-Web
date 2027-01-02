@@ -1,5 +1,6 @@
 import {
   findLinkInText,
+  getDisplayTitle,
   isOpenableLinkUrl,
   isWebUrl,
   type LinkUrlRejectReason,
@@ -543,5 +544,29 @@ describe("isOpenableLinkUrl", () => {
     ]) {
       expect(isOpenableLinkUrl(url)).toBe(false);
     }
+  });
+});
+
+describe("getDisplayTitle", () => {
+  test("제목이 있으면 제목을 그대로 보여준다", () => {
+    expect(getDisplayTitle({ title: "글 제목", source: "toss.tech" })).toBe(
+      "글 제목",
+    );
+  });
+
+  test("제목이 비거나 공백뿐이면 출처 도메인을 보여준다", () => {
+    expect(getDisplayTitle({ title: "", source: "toss.tech" })).toBe(
+      "toss.tech",
+    );
+    expect(getDisplayTitle({ title: "  ", source: "toss.tech" })).toBe(
+      "toss.tech",
+    );
+  });
+
+  test("출처에 점이 없으면 '제목 없는 링크'를 보여준다", () => {
+    expect(getDisplayTitle({ title: "", source: "place" })).toBe(
+      "제목 없는 링크",
+    );
+    expect(getDisplayTitle({ title: "", source: "" })).toBe("제목 없는 링크");
   });
 });

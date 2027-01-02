@@ -379,22 +379,6 @@ function ArchiveFolders({
     [data.myFolders, orderedIds],
   );
 
-  const headerHeight = useHeaderHeight();
-  // 드래그 중에는 바깥 ScrollView 스크롤을 끄고, 자동 스크롤(scrollTo)만 동작시킨다.
-  const [isDragging, setIsDragging] = useState(false);
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const scrollOffset = useScrollOffset(scrollRef);
-  const scrollContentHeight = useSharedValue(0);
-
-  // 드래그 제스처가 매 렌더마다 재생성되지 않도록 안정된 참조로 유지한다
-  // (SortableFolderItem 의 gesture useMemo 가 이 콜백에 의존한다).
-  const handleReorder = useCallback(
-    (next: ArchiveFolder[]) => {
-      onReorder(next.map((folder) => folder.id));
-    },
-    [onReorder],
-  );
-
   // 편집 모드에선 기본 폴더를 읽기 전용(탭 비활성)으로 헤더에 재사용한다.
   const basicSection = (
     <BasicFolderSection
@@ -405,37 +389,14 @@ function ArchiveFolders({
 
   if (isReordering) {
     return (
-      <Animated.ScrollView
-        ref={scrollRef}
-        scrollEnabled={!isDragging}
-        showsVerticalScrollIndicator={false}
-        onContentSizeChange={(_width, height) => {
-          scrollContentHeight.value = height;
-        }}
+      <ReorderableFolders
+        folders={myFolders}
+        onReorder={onReorder}
+        bottomPadding={bottomPadding}
+        onAddFolder={onAddFolder}
       >
-        <View
-          className="gap-12"
-          style={{
-            paddingTop: headerHeight + CONTENT_TOP_PADDING,
-            paddingBottom: bottomPadding,
-          }}
-        >
-          {basicSection}
-          <ListSection
-            title="내 폴더"
-            action={{ label: "폴더 추가", onPress: onAddFolder }}
-          >
-            <SortableFolderList
-              folders={myFolders}
-              onReorder={handleReorder}
-              scrollRef={scrollRef}
-              scrollOffset={scrollOffset}
-              scrollContentHeight={scrollContentHeight}
-              onDraggingChange={setIsDragging}
-            />
-          </ListSection>
-        </View>
-      </Animated.ScrollView>
+        {basicSection}
+      </ReorderableFolders>
     );
   }
 
@@ -469,6 +430,76 @@ function ArchiveFolders({
         )}
       </ListSection>
     </ArchiveScrollContent>
+  );
+}
+
+interface ReorderableFoldersProps {
+  folders: ArchiveFolder[];
+  onReorder: (orderedIds: string[]) => void;
+  bottomPadding: number;
+  onAddFolder: () => void;
+  children: ReactNode;
+}
+
+/**
+ * 정렬 편집 모드 본문. 스크롤 위치를 재는 훅이 ScrollView 와 함께 생기고 사라져야 한다 —
+ * 일반 모드까지 살아 있으면 다음 편집이 이전 스크롤 값에서 시작한다.
+ */
+function ReorderableFolders({
+  folders,
+  onReorder,
+  bottomPadding,
+  onAddFolder,
+  children,
+}: ReorderableFoldersProps) {
+  const headerHeight = useHeaderHeight();
+  // 드래그 중에는 바깥 ScrollView 스크롤을 끄고, 자동 스크롤(scrollTo)만 동작시킨다.
+  const [isDragging, setIsDragging] = useState(false);
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const scrollOffset = useScrollOffset(scrollRef);
+  const scrollContentHeight = useSharedValue(0);
+
+  // 드래그 제스처가 매 렌더마다 재생성되지 않도록 안정된 참조로 유지한다
+  // (SortableFolderItem 의 gesture useMemo 가 이 콜백에 의존한다).
+  const handleReorder = useCallback(
+    (next: ArchiveFolder[]) => {
+      onReorder(next.map((folder) => folder.id));
+    },
+    [onReorder],
+  );
+
+  return (
+    <Animated.ScrollView
+      ref={scrollRef}
+      scrollEnabled={!isDragging}
+      showsVerticalScrollIndicator={false}
+      onContentSizeChange={(_width, height) => {
+        scrollContentHeight.value = height;
+      }}
+    >
+      <View
+        className="gap-12"
+        style={{
+          paddingTop: headerHeight + CONTENT_TOP_PADDING,
+          paddingBottom: bottomPadding,
+        }}
+      >
+        {children}
+        <ListSection
+          title="내 폴더"
+          action={{ label: "폴더 추가", onPress: onAddFolder }}
+        >
+          <SortableFolderList
+            folders={folders}
+            onReorder={handleReorder}
+            scrollRef={scrollRef}
+            scrollOffset={scrollOffset}
+            scrollContentHeight={scrollContentHeight}
+            onDraggingChange={setIsDragging}
+          />
+        </ListSection>
+      </View>
+    </Animated.ScrollView>
   );
 }
 

@@ -74,3 +74,11 @@ test("언마운트하면 설정 구독을 해제한다", async () => {
   await unmount();
   expect(remove).toHaveBeenCalled();
 });
+
+// react-native-web 은 matchMedia 가 없는 환경(jsdom)에서 구독 객체 없이 undefined 를 돌려준다.
+test("구독 객체가 없어도 언마운트가 깨지지 않는다", async () => {
+  addEventListener.mockReturnValueOnce(undefined);
+  const { unmount } = await renderHook(() => useReduceMotion());
+
+  await expect(unmount()).resolves.not.toThrow();
+});

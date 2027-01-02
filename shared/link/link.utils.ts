@@ -1,3 +1,4 @@
+import type { Link } from "@shared/types/link.types";
 import { z } from "zod";
 
 export type LinkUrlRejectReason =
@@ -210,6 +211,20 @@ export function normalizeLinkUrl(input: string): LinkUrlResult {
 /** 서버가 원문(미리보기)을 가져올 수 있는 http(s) 주소인지. */
 export function isWebUrl(url: string): boolean {
   return /^https?:\/\//i.test(url.trim());
+}
+
+// 서버가 제목을 아직 만들지 못한 링크(processingStatus PENDING·실패)는 title 이 빈 문자열로 온다 —
+// 빈칸 대신 출처 도메인을 보여준다(저장 시트 프리뷰의 title ?? domain 과 같은 정책).
+// 앱 전용 링크는 출처가 비거나(mailto:·tel:) 스킴 뒤 첫 조각("place")이라 점 없는 출처는 고정 문구로 채운다.
+const UNTITLED_LINK_TITLE = "제목 없는 링크";
+
+/** 화면에 보여줄 링크 제목. 제목이 비면 출처 도메인, 도메인도 없으면 '제목 없는 링크'. */
+export function getDisplayTitle({
+  title,
+  source,
+}: Pick<Link, "title" | "source">): string {
+  if (title.trim().length > 0) return title;
+  return source.includes(".") ? source : UNTITLED_LINK_TITLE;
 }
 
 /**

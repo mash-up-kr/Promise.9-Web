@@ -7,6 +7,17 @@ import {
 
 import { LinkThumbnail } from "./LinkThumbnail";
 
+// 어떤 글리프를 그리는지 보려고 해당 아이콘만 testID 스텁으로 바꾼다.
+jest.mock("lucide-react-native", () => {
+  const { createElement } = require("react");
+  const { View } = require("react-native");
+  return {
+    ...jest.requireActual("lucide-react-native"),
+    ArrowUpRight: (props: object) =>
+      createElement(View, { ...props, testID: "icon-arrow-up-right" }),
+  };
+});
+
 const THUMB = "https://picsum.photos/seed/x/335/235";
 const THUMBS = [
   "https://picsum.photos/seed/a/335/235",
@@ -50,6 +61,24 @@ describe("LinkThumbnail", () => {
     );
     await userEvent.setup().press(screen.getByLabelText("링크 열기"));
     expect(onOpenOriginal).toHaveBeenCalledTimes(1);
+  });
+
+  // Figma Open Link Button 의 아이콘은 상자 없는 ↗ 화살표다(#236).
+  test("원문 이동 버튼은 ↗ 화살표 아이콘을 쓴다", async () => {
+    await render(
+      <LinkThumbnail imageUrls={[THUMB]} onOpenOriginal={onOpenOriginal} />,
+    );
+    expect(screen.getByTestId("icon-arrow-up-right")).toBeOnTheScreen();
+  });
+
+  // 시안 3-1 Open Link Button: 원형 아이콘 버튼 대신 '링크 열기 ↗' 텍스트 버튼(#246).
+  test("원문 이동 버튼은 '링크 열기' 글자를 보여준다", async () => {
+    await render(
+      <LinkThumbnail imageUrls={[THUMB]} onOpenOriginal={onOpenOriginal} />,
+    );
+    expect(screen.getByRole("button", { name: "링크 열기" })).toHaveTextContent(
+      "링크 열기",
+    );
   });
 
   test("가로형 이미지는 blur-fill 배경을 렌더하지 않는다", async () => {

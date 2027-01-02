@@ -1,16 +1,21 @@
 import { type Href, useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 
-import { IconButton } from "@/components/ui/icon-button/IconButton";
+import {
+  IconButton,
+  type IconButtonProps,
+} from "@/components/ui/icon-button/IconButton";
 import { ROUTES } from "@/constants/routes.constants";
 
 interface HeaderBackButtonProps {
   /** 돌아갈 히스토리가 없을 때 갈 곳. 기본은 홈. */
   fallbackHref?: Href;
+  tone?: IconButtonProps["tone"];
 }
 
 export function HeaderBackButton({
   fallbackHref = ROUTES.HOME,
+  tone,
 }: HeaderBackButtonProps) {
   const router = useRouter();
 
@@ -27,6 +32,7 @@ export function HeaderBackButton({
     <IconButton
       iconNode={ChevronLeft}
       accessibilityLabel="뒤로 가기"
+      tone={tone}
       onPress={handlePress}
     />
   );

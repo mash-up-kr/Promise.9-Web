@@ -1,9 +1,8 @@
 import { AlertCircleIcon } from "@promise9/ui/icon/AlertCircleIcon";
+import { BellOffIcon } from "@promise9/ui/icon/BellOffIcon";
 import { CheckCircleIcon } from "@promise9/ui/icon/CheckCircleIcon";
 import { FrownIcon } from "@promise9/ui/icon/FrownIcon";
-import { Icon } from "@promise9/ui/icon/Icon";
 import { WifiOffIcon } from "@promise9/ui/icon/WifiOffIcon";
-import { BellOff } from "lucide-react-native";
 
 import type { SnackbarOptions } from "./SnackbarProvider";
 
@@ -39,7 +38,7 @@ export const snackbarPresets = {
     onOpenSettings: () => void,
   ): SnackbarOptions => ({
     message,
-    icon: <Icon iconNode={BellOff} size={20} className="text-icon-normal" />,
+    icon: <BellOffIcon />,
     action: { label: "설정", onPress: onOpenSettings },
   }),
 };
