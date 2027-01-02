@@ -93,9 +93,9 @@ pnpm web                     # http://localhost:8090
 
 | 플랫폼 | 명령 | 준비 사항 |
 | --- | --- | --- |
-| iOS | `pnpm ios` | Xcode 서명 설정 ([iOS 로컬 실행](docs/ios-local-setup.md)) |
-| Android | `pnpm android` | Android Studio와 에뮬레이터 |
-| 크롬 확장 프로그램 | `pnpm --filter promise9-extension dev` | `extension/.env.local` 설정 ([확장 프로그램 안내](extension/README.md)) |
+| iOS | `pnpm ios` | [Xcode 서명 설정](docs/ios-local-setup.md) |
+| Android | `pnpm android` | Android Studio, 에뮬레이터 |
+| 크롬 확장 프로그램 | `pnpm --filter promise9-extension dev` | [환경 변수 설정](extension/README.md) |
 
 네이티브 모듈을 사용하므로 Expo Go에서는 실행할 수 없습니다.
 
