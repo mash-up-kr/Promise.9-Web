@@ -12,17 +12,23 @@ import { tv } from "@/lib/tv";
 export const iconButtonStyles = tv({
   base: "size-10 items-center justify-center rounded-full",
   variants: {
+    // 기본 배경 — dark 는 검색창(gray-800) 옆에 놓이는 검색 헤더용.
+    tone: {
+      default: "bg-gray-700",
+      dark: "bg-gray-800",
+    },
     active: {
       true: "bg-gray-600",
-      false: "bg-gray-700",
     },
   },
+  defaultVariants: { tone: "default" },
 });
 
 export interface IconButtonProps extends Omit<PressableProps, "children"> {
   iconNode: IconComponent;
   accessibilityLabel: string;
   className?: string;
+  tone?: "default" | "dark";
   /** 아이콘 내부 채움. 즐겨찾기 별처럼 on/off 를 채움으로 구분할 때만 쓴다(기본: 채우지 않음). */
   iconFill?: string;
 }
@@ -30,6 +36,7 @@ export interface IconButtonProps extends Omit<PressableProps, "children"> {
 export function IconButton({
   iconNode,
   className,
+  tone,
   iconFill = "none",
   onPressIn,
   onPressOut,
@@ -65,6 +72,7 @@ export function IconButton({
       <Animated.View
         style={pressedScaleStyle}
         className={iconButtonStyles({
+          tone,
           active: isPressed || isHovered,
           class: className,
         })}
