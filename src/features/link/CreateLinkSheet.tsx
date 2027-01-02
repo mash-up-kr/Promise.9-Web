@@ -11,6 +11,11 @@ import {
   linkQueries,
   useCreateLinkMutation,
 } from "@shared/entities/link/link.queries";
+import {
+  LINK_URL_ERROR_MESSAGES,
+  PASTE_LINK_NOT_FOUND_MESSAGE,
+} from "@shared/link/link.constants";
+import { findLinkInText, normalizeLinkUrl } from "@shared/link/link.utils";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -260,6 +265,7 @@ export function CreateLinkSheet() {
           control={control}
           setValue={setValue}
           initialUrl={initialUrl}
+          showSnackbar={showInSheet}
         />
         <AsyncBoundary pending={null} fallback={null}>
           <Controller
@@ -364,6 +370,7 @@ interface UrlPreviewFieldProps {
   control: Control<CreateLinkForm>;
   setValue: UseFormSetValue<CreateLinkForm>;
   initialUrl: string;
+  showSnackbar: (options: SnackbarOptions) => void;
 }
 
 // 시안 통합 카드: previewUrl 이 있으면 LinkPreviewCard(셸 없이) + URL 입력을 하나의 라운드
@@ -372,6 +379,7 @@ function UrlPreviewField({
   control,
   setValue,
   initialUrl,
+  showSnackbar,
 }: UrlPreviewFieldProps) {
   // 클립보드를 자동으로 읽으면 iOS 가 시트를 열 때마다 붙여넣기 권한 팝업을 띄운다.
   // 존재 확인(hasStringAsync)은 팝업이 없으므로 버튼 노출만 결정하고, 실제 읽기는
@@ -412,10 +420,23 @@ function UrlPreviewField({
   const handlePasteUrl = () => {
     Clipboard.getStringAsync()
       .then((text) => {
-        if (text && linkUrlSchema.safeParse(text).success) {
-          setValue("url", text, { shouldValidate: true });
-          commitPreview(text);
+        if (!text.trim()) return;
+        // 링크만 복사했으면 지금처럼 그대로 넣고, 글이 섞였으면 첫 링크만 넣는다.
+        const link = normalizeLinkUrl(text).ok
+          ? { ok: true as const, url: text }
+          : findLinkInText(text);
+        if (!link.ok) {
+          showSnackbar(
+            snackbarPresets.failed(
+              link.reason === "not-found"
+                ? PASTE_LINK_NOT_FOUND_MESSAGE
+                : LINK_URL_ERROR_MESSAGES[link.reason],
+            ),
+          );
+          return;
         }
+        setValue("url", link.url, { shouldValidate: true });
+        commitPreview(link.url);
       })
       // 에러 처리 정책 미확정 — 붙여넣기는 부가 기능이라 실패 시 로깅만 하고 넘어간다.
       .catch(console.error);

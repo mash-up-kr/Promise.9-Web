@@ -240,7 +240,26 @@ describe("getProcessingRefetchInterval", () => {
         ]),
         now,
       ),
-    ).toBe(LINK_PROCESSING.pollIntervalMs);
+    ).toBe(10_000);
+  });
+
+  // 여러 링크가 처리 중이면 가장 촘촘히 봐야 하는 링크에 맞춘다.
+  it("처리 중인 링크가 여럿이면 가장 짧은 간격을 돌려준다", () => {
+    expect(
+      getProcessingRefetchInterval(
+        linkListResponse([
+          listItem(1, null, null, justSaved, "PENDING"),
+          listItem(
+            2,
+            null,
+            null,
+            new Date(now - 5_000).toISOString(),
+            "PENDING",
+          ),
+        ]),
+        now,
+      ),
+    ).toBe(3_000);
   });
 
   it("제목이 비어 있어도 처리가 끝났으면(FAILED·SUCCESS) 폴링하지 않는다", () => {

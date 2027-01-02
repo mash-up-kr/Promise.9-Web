@@ -17,6 +17,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   type NativeStackNavigationProp,
   Stack,
+  useFocusEffect,
   useLocalSearchParams,
   useNavigation,
   usePathname,
@@ -27,7 +28,7 @@ import {
   usePreventRemove,
 } from "expo-router/react-navigation";
 import { Star } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Controller,
   type ControllerRenderProps,
@@ -74,7 +75,7 @@ import { TitleEditHelpBubble } from "./components/TitleEditHelpBubble";
 import { useLinkTitleEdit } from "./hooks/useLinkTitleEdit";
 import { useTitleEditHelp } from "./hooks/useTitleEditHelp";
 import { type LinkDetailForm, linkDetailFormSchema } from "./link.contracts";
-import { getDetailRefetchInterval, shouldShowAiSummary } from "./link.utils";
+import { getDetailRefetchInterval } from "./link.utils";
 import {
   fromReminderAtIso,
   isPastReminder,
@@ -134,21 +135,21 @@ function LinkDetailError({ onRetry }: { onRetry: () => void }) {
 }
 
 export function LinkDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <AsyncBoundary
       pending={<LinkDetailPending />}
       fallback={({ reset }) => <LinkDetailError onRetry={reset} />}
     >
-      <LinkDetailContent />
+      <LinkDetailContent key={id} id={id} />
     </AsyncBoundary>
   );
 }
 
-function LinkDetailContent() {
+function LinkDetailContent({ id }: { id: string }) {
   const insets = useSafeAreaInsets();
   const bottomPadding = useScreenBottomPadding();
   const headerHeight = insets.top + HEADER_BAR_HEIGHT;
-  const { id } = useLocalSearchParams<"/link/[id]">();
   // 저장 직후엔 제목·요약이 비어 온다 — 처리 중인 동안만 다시 조회하고, 확정되면 멈춘다.
   const { data: linkDetail } = useSuspenseQuery({
     ...linkQueries.detail(id),
@@ -165,8 +166,6 @@ function LinkDetailContent() {
   const pathname = usePathname();
   const { show } = useSnackbar();
   const { mutateAsync: deleteLink } = useDeleteLinkMutation();
-  // 변경 시점 저장(추천안): 이탈 이벤트(뒤로가기·홈·강제종료 등)에 의존하지 않아 유실이 없고,
-  // 폴더 이동(MoveLinksSheet)의 "동작 시점 저장"과도 일관된다. 상세: plan/task/task-server-integration.md.
   const { mutate: updateLink, mutateAsync: updateLinkAsync } =
     useUpdateLinkMutation();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -253,19 +252,40 @@ function LinkDetailContent() {
     );
   };
 
-  const handleMemoBlur = (memo: string) => {
-    // 서버값과 다를 때만 저장 — 열어만 보고 닫으면 요청하지 않는다.
-    if (memo !== (linkDetail.memo ?? "")) {
-      // 메모는 원복하지 않는다 — 사용자가 입력한 텍스트를 유지해 재시도할 수 있게 한다.
-      updateLink(
-        { linkId: linkDetail.linkId, memo },
-        {
-          onError: () =>
-            show({ message: "메모를 저장하지 못했어요. 다시 시도해주세요." }),
-        },
-      );
-    }
-  };
+  // Android 뒤로가기는 키보드만 닫고 입력칸의 blur 없이 화면을 제거할 수 있다.
+  // 폼이 해제된 뒤에도 마지막 입력을 저장할 수 있게 편집한 값만 보관한다.
+  const draftMemo = useRef<{ value: string; queued: boolean } | null>(null);
+  const savedMemo = useRef(linkDetail.memo ?? "");
+  const memoQueue = useRef(Promise.resolve());
+  // 메모 저장이 즐겨찾기·리마인드의 호출별 onError를 해제하지 않도록 분리한다.
+  const { mutateAsync: updateMemo } = useUpdateLinkMutation();
+  useEffect(() => {
+    savedMemo.current = linkDetail.memo ?? "";
+  }, [linkDetail.memo]);
+
+  const saveMemo = useCallback(() => {
+    const draft = draftMemo.current;
+    if (!draft || draft.queued) return;
+    draft.queued = true;
+
+    // blur와 화면 이탈이 겹쳐도 한 번만 보내고, 이전 PATCH가 끝난 뒤 최신 값과 비교한다.
+    memoQueue.current = memoQueue.current.then(async () => {
+      if (draftMemo.current !== draft) return;
+      try {
+        if (draft.value !== savedMemo.current) {
+          await updateMemo({ linkId: linkDetail.linkId, memo: draft.value });
+          savedMemo.current = draft.value;
+        }
+        if (draftMemo.current === draft) draftMemo.current = null;
+      } catch {
+        if (draftMemo.current !== draft) return;
+        draft.queued = false;
+        show({ message: "메모를 저장하지 못했어요. 다시 시도해주세요." });
+      }
+    });
+  }, [linkDetail.linkId, show, updateMemo]);
+
+  useFocusEffect(useCallback(() => saveMemo, [saveMemo]));
 
   // 리마인드는 별처럼 낙관적으로 먼저 반영하고, PATCH 가 실패하면 이전 값으로 원복 + 스낵바.
   // 날짜 최소값이 내일이라 과거 선택은 정상 경로에선 생기지 않지만, 서버가 미래만 허용하므로
@@ -369,6 +389,7 @@ function LinkDetailContent() {
     setIsDeleteOpen(false);
     try {
       await deleteLink(linkDetail.linkId);
+      draftMemo.current = null;
       // 공유 익스텐션 딥링크로 바로 들어오면 돌아갈 화면이 없다 — 홈으로 대체 이동한다.
       if (router.canGoBack()) {
         router.back();
@@ -382,7 +403,7 @@ function LinkDetailContent() {
 
   // 이 화면은 링크 하나를 편집하는 단일 폼이다. 서버로 나가는 값(폴더·메모·즐겨찾기)만
   // 폼이 소유한다. `values` 로 서버 데이터를 싣어, 저장 후 refetch·폴더 이동 시 폼이 최신값을 따른다.
-  const { control } = useForm<LinkDetailForm>({
+  const { control, setValue } = useForm<LinkDetailForm>({
     resolver: zodResolver(linkDetailFormSchema),
     values: {
       folder: linkDetail.folder,
@@ -393,6 +414,14 @@ function LinkDetailContent() {
         : null,
     },
   });
+
+  // 앞선 저장의 refetch가 폼을 초기화해도 이후 입력은 유지한다.
+  useEffect(() => {
+    const draft = draftMemo.current;
+    if (draft && draft.value !== (linkDetail.memo ?? "")) {
+      setValue("memo", draft.value);
+    }
+  }, [linkDetail, setValue]);
 
   return (
     <>
@@ -538,17 +567,14 @@ function LinkDetailContent() {
             </Text>
           </View>
 
-          {shouldShowAiSummary(
-            linkDetail.processingStatus,
-            linkDetail.aiSummary,
-          ) && (
-            <View className="px-5">
-              <AiSummarySection
-                status={linkDetail.processingStatus}
-                summary={linkDetail.aiSummary}
-              />
-            </View>
-          )}
+          <AiSummarySection
+            status={linkDetail.processingStatus}
+            summary={linkDetail.aiSummary}
+            hasTitle={
+              titleEdit.customTitle !== null || linkDetail.title.trim() !== ""
+            }
+            savedAt={linkDetail.savedAt}
+          />
 
           <View className="px-5">
             <Controller
@@ -557,8 +583,11 @@ function LinkDetailContent() {
               render={({ field }) => (
                 <MemoField
                   memo={field.value}
-                  onChangeMemo={field.onChange}
-                  onBlur={() => handleMemoBlur(field.value)}
+                  onChangeMemo={(memo) => {
+                    draftMemo.current = { value: memo, queued: false };
+                    field.onChange(memo);
+                  }}
+                  onBlur={saveMemo}
                 />
               )}
             />

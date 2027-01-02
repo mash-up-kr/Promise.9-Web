@@ -1,4 +1,5 @@
 import { Icon } from "@promise9/ui/icon/Icon";
+import { Text } from "@promise9/ui/text/Text";
 import { Image, type ImageLoadEventData } from "expo-image";
 import { ArrowUpRight } from "lucide-react-native";
 import { useState } from "react";
@@ -12,7 +13,6 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { GlassView } from "@/components/ui/glass-view/GlassView";
 import { tv } from "@/lib/tv";
 
 // 페이지 인디케이터 닷 — 현재 페이지만 불투명(100), 나머지는 30%.
@@ -41,32 +41,33 @@ const PLACEHOLDER_SOURCE = require("@/assets/images/no-thumbnail.png");
 export interface LinkThumbnailProps {
   /** 대표 이미지들. 0장이면 플레이스홀더, 1장이면 단일, 2장 이상이면 캐러셀. */
   imageUrls: string[];
-  /** 우하단 원문 이동(↗) 버튼 — 여는 방식(확인·실패 안내)은 호출부가 정한다. */
+  /** 우하단 '링크 열기' 버튼 — 여는 방식(확인·실패 안내)은 호출부가 정한다. */
   onOpenOriginal: () => void;
 }
 
-// 우하단 원문 이동(↗) 버튼 — 플레이스홀더·단일·캐러셀 공통.
+// 우하단 '링크 열기 ↗' 버튼 — 플레이스홀더·단일·캐러셀 공통(시안 3-1 Open Link Button).
 function OpenOriginalButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="링크 열기"
       onPress={onPress}
-      className="absolute right-4 bottom-4 size-9 overflow-hidden rounded-full"
+      // 높이 36 에 누르는 영역 44.
+      hitSlop={4}
+      className="absolute right-4 bottom-4 h-9 flex-row items-center gap-1 rounded-full bg-opacity-black-60 pr-2.5 pl-3 active:bg-opacity-black-80"
     >
-      {/* 아이콘은 GlassView 의 자식으로 — 웹에서 svg 가 유리 레이어에 가리지 않게. */}
-      <GlassView
-        intensity={55}
-        className="size-full items-center justify-center"
-      >
-        {/* 시안 화살표는 8.7px — ArrowUpRight 글리프는 크기의 10/24 라 21 이어야 같다. */}
+      <Text variant="label-2-semibold" className="text-opacity-white-100">
+        링크 열기
+      </Text>
+      {/* 시안은 16 프레임에 8.7px 화살표 — ArrowUpRight 글리프는 크기의 10/24 라 21 로 그려 16 칸 가운데 둔다. */}
+      <View className="size-4 items-center justify-center">
         <Icon
           iconNode={ArrowUpRight}
           size={21}
           className="text-icon-normal"
           strokeWidth={1.3}
         />
-      </GlassView>
+      </View>
     </Pressable>
   );
 }
