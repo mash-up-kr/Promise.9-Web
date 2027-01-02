@@ -7,8 +7,7 @@ import type { RecommendationResponse } from "@shared/entities/recommendation/rec
 import type { Folder } from "@shared/types/folder.types";
 import { uniqBy } from "es-toolkit";
 
-import { LINK_PROCESSING } from "@/features/link/link.constants";
-import { isWithinProcessingWindow } from "@/features/link/link.utils";
+import { getProcessingPollInterval } from "@/features/link/link.utils";
 
 import { HOME_POLICY } from "./home.constants";
 import type { HomeKeyword, RemindLink } from "./home.types";
@@ -57,12 +56,13 @@ export function getProcessingRefetchInterval(
   res: LinkListResponse | undefined,
   now: number = Date.now(),
 ): number | false {
-  const hasProcessingLink = res?.links.some(
-    (item) =>
-      item.processingStatus === "PENDING" &&
-      isWithinProcessingWindow(item.savedAt, now),
-  );
-  return hasProcessingLink ? LINK_PROCESSING.pollIntervalMs : false;
+  // 가장 촘촘히 봐야 하는 링크에 맞춘다.
+  const intervals = (res?.links ?? []).flatMap((item) => {
+    if (item.processingStatus !== "PENDING") return [];
+    const interval = getProcessingPollInterval(item.savedAt, now);
+    return interval === false ? [] : [interval];
+  });
+  return intervals.length > 0 ? Math.min(...intervals) : false;
 }
 
 type FolderListItem = FolderListResponse["folders"][number];

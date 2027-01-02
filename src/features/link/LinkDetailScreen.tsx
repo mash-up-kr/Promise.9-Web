@@ -73,7 +73,7 @@ import { RelatedLinksList } from "./components/RelatedLinksList";
 import { ReminderSection } from "./components/ReminderSection";
 import { useLinkTitleEdit } from "./hooks/useLinkTitleEdit";
 import { type LinkDetailForm, linkDetailFormSchema } from "./link.contracts";
-import { getDetailRefetchInterval, shouldShowAiSummary } from "./link.utils";
+import { getDetailRefetchInterval } from "./link.utils";
 import {
   fromReminderAtIso,
   isPastReminder,
@@ -540,17 +540,14 @@ function LinkDetailContent({ id }: { id: string }) {
             </Text>
           </View>
 
-          {shouldShowAiSummary(
-            linkDetail.processingStatus,
-            linkDetail.aiSummary,
-          ) && (
-            <View className="px-5">
-              <AiSummarySection
-                status={linkDetail.processingStatus}
-                summary={linkDetail.aiSummary}
-              />
-            </View>
-          )}
+          <AiSummarySection
+            status={linkDetail.processingStatus}
+            summary={linkDetail.aiSummary}
+            hasTitle={
+              titleEdit.customTitle !== null || linkDetail.title.trim() !== ""
+            }
+            savedAt={linkDetail.savedAt}
+          />
 
           <View className="px-5">
             <Controller
