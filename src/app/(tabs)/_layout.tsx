@@ -12,7 +12,12 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      tabBar={(props) => <TabBar {...props} />}
+      // 설정은 탭이 아니라 홈에서 들어가는 화면이라 탭 바를 그리지 않는다(시안 461:10998).
+      tabBar={(props) =>
+        props.state.routes[props.state.index].name === "settings" ? null : (
+          <TabBar {...props} />
+        )
+      }
       screenOptions={{
         // 헤더는 투명 프로스트라 콘텐츠가 그 아래로 스크롤되게 한다(화면별 paddingTop=useHeaderHeight).
         headerTransparent: true,

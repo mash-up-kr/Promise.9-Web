@@ -1,5 +1,5 @@
 import { clamp } from "es-toolkit";
-import { useEffect, useRef } from "react";
+import { type PropsWithChildren, useEffect, useRef } from "react";
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -8,11 +8,46 @@ import {
   View,
 } from "react-native";
 import { isWeb } from "../constants/platform.constants";
+import { tv } from "../lib/tv";
 import { Text } from "../text/Text";
 
 export const WHEEL_ITEM_HEIGHT = 44;
-const VISIBLE_ROWS = 3;
+const WHEEL_HEIGHT = 136;
+const WHEEL_PADDING = (WHEEL_HEIGHT - WHEEL_ITEM_HEIGHT) / 2;
+// 행 높이가 고정이라 글자가 더 커지면 '2026년' 이 두 줄로 꺾인다.
+const MAX_FONT_SCALE = 1.1;
 const WEB_SNAP_DEBOUNCE_MS = 150;
+
+export const wheelLabelStyles = tv({
+  base: "font-normal font-pretendard",
+  variants: {
+    size: { medium: "", small: "" },
+    isSelected: {
+      true: "text-text-strong",
+      false: "text-text-alternative",
+    },
+  },
+  compoundVariants: [
+    { size: "medium", isSelected: true, class: "text-title" },
+    { size: "medium", isSelected: false, class: "text-heading-1" },
+    { size: "small", isSelected: true, class: "text-heading-1" },
+    { size: "small", isSelected: false, class: "text-heading-2" },
+  ],
+});
+
+/** 나란히 놓인 휠들을 가운데로 모으고, 선택 행을 가로지르는 강조 막대 하나를 깐다. */
+export function WheelPickerGroup({ children }: PropsWithChildren) {
+  return (
+    <View className="flex-row justify-center">
+      <View
+        testID="wheel-highlight"
+        pointerEvents="none"
+        className="absolute inset-x-0 top-12 h-10 rounded-full bg-opacity-white-10"
+      />
+      {children}
+    </View>
+  );
+}
 
 export interface WheelPickerItem<T extends string | number> {
   value: T;
@@ -23,6 +58,8 @@ export interface WheelPickerProps<T extends string | number> {
   items: WheelPickerItem<T>[];
   selectedValue: T;
   onChange: (value: T) => void;
+  /** 글자 크기 — 숫자 휠은 medium(기본), 오전 · 오후처럼 한글만 있는 휠은 small. */
+  size?: "medium" | "small";
   testID?: string;
 }
 
@@ -34,6 +71,7 @@ export function WheelPicker<T extends string | number>({
   items,
   selectedValue,
   onChange,
+  size = "medium",
   testID,
 }: WheelPickerProps<T>) {
   const scrollRef = useRef<ScrollView>(null);
@@ -86,15 +124,7 @@ export function WheelPicker<T extends string | number>({
   };
 
   return (
-    <View
-      style={{ height: WHEEL_ITEM_HEIGHT * VISIBLE_ROWS }}
-      className="w-full"
-    >
-      <View
-        pointerEvents="none"
-        style={{ top: WHEEL_ITEM_HEIGHT, height: WHEEL_ITEM_HEIGHT }}
-        className="absolute right-0 left-0 rounded-xl bg-opacity-white-10"
-      />
+    <View style={{ height: WHEEL_HEIGHT }} className="w-full">
       <ScrollView
         ref={scrollRef}
         testID={testID}
@@ -104,7 +134,7 @@ export function WheelPicker<T extends string | number>({
         scrollEventThrottle={16}
         onScroll={handleScroll}
         onMomentumScrollEnd={handleMomentumEnd}
-        contentContainerStyle={{ paddingVertical: WHEEL_ITEM_HEIGHT }}
+        contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
       >
         {items.map((item) => {
           const isSelected = item.value === selectedValue;
@@ -118,10 +148,8 @@ export function WheelPicker<T extends string | number>({
               className="items-center justify-center"
             >
               <Text
-                variant="heading-3"
-                className={
-                  isSelected ? "text-text-strong" : "text-text-assistive"
-                }
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                className={wheelLabelStyles({ size, isSelected })}
               >
                 {item.label}
               </Text>

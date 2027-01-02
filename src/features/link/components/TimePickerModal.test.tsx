@@ -25,3 +25,14 @@ it("취소는 onClose 만, 확인은 드래프트를 24시간제로 확정", asy
   await user.press(screen.getByRole("button", { name: "취소" }));
   expect(onClose).toHaveBeenCalled();
 });
+
+it("세 휠이 강조 막대 하나를 함께 쓴다", async () => {
+  await render(
+    <TimePickerModal
+      value={{ hour: 9, minute: 0 }}
+      onConfirm={jest.fn()}
+      onClose={jest.fn()}
+    />,
+  );
+  expect(screen.getAllByTestId("wheel-highlight")).toHaveLength(1);
+});
