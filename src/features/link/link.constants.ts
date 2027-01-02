@@ -22,8 +22,6 @@ export const LINK_PROCESSING = {
  * 동작 줄이기면 회전 · 빛은 멈추고 완료 전환은 건너뛴다.
  */
 export const AI_SUMMARY_MOTION = {
-  /** 요약 중 한 줄 카드 높이 — 완료 전환이 이 높이에서 늘어난다 */
-  pendingCardHeight: 56,
   /** ✦ 세로축 회전 1.2s + 쉼 0.9s */
   sparkleTurnMs: 1_200,
   sparkleCycleMs: 2_100,
@@ -31,8 +29,14 @@ export const AI_SUMMARY_MOTION = {
   glowCycleMs: 2_000,
   /** 글자 빛 띠가 한 번 지나가는 시간 */
   shineCycleMs: 1_600,
-  /** 단계 문구가 바뀔 때 · 2분 뒤 숨길 때 흐려지는 시간 */
+  /** 2분 뒤 카드를 숨길 때 흐려지는 시간 */
   fadeMs: 300,
+  /** 문구 바뀜: 앞 문구가 사라지고, 그 사이 delay 뒤부터 다음 문구(완료 제목)가 나타난다 */
+  textLeaveMs: 150,
+  textEnterDelayMs: 120,
+  textEnterMs: 250,
+  /** 완료되면 테두리 빛이 사라지는 시간 */
+  glowLeaveMs: 250,
   /** 완료 전환: 높이가 늘어나고, 그 사이 delay 뒤부터 글이 위에서 아래로 나타난다 */
   expandMs: 500,
   revealDelayMs: 200,

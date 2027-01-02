@@ -1,4 +1,5 @@
 import { act, render, screen } from "@testing-library/react-native";
+import { AccessibilityInfo } from "react-native";
 
 import { AiSummarySection } from "./AiSummarySection";
 
@@ -7,12 +8,18 @@ const SUMMARY =
 const NOW = Date.parse("2026-09-08T00:00:00.000Z");
 const savedBefore = (ms: number) => new Date(NOW - ms).toISOString();
 const JUST_SAVED = savedBefore(5_000);
+const FIRST_STEP = "링크 내용을 살펴보고 있어요";
+const SECOND_STEP = "핵심을 정리하고 있어요";
+// 사라지는 문구는 화면 읽기에서 숨기므로 숨긴 요소까지 찾는다.
+const isDrawn = (text: string) =>
+  screen.queryAllByText(text, { includeHiddenElements: true }).length > 0;
 
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
 });
 
 afterEach(() => {
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
@@ -114,6 +121,63 @@ describe("AiSummarySection", () => {
       jest.advanceTimersByTime(1_500);
     });
     expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.getByText(SUMMARY)).toBeOnTheScreen();
+  });
+
+  test.each([
+    [
+      "다음 단계로 넘어가면",
+      FIRST_STEP,
+      SECOND_STEP,
+      { status: "PENDING", summary: null, hasTitle: true } as const,
+    ],
+    [
+      "요약이 완료되면",
+      FIRST_STEP,
+      "AI 요약으로 미리보기",
+      { status: "SUCCESS", summary: SUMMARY, hasTitle: true } as const,
+    ],
+  ])("%s 앞 문구가 150ms 동안 사라지며 새 문구로 바뀐다", async (_, before, after, next) => {
+    const { rerender } = await render(
+      <AiSummarySection
+        status="PENDING"
+        summary={null}
+        hasTitle={false}
+        savedAt={JUST_SAVED}
+      />,
+    );
+    await rerender(<AiSummarySection {...next} savedAt={JUST_SAVED} />);
+    expect(isDrawn(before)).toBe(true);
+    expect(isDrawn(after)).toBe(true);
+
+    await act(async () => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(isDrawn(before)).toBe(false);
+    expect(isDrawn(after)).toBe(true);
+  });
+
+  test("동작 줄이기면 앞 문구를 남기지 않고 바로 바꾼다", async () => {
+    jest
+      .spyOn(AccessibilityInfo, "isReduceMotionEnabled")
+      .mockResolvedValue(true);
+    const { rerender } = await render(
+      <AiSummarySection
+        status="PENDING"
+        summary={null}
+        hasTitle={false}
+        savedAt={JUST_SAVED}
+      />,
+    );
+    await rerender(
+      <AiSummarySection
+        status="SUCCESS"
+        summary={SUMMARY}
+        hasTitle
+        savedAt={JUST_SAVED}
+      />,
+    );
+    expect(isDrawn(FIRST_STEP)).toBe(false);
     expect(screen.getByText(SUMMARY)).toBeOnTheScreen();
   });
 

@@ -25,9 +25,21 @@ export interface MotionProps {
 }
 
 const TURN_EASING = Easing.inOut(Easing.ease);
+// 네이티브 드라이버는 interpolate 의 easing 을 지원하지 않아 곡선을 12칸으로 나눠 준다. 마지막 칸은 쉼이다.
+const TURN_STEPS = Array.from({ length: 13 }, (_, index) => index / 12);
+const TURN_RATIO =
+  AI_SUMMARY_MOTION.sparkleTurnMs / AI_SUMMARY_MOTION.sparkleCycleMs;
+const TURN_RANGE = {
+  inputRange: [...TURN_STEPS.map((step) => step * TURN_RATIO), 1],
+  outputRange: [
+    ...TURN_STEPS.map((step) => `${TURN_EASING(step) * 360}deg`),
+    "360deg",
+  ],
+};
 const REVEAL_EASING = Easing.bezier(0.2, 0, 0, 1);
 const CLEAR_YELLOW = "rgba(255, 254, 102, 0)";
-const CLEAR_WHITE = "rgba(255, 255, 255, 0)";
+const SHINE = "#f2f2f4";
+const CLEAR_SHINE = "rgba(242, 242, 244, 0)";
 
 // 네이티브 반복은 애니메이션 하나만 돌릴 수 있어(sequence 는 JS 가 구간마다 다시 건다) 0→1 한 번을 반복하고
 // 쉼 같은 구간은 interpolate 로 만든다(SkeletonBlock 과 같은 방식).
@@ -77,12 +89,11 @@ export function GlowBorder({ isAnimated }: MotionProps) {
         <View className="flex-1 rounded-[20px] border border-white" />
       }
     >
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: AI_SUMMARY_MOTION.ringColor },
-        ]}
-      />
+      {isAnimated ? null : (
+        <View
+          style={{ flex: 1, backgroundColor: AI_SUMMARY_MOTION.ringColor }}
+        />
+      )}
       {isAnimated && layout ? (
         // ponytail: 네이티브엔 conic-gradient 가 없어 한쪽만 밝은 선형 그라데이션을 돌려 비슷하게 낸다.
         <Animated.View
@@ -122,15 +133,7 @@ export function SpinningSparkle({
     isAnimated,
     AI_SUMMARY_MOTION.sparkleCycleMs,
   );
-  const rotateY = progress.interpolate({
-    inputRange: [
-      0,
-      AI_SUMMARY_MOTION.sparkleTurnMs / AI_SUMMARY_MOTION.sparkleCycleMs,
-      1,
-    ],
-    outputRange: ["0deg", "360deg", "360deg"],
-    easing: TURN_EASING,
-  });
+  const rotateY = progress.interpolate(TURN_RANGE);
   return (
     <Animated.View style={{ transform: [{ perspective: 400 }, { rotateY }] }}>
       {children}
@@ -181,8 +184,8 @@ export function ShineText({
         style={[StyleSheet.absoluteFill, { transform: [{ translateX }] }]}
       >
         <LinearGradient
-          colors={[CLEAR_WHITE, "#ffffff", CLEAR_WHITE]}
-          locations={[0.3, 0.5, 0.7]}
+          colors={[CLEAR_SHINE, SHINE, CLEAR_SHINE]}
+          locations={[0.25, 0.5, 0.75]}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
           style={{ flex: 1 }}

@@ -8,13 +8,14 @@ import type { MotionProps } from "./AiSummaryMotion";
 // 빛 띠는 background-clip:text 그라데이션 이동, 완료 전환은 mask-position 이동.
 // @react-native-masked-view 의 웹 구현은 children 을 그리지 않는 스텁이라 네이티브 구현을 쓸 수 없다.
 const MOTION_CSS = `
-.ai-summary-ring{position:absolute;inset:0;border-radius:20px;padding:1px;overflow:hidden;pointer-events:none;background:${M.ringColor};-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.ai-summary-glow{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);background:conic-gradient(from 0deg,${M.glowFrom},#ffce54 9%,${M.glowTo} 18%,transparent 42%);animation:ai-summary-spin ${M.glowCycleMs}ms linear infinite}
+.ai-summary-ring{position:absolute;inset:0;border-radius:20px;padding:1px;overflow:hidden;pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.ai-summary-ring-still{background:${M.ringColor}}
+.ai-summary-glow{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);background:conic-gradient(from 0deg,${M.glowFrom},#ffce54 9%,${M.glowTo} 18%,transparent 42%,transparent 85%,${M.glowFrom});animation:ai-summary-spin ${M.glowCycleMs}ms linear infinite}
 @keyframes ai-summary-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
 .ai-summary-flip{display:flex;animation:ai-summary-flip ${M.sparkleCycleMs}ms ease-in-out infinite}
 @keyframes ai-summary-flip{0%{transform:perspective(400px) rotateY(0)}${((M.sparkleTurnMs / M.sparkleCycleMs) * 100).toFixed(2)}%,100%{transform:perspective(400px) rotateY(360deg)}}
 @keyframes ai-summary-band{from{background-position:100% 0}to{background-position:-100% 0}}
-.ai-summary-reveal{-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 33.33%,transparent 50%);mask-image:linear-gradient(to bottom,#000 0%,#000 33.33%,transparent 50%);-webkit-mask-size:100% 300%;mask-size:100% 300%;-webkit-mask-position:0 0;mask-position:0 0;animation:ai-summary-reveal ${M.revealMs}ms cubic-bezier(.2,0,0,1) ${M.revealDelayMs}ms backwards}
+.ai-summary-reveal{display:flex;flex-direction:column;-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 33.33%,transparent 50%);mask-image:linear-gradient(to bottom,#000 0%,#000 33.33%,transparent 50%);-webkit-mask-size:100% 300%;mask-size:100% 300%;-webkit-mask-position:0 0;mask-position:0 0;animation:ai-summary-reveal ${M.revealMs}ms cubic-bezier(.2,0,0,1) ${M.revealDelayMs}ms backwards}
 @keyframes ai-summary-reveal{from{-webkit-mask-position:0 100%;mask-position:0 100%}}
 `;
 
@@ -31,7 +32,10 @@ export function GlowBorder({ isAnimated }: MotionProps) {
   return (
     <>
       <MotionStyle />
-      <div aria-hidden className="ai-summary-ring">
+      <div
+        aria-hidden
+        className={`ai-summary-ring ${isAnimated ? "" : "ai-summary-ring-still"}`}
+      >
         {isAnimated ? <span className="ai-summary-glow" /> : null}
       </div>
     </>
@@ -73,7 +77,7 @@ export function ShineText({
       <MotionStyle />
       <Text
         variant="heading-3-medium"
-        className="animate-[ai-summary-band_1.6s_linear_infinite] bg-[linear-gradient(90deg,#9e9ea5_0%,#9e9ea5_40%,#ffffff_50%,#9e9ea5_60%,#9e9ea5_100%)] bg-size-[200%_100%] bg-clip-text text-transparent"
+        className="animate-[ai-summary-band_1.6s_linear_infinite] bg-[linear-gradient(90deg,#9e9ea5_0%,#9e9ea5_37.5%,#f2f2f4_50%,#9e9ea5_62.5%,#9e9ea5_100%)] bg-size-[200%_100%] bg-clip-text text-transparent"
         numberOfLines={1}
       >
         {children}
