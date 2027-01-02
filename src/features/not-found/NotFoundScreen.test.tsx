@@ -29,11 +29,11 @@ describe("NotFoundScreen", () => {
   });
 
   // 히스토리를 교체해야 뒤로가기로 404 에 되돌아오지 않는다.
-  test("홈으로 가기를 누르면 홈으로 교체 이동한다", async () => {
+  test("홈으로 이동을 누르면 홈으로 교체 이동한다", async () => {
     const user = userEvent.setup();
     await render(<NotFoundScreen />);
 
-    await user.press(screen.getByRole("button", { name: "홈으로 가기" }));
+    await user.press(screen.getByRole("button", { name: "홈으로 이동" }));
 
     expect(mockReplace).toHaveBeenCalledWith("/");
   });
@@ -48,7 +48,7 @@ describe("NotFoundScreen", () => {
 
     expect(mockReplace).toHaveBeenCalledWith("/login");
     expect(
-      screen.queryByRole("button", { name: "홈으로 가기" }),
+      screen.queryByRole("button", { name: "홈으로 이동" }),
     ).not.toBeOnTheScreen();
   });
 });
