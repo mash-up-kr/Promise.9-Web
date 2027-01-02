@@ -82,6 +82,21 @@ describe("InlineNotice", () => {
       expect(classNames).toEqual(expect.arrayContaining(["p-4", "pr-12"]));
     });
 
+    // 시안 Layout=Stacked(1715:18934): 안내 폭이 440 미만이면 글 아래에 버튼을 쌓는다.
+    test("isStackedWhenNarrow 면 좁은 폭에서 글과 버튼을 세로로 쌓는다", async () => {
+      await render(
+        <InlineNotice
+          message={TITLE}
+          description={DESCRIPTION}
+          action={{ label: "확장 프로그램 설치", onPress: jest.fn() }}
+          isStackedWhenNarrow
+        />,
+      );
+      expect(
+        screen.getByTestId("inline-notice-body").props.className,
+      ).toContain("@max-[376px]:flex-col");
+    });
+
     test("onDismiss 가 없으면 닫기 버튼을 렌더하지 않는다", async () => {
       await render(<InlineNotice message={TITLE} description={DESCRIPTION} />);
       expect(

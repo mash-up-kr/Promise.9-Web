@@ -20,7 +20,6 @@ import type { ListRenderItemInfo } from "react-native";
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   View,
 } from "react-native";
@@ -41,6 +40,7 @@ import {
   LINK_GRID_ROW_GAP,
 } from "@/components/ui/link-card/link-grid.utils";
 import { useLinkGridLayout } from "@/components/ui/link-card/useLinkGridLayout";
+import { LoadError } from "@/components/ui/load-error/LoadError";
 import {
   useSnackbar,
   useSnackbarBottomInset,
@@ -382,18 +382,7 @@ function ArchiveDetailContent({
           <ActivityIndicator testID="archive-detail-loading" />
         </View>
       }
-      fallback={({ reset }) => (
-        <CenteredMessage>
-          <Text variant="body-2-normal" className="text-text-alternative">
-            링크를 불러오지 못했어요.
-          </Text>
-          <Pressable accessibilityRole="button" onPress={reset}>
-            <Text variant="label-1" className="text-old-icon-accent">
-              다시 시도
-            </Text>
-          </Pressable>
-        </CenteredMessage>
-      )}
+      fallback={({ reset }) => <LoadError onRetry={reset} />}
     >
       <ArchiveDetailLinkList folderId={id} sort={sort} {...listProps} />
     </AsyncBoundary>

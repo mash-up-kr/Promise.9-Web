@@ -205,15 +205,18 @@ describe("FolderContextMenu (웹)", () => {
     mockGet.mockReset().mockResolvedValue(folderDetail(null));
   });
 
-  test("hover 하기 전에는 더보기 버튼이 없다", async () => {
+  // 키보드로 옮겨 갈 수 있게 보이지 않을 때도 DOM 에 둔다.
+  test("더보기 버튼은 평소 감춰 두고 hover·키보드 포커스에서 드러낸다", async () => {
     await renderMenu();
+    const { className } = screen.getByLabelText("폴더 메뉴 열기").props;
 
-    expect(screen.queryByLabelText("폴더 메뉴 열기")).toBeNull();
+    expect(className).toContain("opacity-0");
+    expect(className).toContain("group-hover:opacity-100");
+    expect(className).toContain("group-has-[:focus-visible]:opacity-100");
   });
 
-  test("hover 후 더보기 버튼을 누르면 메뉴가 열린다", async () => {
+  test("더보기 버튼을 누르면 메뉴가 열린다", async () => {
     await renderMenu();
-    await fireEvent(screen.getByText("디자인"), "pointerEnter");
     await fireEvent.press(screen.getByLabelText("폴더 메뉴 열기"));
 
     expect(screen.getByText("폴더 편집")).toBeOnTheScreen();

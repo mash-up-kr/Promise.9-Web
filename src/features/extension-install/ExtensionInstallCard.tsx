@@ -25,6 +25,7 @@ export function ExtensionInstallCard({ className }: ExtensionInstallCardProps) {
       message="보고 있는 페이지를 바로 저장해 보세요"
       description="Chrome 확장 프로그램으로 링크 복사 없이 쉽게 저장할 수 있어요"
       action={{ label: "확장 프로그램 설치", onPress: openStore }}
+      isStackedWhenNarrow
     />
   );
 }

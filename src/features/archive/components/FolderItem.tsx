@@ -5,7 +5,6 @@ import { Skeleton } from "@promise9/ui/skeleton/Skeleton";
 import { Text } from "@promise9/ui/text/Text";
 import type { FolderColor } from "@shared/types/link.types";
 import { ChevronRight, Share } from "lucide-react-native";
-import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { FolderToneIcon } from "./FolderToneIcon";
@@ -23,7 +22,7 @@ export interface FolderItemProps {
   /** 내 폴더에서 컨텍스트 메뉴(편집·삭제)를 여는 롱프레스. 기본 폴더에는 없다. */
   onLongPress?: () => void;
   /**
-   * 컨텍스트 메뉴를 여는 "..." 버튼. 포인터를 올린 동안에만 보이므로 웹에서만 넘긴다
+   * 컨텍스트 메뉴를 여는 "..." 버튼. 포인터를 올렸거나 키보드 포커스가 있을 때만 보이므로 웹에서만 넘긴다
    * (모바일은 롱프레스). 넘기지 않으면 버튼 자리 자체가 없다.
    */
   onMorePress?: () => void;
@@ -38,13 +37,10 @@ export function FolderItem({
   onLongPress,
   onMorePress,
 }: FolderItemProps) {
-  const [isHovered, setIsHovered] = useState(false);
-
   return (
     <View
-      className={FOLDER_ITEM_CLASS}
-      onPointerEnter={() => setIsHovered(true)}
-      onPointerLeave={() => setIsHovered(false)}
+      // group 은 웹의 "..." 노출에만 쓴다 — 네이티브에서는 컨테이너로 취급된다.
+      className={onMorePress ? `group ${FOLDER_ITEM_CLASS}` : FOLDER_ITEM_CLASS}
     >
       {/*
         행 전체를 여는 히트 영역. 내용을 감싸지 않고 "뒤에" 깐다 — 웹에서는 Pressable 안의
@@ -69,12 +65,12 @@ export function FolderItem({
           {name}
         </Text>
       </View>
-      {/* Figma 행 구조: Left · More Button · Right(개수+chevron). "..." 는 hover 때만 낀다. */}
+      {/* Figma 행 구조: Left · More Button · Right(개수+chevron). "..." 는 hover·키보드 포커스 때만 보인다. */}
       <View
         style={pointerEventsStyles.boxNone}
         className="flex-row items-center gap-2.5"
       >
-        {onMorePress && isHovered ? (
+        {onMorePress ? (
           <MoreButton
             accessibilityLabel="폴더 메뉴 열기"
             onPress={onMorePress}

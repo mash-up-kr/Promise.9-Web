@@ -23,7 +23,7 @@ describe("EmptyLinks", () => {
     expect(screen.getByLabelText("저장된 링크 없음")).toBeOnTheScreen();
   });
 
-  test("사용자 폴더는 전체 폴더 문구로 폴백한다", async () => {
+  test("사용자 폴더는 전용 문구를 보여준다", async () => {
     await render(
       <SafeAreaProvider
         initialMetrics={{
@@ -35,6 +35,6 @@ describe("EmptyLinks", () => {
       </SafeAreaProvider>,
     );
 
-    expect(screen.getByText("아직 저장된 링크가 없어요")).toBeOnTheScreen();
+    expect(screen.getByText("아직 담긴 링크가 없어요")).toBeOnTheScreen();
   });
 });

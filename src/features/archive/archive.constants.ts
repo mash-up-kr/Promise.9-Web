@@ -30,7 +30,7 @@ export const SYSTEM_FOLDERS = [
 /**
  * 링크가 하나도 없을 때 보여줄 문구 (Figma "보관함 - empty" 46:5662).
  *
- * 기본 폴더마다 안내가 다르다. 사용자 폴더는 시안이 없어 `all` 문구로 폴백한다
+ * 기본 폴더마다 안내가 다르다. 사용자 폴더는 모두 `custom` 문구를 쓴다
  * (resolveEmptyLinksMessage).
  */
 export const EMPTY_LINKS_MESSAGES = {
@@ -49,6 +49,10 @@ export const EMPTY_LINKS_MESSAGES = {
   trash: {
     title: "삭제된 링크가 없어요",
     description: "삭제된 링크는 30일 동안 보관돼요",
+  },
+  custom: {
+    title: "아직 담긴 링크가 없어요",
+    description: "링크를 이 폴더로 옮기거나 새로 저장해보세요",
   },
 } as const;
 

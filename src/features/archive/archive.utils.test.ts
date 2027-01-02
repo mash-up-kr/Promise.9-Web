@@ -123,11 +123,12 @@ describe("resolveEmptyLinksMessage", () => {
     );
   });
 
-  // 사용자 폴더는 시안에 빈 상태가 없어 전체 폴더 문구로 폴백한다.
-  test("사용자 폴더는 전체 폴더 문구를 쓴다", () => {
-    expect(resolveEmptyLinksMessage("7")).toEqual(
-      resolveEmptyLinksMessage("all"),
-    );
+  // 다른 폴더에 링크가 있는 사람에게 "저장된 링크가 없어요"는 맞지 않는다.
+  test("사용자 폴더는 전용 문구를 쓴다", () => {
+    expect(resolveEmptyLinksMessage("7")).toEqual({
+      title: "아직 담긴 링크가 없어요",
+      description: "링크를 이 폴더로 옮기거나 새로 저장해보세요",
+    });
   });
 });
 

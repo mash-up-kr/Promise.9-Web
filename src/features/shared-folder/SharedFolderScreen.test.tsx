@@ -464,7 +464,7 @@ describe("SharedFolderScreen", () => {
     });
   });
 
-  test("그 밖의 실패는 다시 시도로 재조회한다", async () => {
+  test("그 밖의 실패는 다시 불러오기로 재조회한다", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     mockGet
       .mockRejectedValueOnce(new Error("network"))
@@ -473,9 +473,9 @@ describe("SharedFolderScreen", () => {
     await renderScreen();
 
     expect(
-      await screen.findByText("링크를 불러오지 못했어요."),
+      await screen.findByText("일시적인 오류가 발생했어요"),
     ).toBeOnTheScreen();
-    await user.press(screen.getByRole("button", { name: "다시 시도" }));
+    await user.press(screen.getByRole("button", { name: "다시 불러오기" }));
 
     expect(await screen.findByText(sampleLink.title)).toBeOnTheScreen();
     jest.mocked(console.error).mockRestore();

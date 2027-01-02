@@ -21,6 +21,8 @@ export interface InlineNoticeProps {
   action?: InlineNoticeAction;
   /** 있으면 우측 상단에 닫기 버튼을 둔다. */
   onDismiss?: () => void;
+  /** 안내 폭이 440 미만이면 두 줄 문구 아래에 액션을 쌓는다(웹 전용). */
+  isStackedWhenNarrow?: boolean;
 }
 
 // 닫기 버튼은 절대 위치라 흐름에서 자리를 차지하지 않는다 — 오른쪽 48 을 비워 내용과 겹치지 않게 한다.
@@ -28,6 +30,17 @@ const inlineNoticeStyles = tv({
   base: "flex-row items-center gap-2.5 rounded-2xl bg-background-list p-4",
   variants: {
     isDismissible: { true: "pr-12", false: "" },
+    isStackedWhenNarrow: { true: "@container" },
+  },
+});
+
+// 컨테이너 쿼리는 안쪽 여백을 뺀 폭을 본다 — 안내 폭 440 에서 좌 16 · 우 48 을 뺀 376 이 기준이다.
+const noticeBodyStyles = tv({
+  base: "flex-1 flex-row items-center gap-2.5",
+  variants: {
+    isStackedWhenNarrow: {
+      true: "@max-[376px]:flex-col @max-[376px]:items-start @max-[376px]:gap-3",
+    },
   },
 });
 
@@ -38,26 +51,37 @@ export function InlineNotice({
   description,
   action,
   onDismiss,
+  isStackedWhenNarrow,
 }: InlineNoticeProps) {
   return (
-    <View className={inlineNoticeStyles({ isDismissible: onDismiss != null })}>
+    <View
+      className={inlineNoticeStyles({
+        isDismissible: onDismiss != null,
+        isStackedWhenNarrow,
+      })}
+    >
       {icon}
       {description ? (
-        <TwoLineMessage title={message} description={description} />
+        <View
+          testID="inline-notice-body"
+          className={noticeBodyStyles({ isStackedWhenNarrow })}
+        >
+          <TwoLineMessage title={message} description={description} />
+          {action ? (
+            <ActionButton
+              size="xsmall"
+              className="shrink-0"
+              onPress={action.onPress}
+            >
+              {action.label}
+            </ActionButton>
+          ) : null}
+        </View>
       ) : (
         <Text variant="body-3" className="flex-1">
           {message}
         </Text>
       )}
-      {action && description ? (
-        <ActionButton
-          size="xsmall"
-          className="shrink-0"
-          onPress={action.onPress}
-        >
-          {action.label}
-        </ActionButton>
-      ) : null}
       {action && !description ? <NoticeAction {...action} /> : null}
       {onDismiss ? <DismissButton onPress={onDismiss} /> : null}
     </View>

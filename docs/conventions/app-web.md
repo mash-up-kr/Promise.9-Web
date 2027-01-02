@@ -56,24 +56,13 @@
 <AsyncBoundary
   resetKeys={[folderId]}
   pending={<FolderListSkeleton />}
-  fallback={({ reset }) => (
-    <CenteredMessage>
-      <Text variant="body-2-normal" className="text-text-alternative">
-        링크를 불러오지 못했어요.
-      </Text>
-      <Pressable accessibilityRole="button" onPress={reset}>
-        <Text variant="label-1" className="text-icon-accent">
-          다시 시도
-        </Text>
-      </Pressable>
-    </CenteredMessage>
-  )}
+  fallback={({ reset }) => <LoadError onRetry={reset} />}
 >
   <FolderLinks folderId={folderId} />
 </AsyncBoundary>
 ```
 
-재시도 UI 는 아직 공용 컴포넌트가 없어 화면마다 인라인이다(`ArchiveScreen` · `ArchiveDetailScreen`). 세 번째 사용처가 생기면 컴포넌트로 뽑는다.
+화면 전체를 대신하는 조회 실패는 공용 `LoadError`(`@/components/ui/load-error/LoadError`)를 쓴다. 문구와 그림은 시안(홈 오류)으로 고정돼 있다.
 
 ### 경계의 한계 (알고 쓸 것)
 - **경계가 잡은 에러는 프로덕션에서 리포팅되지 않는다.** 개발 중에는 React 가 콘솔에 찍어주지만(테스트에서 `console.error` 를 mock 하는 이유), 리포팅 도구는 아직 프로젝트에 없다. 도입할 땐 `ErrorBoundary` 의 `componentDidCatch` 가 단일 지점이다 — 그전까지 빈 훅을 미리 만들지 않는다.
