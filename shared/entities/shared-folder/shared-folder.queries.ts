@@ -2,6 +2,7 @@ import { apiClient, type SuccessResponse } from "@shared/api";
 import { folderKeys } from "@shared/entities/folder/folder.keys";
 import { linkKeys } from "@shared/entities/link/link.keys";
 import { recommendationKeys } from "@shared/entities/recommendation/recommendation.keys";
+import { isSharedFolderUnavailableError } from "@shared/entities/shared-folder/shared-folder.errors";
 import {
   infiniteQueryOptions,
   queryOptions,
@@ -84,20 +85,29 @@ export const sharedFolderQueries = {
   detail: (shareToken: string) =>
     infiniteQueryOptions({
       queryKey: sharedFolderKeys.detail(shareToken),
-      queryFn: async ({ pageParam, signal }) => {
-        const { data } = await apiClient.get<SuccessResponse<unknown>>(
-          sharedFolderPath(shareToken),
-          {
-            params: { limit: PAGE_LIMIT, cursor: pageParam || undefined },
-            signal,
-          },
-        );
+      // 공유가 끝난 폴더는 예상된 결과라 null 로 돌려준다 — 던지면 재시도하고 React 가 console.error 를 남긴다.
+      queryFn: async ({
+        pageParam,
+        signal,
+      }): Promise<SharedFolderResponse | null> => {
+        try {
+          const { data } = await apiClient.get<SuccessResponse<unknown>>(
+            sharedFolderPath(shareToken),
+            {
+              params: { limit: PAGE_LIMIT, cursor: pageParam || undefined },
+              signal,
+            },
+          );
 
-        return sharedFolderResponseSchema.parse(data.data);
+          return sharedFolderResponseSchema.parse(data.data);
+        } catch (error) {
+          if (isSharedFolderUnavailableError(error)) return null;
+          throw error;
+        }
       },
       initialPageParam: "",
       getNextPageParam: (lastPage) =>
-        lastPage.pagination.hasNext
+        lastPage?.pagination.hasNext
           ? (lastPage.pagination.nextCursor ?? undefined)
           : undefined,
     }),

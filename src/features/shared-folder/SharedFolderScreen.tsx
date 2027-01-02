@@ -2,7 +2,6 @@ import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
 import { Text } from "@promise9/ui/text/Text";
 import { getMobileOS } from "@shared/app-install/appInstall.utils";
-import { isSharedFolderUnavailableError } from "@shared/entities/shared-folder/shared-folder.errors";
 import {
   type SharedFolderResponse,
   sharedFolderQueries,
@@ -85,22 +84,30 @@ interface SharedLink extends Link {
 }
 
 // 모듈 스코프에 둬야 호출마다 같은 참조라 react-query 가 데이터가 그대로일 때 재계산을 건너뛴다.
-const selectSharedFolder = ({ pages }: InfiniteData<SharedFolderResponse>) => ({
-  folderName: pages[0]?.folderName ?? "",
-  links: pages.flatMap(({ links }) =>
-    links.map(
-      (link): SharedLink => ({
-        linkId: link.linkId,
-        url: link.url,
-        title: link.title ?? "",
-        source: link.source ?? "",
-        thumbnailUrl: link.thumbnailUrl,
-        savedAt: link.savedAt,
-        representativeTag: null,
-      }),
+const selectSharedFolder = ({
+  pages,
+}: InfiniteData<SharedFolderResponse | null>) => {
+  const availablePages = pages.filter((page) => page !== null);
+  // 다음 페이지에서 공유가 끝난 것을 알게 돼도 열람 불가로 본다.
+  if (availablePages.length < pages.length) return null;
+
+  return {
+    folderName: availablePages[0]?.folderName ?? "",
+    links: availablePages.flatMap(({ links }) =>
+      links.map(
+        (link): SharedLink => ({
+          linkId: link.linkId,
+          url: link.url,
+          title: link.title ?? "",
+          source: link.source ?? "",
+          thumbnailUrl: link.thumbnailUrl,
+          savedAt: link.savedAt,
+          representativeTag: null,
+        }),
+      ),
     ),
-  ),
-});
+  };
+};
 
 interface SharedFolderScreenProps {
   isSignedIn: boolean;
@@ -127,13 +134,9 @@ export function SharedFolderScreen({ isSignedIn }: SharedFolderScreenProps) {
             <SharedFolderSkeleton />
           </>
         }
-        fallback={({ error, reset }) =>
-          isSharedFolderUnavailableError(error) ? (
-            <SharedFolderUnavailable homeHref={homeHref} />
-          ) : (
-            <SharedFolderLoadError homeHref={homeHref} onRetry={reset} />
-          )
-        }
+        fallback={({ reset }) => (
+          <SharedFolderLoadError homeHref={homeHref} onRetry={reset} />
+        )}
       >
         <SharedFolderContent
           shareToken={token}
@@ -249,15 +252,11 @@ function SharedFolderContent({
   const scrollHandler = useHeaderAwareScrollHandler(SCROLL_SCOPE);
   const headerHeight = useHeaderHeight();
   const bottomPadding = useSaveFolderCtaHeight();
-  const {
-    data: { folderName, links },
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useSuspenseInfiniteQuery({
-    ...sharedFolderQueries.detail(shareToken),
-    select: selectSharedFolder,
-  });
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useSuspenseInfiniteQuery({
+      ...sharedFolderQueries.detail(shareToken),
+      select: selectSharedFolder,
+    });
   const { columns, tileWidth, onLayout } = useLinkGridLayout({
     horizontalPadding: GRID_HORIZONTAL_PADDING * 2,
   });
@@ -269,6 +268,9 @@ function SharedFolderContent({
       show({ message: "이 링크를 열 수 있는 앱이 없어요" });
   };
 
+  if (data === null) return <SharedFolderUnavailable homeHref={homeHref} />;
+
+  const { folderName, links } = data;
   const header = (
     <SharedFolderHeader
       title={folderName}
