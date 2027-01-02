@@ -86,6 +86,7 @@ import type { AxiosResponse } from "axios";
 import { Linking, StyleSheet } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
+import { createQueryClient } from "@/lib/queryClient";
 import {
   consumeSharedFolderAutoSave,
   markSharedFolderAutoSave,
@@ -142,10 +143,12 @@ const metrics: Metrics = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-const renderScreen = ({ isSignedIn = false } = {}) => {
-  const queryClient = new QueryClient({
+const renderScreen = ({
+  isSignedIn = false,
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+} = {}) => {
   return render(
     <SafeAreaProvider initialMetrics={metrics}>
       <QueryClientProvider client={queryClient}>
@@ -240,6 +243,25 @@ describe("SharedFolderScreen", () => {
       StyleSheet.flatten(screen.getByTestId("snackbar-host").props.style)
         .bottom,
     ).toBe(48 + 34 + 16);
+  });
+
+  test("보던 중 다음 페이지에서 공유가 끝났으면 열람 불가 화면으로 바꾼다", async () => {
+    mockGet
+      .mockResolvedValueOnce(
+        folderResponse([sampleLink], { nextCursor: "c2", hasNext: true }),
+      )
+      .mockRejectedValueOnce(apiError(404, 920004));
+    await renderScreen();
+    await screen.findByText(sampleLink.title);
+
+    await fireEvent(
+      screen.getByTestId("shared-folder-link-grid"),
+      "endReached",
+    );
+
+    expect(
+      await screen.findByText("더 이상 열람할 수 없는 폴더예요"),
+    ).toBeOnTheScreen();
   });
 
   test("끝까지 내리면 다음 커서로 이어서 조회한다", async () => {
@@ -340,6 +362,16 @@ describe("SharedFolderScreen", () => {
       jest.mocked(console.error).mockRestore();
     });
 
+    test("앱의 재시도 설정에서도 한 번만 요청하고 console.error 를 남기지 않는다", async () => {
+      await renderScreen({ queryClient: createQueryClient() });
+
+      expect(
+        await screen.findByText("더 이상 열람할 수 없는 폴더예요"),
+      ).toBeOnTheScreen();
+      expect(mockGet).toHaveBeenCalledTimes(1);
+      expect(console.error).not.toHaveBeenCalled();
+    });
+
     test("헤더 없이 전체 화면 안내를 보여준다", async () => {
       await renderScreen();
 
@@ -419,7 +451,6 @@ describe("SharedFolderScreen", () => {
     });
 
     test("비회원은 열람 불가 화면의 [홈으로 이동]도 공유 토큰을 들고 간다", async () => {
-      jest.spyOn(console, "error").mockImplementation(() => {});
       mockGet.mockRejectedValue(apiError(404, 920004));
       setUserAgent(KAKAO_IOS);
       const user = userEvent.setup();
@@ -430,7 +461,6 @@ describe("SharedFolderScreen", () => {
       );
 
       expect(mockReplace).toHaveBeenCalledWith(OPEN_APP_HREF);
-      jest.mocked(console.error).mockRestore();
     });
   });
 
@@ -758,7 +788,6 @@ describe("SharedFolderScreen", () => {
     });
 
     test("저장 요청에서 공유가 끝났다는 응답을 받으면 열람 불가 화면으로 바꾼다", async () => {
-      jest.spyOn(console, "error").mockImplementation(() => {});
       const user = userEvent.setup();
       await renderScreen({ isSignedIn: true });
       const button = await screen.findByRole("button", { name: SAVE });
@@ -778,7 +807,6 @@ describe("SharedFolderScreen", () => {
       expect(
         screen.queryByText("폴더를 저장하지 못했어요. 다시 시도해 주세요."),
       ).toBeNull();
-      jest.mocked(console.error).mockRestore();
     });
 
     test("저장 전 상태를 처음에 못 읽었어도 저장 시도로 다시 읽으면 본인 버튼으로 바꾼다", async () => {
@@ -808,7 +836,6 @@ describe("SharedFolderScreen", () => {
     });
 
     test("보던 중 공유가 끝났으면 저장 시점에 열람 불가 화면으로 바꾼다", async () => {
-      jest.spyOn(console, "error").mockImplementation(() => {});
       const user = userEvent.setup();
       await renderScreen({ isSignedIn: true });
       const button = await screen.findByRole("button", { name: SAVE });
@@ -821,7 +848,6 @@ describe("SharedFolderScreen", () => {
         await screen.findByText("더 이상 열람할 수 없는 폴더예요"),
       ).toBeOnTheScreen();
       expect(mockPost).not.toHaveBeenCalled();
-      jest.mocked(console.error).mockRestore();
     });
 
     test("공유한 본인이면 [내 폴더에서 보기]로 원본 폴더를 연다", async () => {

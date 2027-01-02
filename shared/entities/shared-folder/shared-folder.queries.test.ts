@@ -3,8 +3,10 @@ jest.mock("@shared/api", () => ({
 }));
 
 import { apiClient } from "@shared/api";
+import { ApiError } from "@shared/api/errors";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react-native";
+import type { AxiosResponse } from "axios";
 import { createElement, type ReactNode } from "react";
 
 import {
@@ -112,6 +114,25 @@ describe("sharedFolderQueries.detail", () => {
         pageParam: "",
       }),
     ).rejects.toThrow();
+  });
+
+  it.each([
+    ["공유가 끝난 폴더(920004)는 null 로 돌려준다", 920004, true],
+    ["다른 404 는 던진다", 920001, false],
+  ])("%s", async (_name, errorCode, isUnavailable) => {
+    const error = new ApiError({
+      status: 404,
+      data: { success: false, error: { code: 404, errorCode, message: "" } },
+    } as unknown as AxiosResponse);
+    jest.mocked(apiClient.get).mockRejectedValue(error);
+    const { queryFn } = sharedFolderQueries.detail("abc");
+    const result = (queryFn as InfiniteQueryFn)({
+      signal: new AbortController().signal,
+      pageParam: "",
+    });
+
+    if (isUnavailable) await expect(result).resolves.toBeNull();
+    else await expect(result).rejects.toBe(error);
   });
 
   it("다음 커서는 hasNext 일 때만 반환한다", () => {
