@@ -1,23 +1,22 @@
-import { Bell } from "lucide-react-native";
-import { View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 
-// 시안(Reminder Icon)은 채움형 벨 — 공통 Icon 래퍼는 className 색을 stroke 로만 주입해
-// fill 이 안 먹으므로, FolderIcon 과 같은 방식으로 raw hex 를 stroke·fill 에 직접 넣는다.
-// 색은 리마인드 on(#E9E9EB)/off(#8A8A93) 상태를 호출부가 정한다.
+// lucide 로 대체하지 않음 — 시안 벨(Icon/Bell, 106:9805)은 몸통과 추가 떨어진 채움형이라
+// lucide Bell(아웃라인)과 형태가 달라 Figma 에셋 경로를 그대로 옮겼다(FolderIcon 선례).
+// RN svg 는 currentColor 를 못 읽어 색은 hex 로 직접 주입하고,
+// 리마인드 on(#E9E9EB)/off(#8A8A93) 상태는 호출부가 정한다.
 export interface BellIconProps {
+  /** 아이콘 프레임 한 변. 시안 글리프(12x14)는 프레임 안에 여백을 두고 놓인다. */
   size?: number;
   color?: string;
 }
 
-// 시안은 20 칸 안에 12×14 글리프를 둔다. lucide 벨은 자기 칸의 약 0.8×0.9 를 채워서
-// 칸(size)은 그대로 두고 글리프만 0.75 배로 그린다(20 칸 → 약 12×14).
 export function BellIcon({ size = 20, color = "#E9E9EB" }: BellIconProps) {
   return (
-    <View
-      style={{ width: size, height: size }}
-      className="items-center justify-center"
-    >
-      <Bell size={size * 0.75} color={color} fill={color} />
-    </View>
+    <Svg width={size} height={size} viewBox="0 0 20 20" fill="none">
+      <Path
+        d="M10 3C8.63599 3 7.32784 3.55312 6.36334 4.53769C5.39884 5.52226 4.85699 6.85761 4.85699 8.25V11.3878L4.25097 12.0064C4.13113 12.1287 4.04952 12.2846 4.01646 12.4543C3.9834 12.6241 4.00038 12.8 4.06524 12.9598C4.1301 13.1197 4.23994 13.2563 4.38086 13.3525C4.52179 13.4486 4.68748 13.5 4.85699 13.5H15.143C15.3125 13.5 15.4782 13.4486 15.6191 13.3525C15.7601 13.2563 15.8699 13.1197 15.9348 12.9598C15.9996 12.8 16.0166 12.6241 15.9835 12.4543C15.9505 12.2846 15.8689 12.1287 15.749 12.0064L15.143 11.3878V8.25C15.143 6.85761 14.6012 5.52226 13.6367 4.53769C12.6722 3.55312 11.364 3 10 3ZM10 17C9.31799 17 8.66392 16.7234 8.18167 16.2312C7.69942 15.7389 7.42849 15.0712 7.42849 14.375H12.5715C12.5715 15.0712 12.3006 15.7389 11.8183 16.2312C11.3361 16.7234 10.682 17 10 17Z"
+        fill={color}
+      />
+    </Svg>
   );
 }
