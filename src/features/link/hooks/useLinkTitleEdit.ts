@@ -13,6 +13,9 @@ import { markTitleEditHelpDone } from "../titleEditHelpStorage";
 // ponytail: 시간으로 가른다. 완료 버튼·return 으로 끝내고 곧바로 떠나도 되돌리기가 뜬다.
 const LEAVE_AFTER_SAVE_MS = 1000;
 
+// 링크별 마지막 저장 — 떠난 화면의 스낵바가 다시 연 화면에서 저장한 제목을 덮지 않게 화면 밖에 둔다.
+const latestSaveIds = new Map<number, symbol>();
+
 interface FinishedSave {
   savedAt: number;
   /** 저장 결과를 기다려 되돌리기 스낵바를 띄운다. */
@@ -31,7 +34,7 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
   const [draft, setDraft] = useState<string | null>(null);
   // 완료(return)와 blur 가 한 번에 와도 한 번만 끝낸다.
   const isEditingRef = useRef(false);
-  const latestSaveRef = useRef(0);
+  const initialDraftRef = useRef<string | null>(null);
   const lastFinishedRef = useRef<FinishedSave | null>(null);
 
   // 저장 중에만 보낸 제목을 앞서 보여 준다. 끝나면 서버 값을 따른다 — 성공하면 응답으로 갱신된 상세, 실패하면 수정 전 제목.
@@ -49,10 +52,12 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
   const save = (nextTitle: string | null) => {
     // 제목을 고쳐 본 사용자에게는 제목 수정 도움말을 띄우지 않는다.
     markTitleEditHelpDone();
-    latestSaveRef.current += 1;
-    const saveId = latestSaveRef.current;
+    const { linkId } = linkDetail;
+    const saveId = Symbol();
+    latestSaveIds.set(linkId, saveId);
+    const isLatest = () => latestSaveIds.get(linkId) === saveId;
     const isSaved = updateTitle({
-      linkId: linkDetail.linkId,
+      linkId,
       customTitle: nextTitle,
     }).then(
       () => true,
@@ -60,13 +65,13 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
         show(
           snackbarPresets.failed("제목을 저장하지 못했어요", () => {
             // 그 뒤에 다른 제목을 저장했으면 지난 '다시 시도'로 덮지 않는다.
-            if (saveId === latestSaveRef.current) save(nextTitle);
+            if (isLatest()) save(nextTitle);
           }),
         );
         return false;
       },
     );
-    return { saveId, isSaved };
+    return { isLatest, isSaved };
   };
   const discard = () => {
     isEditingRef.current = false;
@@ -75,16 +80,19 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
   const finish = () => {
     if (!isEditingRef.current) return;
     discard();
-    if (nextCustomTitle === customTitle) return;
+    // 수정하는 동안 서버 제목이 바뀌었어도, 손대지 않은 예전 제목으로 덮지 않는다.
+    if (draft === initialDraftRef.current || nextCustomTitle === customTitle) {
+      return;
+    }
     const previousTitle = customTitle;
-    const { saveId, isSaved } = save(nextCustomTitle);
+    const { isLatest, isSaved } = save(nextCustomTitle);
     lastFinishedRef.current = {
       savedAt: Date.now(),
       offerUndo: async () => {
-        if (!(await isSaved)) return;
+        if (!(await isSaved) || !isLatest()) return;
         show(
           snackbarPresets.undoable("제목을 바꿨어요", () => {
-            if (saveId === latestSaveRef.current) save(previousTitle);
+            if (isLatest()) save(previousTitle);
           }),
         );
       },
@@ -106,7 +114,9 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
       // 저장 중에는 서버 값이 아직 예전 것이라, 그때 채운 입력칸은 바꾸지 않아도 바뀐 것으로 보인다.
       if (isEditingRef.current || isSaving) return;
       isEditingRef.current = true;
-      setDraft(customTitle ?? normalizeCustomTitle(linkDetail.title));
+      initialDraftRef.current =
+        customTitle ?? normalizeCustomTitle(linkDetail.title);
+      setDraft(initialDraftRef.current);
     },
     finish,
     /** 시트·확인 창으로 이어지는 동작 — 저장만 하고, 그 위에 되돌리기 스낵바를 겹치지 않는다. */
