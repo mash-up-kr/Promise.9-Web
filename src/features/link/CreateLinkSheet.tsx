@@ -67,6 +67,7 @@ import {
   isPastReminder,
   toReminderAtIso,
 } from "@/features/link/reminder.utils";
+import { markTitleEditHelpDone } from "@/features/link/titleEditHelpStorage";
 import {
   checkReminderDelivery,
   REMINDER_UNDELIVERABLE_MESSAGE,
@@ -162,16 +163,17 @@ export function CreateLinkSheet() {
         queryClient.getQueryData(
           linkQueries.preview(values.previewUrl ?? "").queryKey,
         )?.title ?? null;
+      // 주소를 고치고 확정(blur) 전에 저장하면 고친 제목은 이전 주소의 것이라 보내지 않는다.
+      const customTitle =
+        parsedUrl.data === values.previewUrl
+          ? toCustomTitle(values.customTitle, originalTitle)
+          : null;
       createLinkMutation.mutate(
         {
           url: parsedUrl.data,
           folderId: values.folderId,
           memo: values.memo?.trim() || null,
-          // 주소를 고치고 확정(blur) 전에 저장하면 고친 제목은 이전 주소의 것이라 보내지 않는다.
-          customTitle:
-            parsedUrl.data === values.previewUrl
-              ? toCustomTitle(values.customTitle, originalTitle)
-              : null,
+          customTitle,
           reminderAt: values.reminder ? toReminderAtIso(values.reminder) : null,
         },
         {
@@ -184,6 +186,8 @@ export function CreateLinkSheet() {
             if (isTutorial) markTutorialSaved(created.linkId);
             else requestReviewAfterSave();
             markShareGuidePending();
+            // 제목을 고쳐 본 사용자에게는 상세의 제목 수정 도움말을 띄우지 않는다.
+            if (customTitle !== null) markTitleEditHelpDone();
             (values.reminder
               ? checkReminderDelivery()
               : Promise.resolve<ReminderDeliveryStatus>("deliverable")

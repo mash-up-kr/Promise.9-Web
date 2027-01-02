@@ -194,10 +194,10 @@ describe("SettingsScreen", () => {
     expect(screen.queryByText(/확장 프로그램/)).toBeNull();
   });
 
-  test("스크롤 끝은 플로팅 탭바(safe-area 34 + 바 60) 위로 36 을 남긴다", async () => {
+  test("탭 바가 없어 스크롤 끝은 safe-area 34 위로 22 만 남긴다", async () => {
     await renderScreen();
     expect(screen.getByTestId("settings-scroll-content")).toHaveStyle({
-      paddingBottom: 130,
+      paddingBottom: 56,
     });
   });
 

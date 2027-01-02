@@ -15,9 +15,9 @@ import {
 } from "@/components/ui/alert-dialog/AlertDialog";
 import { Header } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
-import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
 import { APP_VERSION } from "@/constants/app.constants";
 import { useExtensionInstall } from "@/features/extension-install/useExtensionInstall";
+import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 
 import { settingsQueries } from "./api/settings.queries";
 import { NotificationSection } from "./components/NotificationSection";
@@ -39,7 +39,7 @@ function EmailValue() {
 
 export function SettingsScreen() {
   const router = useRouter();
-  const bottomPadding = useTabScreenBottomPadding();
+  const bottomPadding = useScreenBottomPadding();
 
   const analyticsCollection = useAnalyticsCollection();
   const extensionInstall = useExtensionInstall();

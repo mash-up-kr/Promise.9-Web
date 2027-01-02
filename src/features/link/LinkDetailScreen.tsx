@@ -71,7 +71,9 @@ import { LinkThumbnail } from "./components/LinkThumbnail";
 import { MemoField } from "./components/MemoField";
 import { RelatedLinksList } from "./components/RelatedLinksList";
 import { ReminderSection } from "./components/ReminderSection";
+import { TitleEditHelpBubble } from "./components/TitleEditHelpBubble";
 import { useLinkTitleEdit } from "./hooks/useLinkTitleEdit";
+import { useTitleEditHelp } from "./hooks/useTitleEditHelp";
 import { type LinkDetailForm, linkDetailFormSchema } from "./link.contracts";
 import { getDetailRefetchInterval } from "./link.utils";
 import {
@@ -170,6 +172,7 @@ function LinkDetailContent({ id }: { id: string }) {
   const [isLinkConfirmOpen, setIsLinkConfirmOpen] = useState(false);
 
   const titleEdit = useLinkTitleEdit(linkDetail);
+  const titleHelp = useTitleEditHelp();
   const titleInputRef = useRef<TextInput>(null);
   // 고치던 제목을 어떻게 할지 묻는 동안 미뤄 둔 다음 동작(막은 화면 이동 등). null 이면 묻고 있지 않다.
   const [continueAfterTitleConfirm, setContinueAfterTitleConfirm] = useState<
@@ -217,6 +220,7 @@ function LinkDetailContent({ id }: { id: string }) {
 
   const handleEditTitle = () => {
     const startEditing = () => {
+      titleHelp.dismiss();
       titleEdit.start();
       titleInputRef.current?.focus();
     };
@@ -419,48 +423,62 @@ function LinkDetailContent({ id }: { id: string }) {
     }
   }, [linkDetail, setValue]);
 
+  // 제목 수정 도움말은 화면 어디를 눌러도 닫힌다 — 누른 곳의 동작(제목을 누르면 수정)은 그대로 이어진다.
+  // 헤더는 내비게이터가 화면 밖에 그려 본문과 따로 단다.
+  const dismissTitleHelpOnTouch = titleHelp.isVisible
+    ? () => {
+        titleHelp.dismiss();
+        return false;
+      }
+    : undefined;
+
   return (
     <>
       <Stack.Screen
         options={{
           headerTransparent: true,
           header: () => (
-            <Header
-              left={<HeaderBackButton />}
-              right={
-                <>
-                  <Controller
-                    control={control}
-                    name="isFavorite"
-                    render={({ field }) => (
-                      <IconButton
-                        iconNode={Star}
-                        accessibilityLabel="즐겨찾기"
-                        accessibilityState={{ selected: field.value }}
-                        // 켜짐은 채운 별로 구분한다. 색은 IconButton 의 icon-strong 을 따른다.
-                        iconFill={field.value ? "currentColor" : "none"}
-                        onPress={() => handleToggleFavorite(field)}
-                      />
-                    )}
-                  />
-                  <LinkPopover
-                    onEditTitle={handleEditTitle}
-                    onMove={handleMove}
-                    onShare={handleShare}
-                    onDelete={() => {
-                      // 삭제 뒤의 이동이 제목을 묻는 창에 막히지 않게, 다른 곳을 누른 것처럼 고치던 제목부터 끝낸다.
-                      titleEdit.finish();
-                      setIsDeleteOpen(true);
-                    }}
-                  />
-                </>
-              }
-            />
+            <View onStartShouldSetResponderCapture={dismissTitleHelpOnTouch}>
+              <Header
+                left={<HeaderBackButton />}
+                right={
+                  <>
+                    <Controller
+                      control={control}
+                      name="isFavorite"
+                      render={({ field }) => (
+                        <IconButton
+                          iconNode={Star}
+                          accessibilityLabel="즐겨찾기"
+                          accessibilityState={{ selected: field.value }}
+                          // 켜짐은 채운 별로 구분한다. 색은 IconButton 의 icon-strong 을 따른다.
+                          iconFill={field.value ? "currentColor" : "none"}
+                          onPress={() => handleToggleFavorite(field)}
+                        />
+                      )}
+                    />
+                    <LinkPopover
+                      onEditTitle={handleEditTitle}
+                      onMove={handleMove}
+                      onShare={handleShare}
+                      onDelete={() => {
+                        // 삭제 뒤의 이동이 제목을 묻는 창에 막히지 않게, 다른 곳을 누른 것처럼 고치던 제목부터 끝낸다.
+                        titleEdit.finish();
+                        setIsDeleteOpen(true);
+                      }}
+                    />
+                  </>
+                }
+              />
+            </View>
           ),
         }}
       />
       {/* 배경은 다른 화면과 동일한 기본 배경 — 이미지 블러·대표색 추출 없음(Figma 정책 106:12076). */}
-      <View className="flex-1 bg-background-base">
+      <View
+        className="flex-1 bg-background-base"
+        onStartShouldSetResponderCapture={dismissTitleHelpOnTouch}
+      >
         <KeyboardAwareScrollView
           testID="link-detail-scroll"
           // 서드파티 컴포넌트라 className 이 적용된다는 보장이 없어 style 로 준다.
@@ -474,6 +492,10 @@ function LinkDetailContent({ id }: { id: string }) {
             paddingBottom: bottomPadding,
           }}
           showsVerticalScrollIndicator={false}
+          // ponytail: 끌어서 스크롤할 때만 닫는다. 웹 마우스 휠 스크롤로는 닫히지 않는다(누르면 닫힌다).
+          onScrollBeginDrag={
+            titleHelp.isVisible ? titleHelp.dismiss : undefined
+          }
         >
           <View className="px-5">
             {/* 서버는 현재 대표 이미지를 단수(thumbnailUrl)로 준다 — 배열로 매핑해
@@ -499,27 +521,35 @@ function LinkDetailContent({ id }: { id: string }) {
                 />
               )}
             />
-            <LinkDetailTitle
-              title={
-                titleEdit.customTitle ??
-                (isUrlTitle ? linkDetail.url : getDisplayTitle(linkDetail))
-              }
-              numberOfLines={
-                titleEdit.customTitle === null && isUrlTitle
-                  ? URL_MAX_LINES
-                  : undefined
-              }
-              draft={titleEdit.draft}
-              placeholder={titleEdit.placeholder}
-              inputRef={titleInputRef}
-              onStart={titleEdit.start}
-              onChangeDraft={titleEdit.change}
-              onFinish={handleTitleFinish}
-              onCancel={() => {
-                if (titleEdit.isDirty) confirmUnsavedTitle(() => {});
-                else titleEdit.discard();
-              }}
-            />
+            <View>
+              <LinkDetailTitle
+                title={
+                  titleEdit.customTitle ??
+                  (isUrlTitle ? linkDetail.url : getDisplayTitle(linkDetail))
+                }
+                numberOfLines={
+                  titleEdit.customTitle === null && isUrlTitle
+                    ? URL_MAX_LINES
+                    : undefined
+                }
+                draft={titleEdit.draft}
+                placeholder={titleEdit.placeholder}
+                inputRef={titleInputRef}
+                onStart={() => {
+                  titleHelp.dismiss();
+                  titleEdit.start();
+                }}
+                onChangeDraft={titleEdit.change}
+                onFinish={handleTitleFinish}
+                onCancel={() => {
+                  if (titleEdit.isDirty) confirmUnsavedTitle(() => {});
+                  else titleEdit.discard();
+                }}
+              />
+              {titleHelp.isVisible && (
+                <TitleEditHelpBubble onClose={titleHelp.dismiss} />
+              )}
+            </View>
             <Text variant="caption-1" className="text-opacity-white-70">
               {displaySource ? (
                 <>
