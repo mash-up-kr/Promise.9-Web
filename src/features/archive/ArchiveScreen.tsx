@@ -1,7 +1,6 @@
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
 import { ListGroup } from "@promise9/ui/list-group/ListGroup";
 import { ListSection } from "@promise9/ui/list-section/ListSection";
-import { Text } from "@promise9/ui/text/Text";
 import { isFolderOrderMismatchError } from "@shared/entities/folder/folder.errors";
 import {
   folderQueries,
@@ -14,7 +13,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Tabs, useRouter } from "expo-router";
 import { Check, Search } from "lucide-react-native";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import Animated, {
   useAnimatedRef,
   useScrollOffset,
@@ -27,6 +26,7 @@ import {
 import { Header, useHeaderHeight } from "@/components/ui/header/Header";
 import { useHeaderAwareScrollHandler } from "@/components/ui/header/useHeaderAwareScrollHandler";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
+import { LoadError } from "@/components/ui/load-error/LoadError";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
@@ -239,8 +239,6 @@ export function ArchiveScreen() {
     </>
   );
 
-  const headerHeight = useHeaderHeight();
-
   return (
     <View className="flex-1 bg-background-base">
       {/* 헤더는 편집 모드에 따라 바뀌어 화면이 탭 헤더 슬롯에 넘긴다(탭 기본은 숨김). 슬롯은 투명
@@ -264,21 +262,7 @@ export function ArchiveScreen() {
             </ListSection>
           </ArchiveScrollContent>
         }
-        fallback={({ reset }) => (
-          <View
-            className="flex-1 items-center justify-center gap-3 px-5"
-            style={{ paddingTop: headerHeight }}
-          >
-            <Text variant="body-2-normal" className="text-text-alternative">
-              폴더를 불러오지 못했어요.
-            </Text>
-            <Pressable accessibilityRole="button" onPress={reset}>
-              <Text variant="label-1" className="text-icon-accent">
-                다시 시도
-              </Text>
-            </Pressable>
-          </View>
-        )}
+        fallback={({ reset }) => <LoadError onRetry={reset} />}
       >
         <ArchiveFolders
           isReordering={isReordering}

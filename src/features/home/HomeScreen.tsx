@@ -24,6 +24,7 @@ import Animated from "react-native-reanimated";
 import { useHeaderHeight } from "@/components/ui/header/Header";
 import { useHeaderAwareScrollHandler } from "@/components/ui/header/useHeaderAwareScrollHandler";
 import { Illustration } from "@/components/ui/illustration/Illustration";
+import { LoadError } from "@/components/ui/load-error/LoadError";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
@@ -47,7 +48,7 @@ export function HomeScreen() {
   return (
     <AsyncBoundary
       pending={<HomeSkeleton />}
-      fallback={({ reset }) => <HomeError onRetry={reset} />}
+      fallback={({ reset }) => <LoadError onRetry={reset} />}
     >
       <HomeSections />
     </AsyncBoundary>
@@ -272,26 +273,5 @@ function EmptyFolderState() {
         </ActionButton>
       }
     />
-  );
-}
-
-interface HomeErrorProps {
-  onRetry: () => void;
-}
-
-function HomeError({ onRetry }: HomeErrorProps) {
-  return (
-    <HomeMessage>
-      <EmptyState
-        illustration={<Illustration name="error" />}
-        title="일시적인 오류가 발생했어요"
-        description="잠시 후 다시 시도해주세요"
-        action={
-          <ActionButton size="small" onPress={onRetry}>
-            다시 불러오기
-          </ActionButton>
-        }
-      />
-    </HomeMessage>
   );
 }

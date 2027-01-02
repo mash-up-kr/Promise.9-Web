@@ -192,21 +192,21 @@ describe("ArchiveDetailScreen", () => {
     ).toBeOnTheScreen();
   });
 
-  test("조회 실패 시 에러와 다시 시도를 보여준다", async () => {
+  test("조회 실패 시 에러와 다시 불러오기를 보여준다", async () => {
     mockGet.mockRejectedValue(new Error("network"));
     await renderScreen();
     expect(
-      await screen.findByText("링크를 불러오지 못했어요."),
+      await screen.findByText("일시적인 오류가 발생했어요"),
     ).toBeOnTheScreen();
-    expect(screen.getByText("다시 시도")).toBeOnTheScreen();
+    expect(screen.getByText("다시 불러오기")).toBeOnTheScreen();
   });
 
-  test("다시 시도를 누르면 재조회해 링크를 보여준다", async () => {
+  test("다시 불러오기를 누르면 재조회해 링크를 보여준다", async () => {
     mockGet
       .mockRejectedValueOnce(new Error("network"))
       .mockResolvedValueOnce(linksResponse([sampleLink]));
     await renderScreen();
-    await fireEvent.press(await screen.findByText("다시 시도"));
+    await fireEvent.press(await screen.findByText("다시 불러오기"));
 
     expect(await screen.findByText(sampleLink.title)).toBeOnTheScreen();
   });

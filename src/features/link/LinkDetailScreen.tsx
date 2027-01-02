@@ -45,6 +45,7 @@ import {
 import { HEADER_BAR_HEIGHT, Header } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
+import { LoadError } from "@/components/ui/load-error/LoadError";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { isIOS, isWeb } from "@/constants/platform.constants";
@@ -117,20 +118,10 @@ function LinkDetailPending() {
 // 에러 — 재시도.
 function LinkDetailError({ onRetry }: { onRetry: () => void }) {
   return (
-    <View className="flex-1 items-center justify-center gap-3 bg-background-base px-5">
+    <>
       <LinkDetailBackHeader />
-      <Text variant="body-2-reading" className="text-text-alternative">
-        링크를 불러오지 못했어요.
-      </Text>
-      <Text
-        accessibilityRole="button"
-        onPress={onRetry}
-        variant="label-1"
-        className="text-old-icon-accent"
-      >
-        다시 시도
-      </Text>
-    </View>
+      <LoadError onRetry={onRetry} />
+    </>
   );
 }
 

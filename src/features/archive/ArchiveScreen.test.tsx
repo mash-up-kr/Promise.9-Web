@@ -386,8 +386,9 @@ describe("ArchiveScreen", () => {
     const openWebMenu = async () => {
       mockPlatform.isWeb = true;
       await renderScreen();
-      await fireEvent(await screen.findByText("디자인"), "pointerEnter");
-      await userEvent.setup().press(screen.getByLabelText("폴더 메뉴 열기"));
+      await userEvent
+        .setup()
+        .press(await screen.findByLabelText("폴더 메뉴 열기"));
     };
 
     // 메뉴 동작은 팝오버가 닫힌 뒤 실행된다(위 "폴더 컨텍스트 메뉴" 참고). iOS 가 아니면
@@ -681,23 +682,23 @@ describe("ArchiveScreen", () => {
     });
   });
 
-  test("조회 실패 시 에러 메시지와 다시 시도를 보여준다", async () => {
+  test("조회 실패 시 에러 메시지와 다시 불러오기를 보여준다", async () => {
     mockGet.mockRejectedValue(new Error("network"));
     await renderScreen();
     expect(
-      await screen.findByText("폴더를 불러오지 못했어요."),
+      await screen.findByText("일시적인 오류가 발생했어요"),
     ).toBeOnTheScreen();
-    expect(screen.getByText("다시 시도")).toBeOnTheScreen();
+    expect(screen.getByText("다시 불러오기")).toBeOnTheScreen();
     // 실패는 화면 전체를 대체한다 — 기본 폴더도 남기지 않는다.
     expect(screen.queryByText("전체")).toBeNull();
   });
 
-  test("다시 시도를 누르면 재조회해 폴더 목록을 보여준다", async () => {
+  test("다시 불러오기를 누르면 재조회해 폴더 목록을 보여준다", async () => {
     mockGet
       .mockRejectedValueOnce(new Error("network"))
       .mockResolvedValueOnce(folderResponse);
     await renderScreen();
-    await fireEvent.press(await screen.findByText("다시 시도"));
+    await fireEvent.press(await screen.findByText("다시 불러오기"));
 
     expect(await screen.findByText("디자인")).toBeOnTheScreen();
     expect(screen.getByText("전체")).toBeOnTheScreen();

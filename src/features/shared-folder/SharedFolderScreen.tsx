@@ -50,6 +50,7 @@ import {
   LINK_GRID_ROW_GAP,
 } from "@/components/ui/link-card/link-grid.utils";
 import { useLinkGridLayout } from "@/components/ui/link-card/useLinkGridLayout";
+import { LoadError } from "@/components/ui/load-error/LoadError";
 import {
   useSnackbar,
   useSnackbarBottomInset,
@@ -192,19 +193,6 @@ function SharedFolderHeader({
   );
 }
 
-function CenteredMessage({ children }: PropsWithChildren) {
-  const headerHeight = useHeaderHeight();
-
-  return (
-    <View
-      className="flex-1 items-center justify-center gap-3 bg-background-base px-5"
-      style={{ paddingTop: headerHeight }}
-    >
-      {children}
-    </View>
-  );
-}
-
 interface SharedFolderLoadErrorProps {
   homeHref: Href;
   onRetry: () => void;
@@ -217,16 +205,7 @@ function SharedFolderLoadError({
   return (
     <>
       <SharedFolderHeader homeHref={homeHref} />
-      <CenteredMessage>
-        <Text variant="body-2-normal" className="text-text-alternative">
-          링크를 불러오지 못했어요.
-        </Text>
-        <Pressable accessibilityRole="button" onPress={onRetry}>
-          <Text variant="label-1" className="text-old-icon-accent">
-            다시 시도
-          </Text>
-        </Pressable>
-      </CenteredMessage>
+      <LoadError onRetry={onRetry} />
     </>
   );
 }
@@ -320,7 +299,6 @@ function SharedFolderContent({
           <LinkTile
             link={item}
             width={tileWidth}
-            showMeta={false}
             onPress={() => openLink(item.url)}
           />
         )}
