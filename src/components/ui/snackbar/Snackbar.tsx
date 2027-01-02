@@ -16,7 +16,7 @@ export interface SnackbarProps {
 // Figma Snackbar: gray-600 필, 메시지(Regular 14) + 좌측 아이콘(선택) + 우측 액션(SemiBold 13 · gray-50).
 export function Snackbar({ message, icon, action }: SnackbarProps) {
   return (
-    <View className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-gray-600 px-4 py-3 shadow-[0px_8px_24px_0px_rgba(0,0,0,0.35)]">
+    <View className="min-h-14 flex-row items-center gap-2 rounded-2xl bg-gray-600 px-4 py-3 shadow-[0px_8px_24px_0px_rgba(0,0,0,0.35)]">
       {icon ? (
         <View className="size-5 shrink-0 items-center justify-center">
           {icon}

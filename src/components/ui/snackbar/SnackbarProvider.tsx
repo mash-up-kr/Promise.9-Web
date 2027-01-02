@@ -360,7 +360,7 @@ function SnackbarHost({
       exiting={FadeOutDown.springify().damping(38).stiffness(420)}
       testID="snackbar-host"
       pointerEvents="box-none"
-      className="absolute inset-x-0 items-center px-4"
+      className="absolute inset-x-0 items-center px-5"
       style={{ bottom }}
     >
       <View className="w-full max-w-[540px]">
