@@ -8,6 +8,8 @@ import {
 } from "@testing-library/react-native";
 import { BackHandler } from "react-native";
 
+import { consumeTitleEditHelpDeferral } from "@/features/link/titleEditHelpStorage";
+
 import { finishAppTutorial } from "../tutorial.api";
 import {
   advanceTutorial,
@@ -22,6 +24,9 @@ let mockSegments: string[] = ["(tabs)"];
 jest.mock("expo-router", () => ({ useSegments: () => mockSegments }));
 jest.mock("../tutorial.api", () => ({ finishAppTutorial: jest.fn() }));
 jest.mock("../tutorialStorage", () => ({ writeTutorialStage: jest.fn() }));
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
 jest.mock("@/features/share-guide/shareGuideStorage", () => ({
   markShareGuidePending: jest.fn(),
 }));
@@ -115,6 +120,8 @@ it("5단계에서 링크 상세로 가면 튜토리얼을 끝낸다", async () =
 
   await waitFor(() => expect(getTutorialState().step).toBe(0));
   expect(finishAppTutorial).toHaveBeenCalledTimes(1);
+  // 카드로 연 상세에는 제목 수정 도움말을 띄우지 않는다.
+  expect(consumeTitleEditHelpDeferral()).toBe(true);
 });
 
 it("떠 있는 동안 안드로이드 뒤로 가기를 막는다", async () => {
