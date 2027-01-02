@@ -49,7 +49,7 @@ iOS · Android · 웹은 하나의 Expo 프로젝트로, 크롬 확장 프로그
 | 코드 종류 | 위치 | 예시 |
 | --- | --- | --- |
 | 서버 API 호출, 응답 타입, 오류 코드 | `shared/entities/` | [폴더 조회](shared/entities/folder/folder.queries.ts) |
-| 앱과 확장 프로그램이 함께 쓰는 컴포넌트 | `packages/ui/` | [리마인드 카드](packages/ui/reminder-card/ReminderCard.tsx) |
+| 앱 · 웹과 확장 프로그램이 함께 쓰는 컴포넌트 | `packages/ui/` | [리마인드 카드](packages/ui/reminder-card/ReminderCard.tsx) |
 | Expo나 네이티브 기능이 필요한 공용 컴포넌트 | `src/components/ui/` | [탭 바](src/components/ui/tab-bar) |
 | 한 기능에서만 쓰는 화면과 로직 | `src/features/<기능>/` | [보관함](src/features/archive) |
 | 크롬 확장 프로그램 전용 코드 | `extension/src/` | [사이드패널](extension/src/sidepanel) |
@@ -57,10 +57,10 @@ iOS · Android · 웹은 하나의 Expo 프로젝트로, 크롬 확장 프로그
 ### 공용 컴포넌트 설계 원칙
 
 - **동작과 스타일을 분리합니다.** [`Button`](packages/ui/button/Button.tsx)은 누름 · 로딩 · 비활성 상태만 처리합니다. 색과 크기는 `Button`을 기반으로 만든 [`ActionButton`](packages/ui/action-button/ActionButton.tsx)과 [`Chip`](packages/ui/chip/Chip.tsx)에서 정합니다.
-- **표시할 값과 콜백만 받습니다.** 앱과 확장 프로그램은 날짜를 다루는 방식이 다릅니다. 그래서 [`ReminderCard`](packages/ui/reminder-card/ReminderCard.tsx)는 날짜 대신 화면에 표시할 문구를 받습니다.
+- **표시할 값과 콜백만 받습니다.** 앱 · 웹과 확장 프로그램은 날짜를 다루는 방식이 다릅니다. 그래서 [`ReminderOnCard`](packages/ui/reminder-card/ReminderCard.tsx)는 날짜 대신 화면에 표시할 문구를 받습니다.
 - **플랫폼별 구현은 파일로 분리합니다.** [`SpinView.tsx`](packages/ui/spinner/SpinView.tsx)와 [`SpinView.web.tsx`](packages/ui/spinner/SpinView.web.tsx)처럼 나누면, 같은 경로로 import해도 플랫폼에 맞는 파일이 선택됩니다.
 - **색과 글자 크기는 한 파일에서 관리합니다.** 모든 플랫폼이 [`tokens.css`](shared/styles/tokens.css)를 공통으로 사용합니다.
-- **디자인이 다르면 합치지 않습니다.** 앱과 디자인이 같은 컴포넌트만 공유하고, 나머지는 확장 프로그램에서 따로 구현합니다.
+- **디자인이 다르면 합치지 않습니다.** 앱 · 웹과 디자인이 같은 컴포넌트만 공유하고, 나머지는 확장 프로그램에서 DOM으로 따로 구현합니다.
 
 자세한 기준은 [폴더 구조](docs/conventions/structure.md) 문서에서 확인할 수 있습니다.
 
@@ -68,9 +68,9 @@ iOS · Android · 웹은 하나의 Expo 프로젝트로, 크롬 확장 프로그
 
 | 영역 | 기술 |
 | --- | --- |
-| 공통 | TypeScript, React, NativeWind, TanStack Query, Axios, Zod |
+| 공통 | TypeScript, React, react-native-web, NativeWind, TanStack Query, Axios, Zod |
 | 앱 · 웹 | Expo, React Native, Expo Router, React Hook Form |
-| 크롬 확장 프로그램 | Vite, CRXJS, react-native-web |
+| 크롬 확장 프로그램 | Vite, CRXJS |
 | 테스트 · 코드 검사 | Jest, Vitest, Playwright, Maestro, Biome |
 | 배포 | EAS, Cloudflare Workers |
 
@@ -83,19 +83,19 @@ git clone https://github.com/mash-up-kr/Promise.9-Web.git
 cd Promise.9-Web
 corepack enable
 pnpm install
-cp .env.example .env.local   # EXPO_PUBLIC_API_BASE_URL에 예시 주소를 입력합니다
-pnpm web                     # http://localhost:8090
+cp .env.example .env.local
+pnpm web   # http://localhost:8090
 ```
 
-소셜 로그인까지 확인하려면 `.env.example`에 안내된 로그인 키도 입력해야 합니다.
+`pnpm web`을 실행하기 전에 `.env.local`의 `EXPO_PUBLIC_API_BASE_URL`을 입력합니다. 주소는 `.env.example`의 주석에 있습니다. 로그인한 뒤의 화면까지 확인하려면 소셜 로그인 키도 필요합니다.
 
 ### 플랫폼별 실행
 
 | 플랫폼 | 명령 | 준비 사항 |
 | --- | --- | --- |
-| iOS | `pnpm ios` | [Xcode 서명 설정](docs/ios-local-setup.md) |
+| iOS | `pnpm ios` | [iOS 로컬 설정](docs/ios-local-setup.md) |
 | Android | `pnpm android` | Android Studio, 에뮬레이터 |
-| 크롬 확장 프로그램 | `pnpm --filter promise9-extension dev` | [환경 변수 설정](extension/README.md) |
+| 크롬 확장 프로그램 | `pnpm --filter promise9-extension dev` | [확장 프로그램 안내](extension/README.md) |
 
 네이티브 모듈을 사용하므로 Expo Go에서는 실행할 수 없습니다.
 
@@ -107,6 +107,8 @@ pnpm exec tsc --noEmit    # 타입 검사
 pnpm test                 # 단위 · 통합 테스트
 pnpm test:e2e             # 웹 E2E 테스트
 ```
+
+E2E 테스트를 처음 실행할 때는 `pnpm exec playwright install chromium`으로 브라우저를 먼저 설치합니다.
 
 확장 프로그램의 검사 명령은 [기여 안내](CONTRIBUTING.md)에 있습니다.
 
