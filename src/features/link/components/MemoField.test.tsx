@@ -1,3 +1,16 @@
+// 웹에서는 시트 안에서도 일반 입력을 쓰므로 플랫폼 판별을 갈아끼운다.
+const mockPlatform = { isWeb: false };
+jest.mock("@/constants/platform.constants", () => ({
+  isShareExtension: jest.requireActual("@/constants/platform.constants")
+    .isShareExtension,
+  get isWeb() {
+    return mockPlatform.isWeb;
+  },
+  isIOS: true,
+  isAndroid: false,
+  isServer: false,
+}));
+
 import BottomSheet from "@gorhom/bottom-sheet";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { createRef } from "react";
@@ -100,6 +113,21 @@ describe("바텀시트 안팎의 입력 컴포넌트", () => {
 });
 
 describe("SheetTextInput", () => {
+  afterEach(() => {
+    mockPlatform.isWeb = false;
+  });
+
+  // gorhom 입력은 키보드 높이를 따라가려고 네이티브 핸들을 찾는데, 웹에는 둘 다 없어 경고만 남긴다.
+  test("웹에서는 gorhom 입력을 쓰지 않고 ref 는 그대로 넘긴다", async () => {
+    mockPlatform.isWeb = true;
+    const ref = createRef<TextInput>();
+    await render(<SheetTextInput ref={ref} placeholder={PLACEHOLDER} />);
+    expect(
+      screen.getByPlaceholderText(PLACEHOLDER).props.nativeID,
+    ).toBeUndefined();
+    expect(ref.current).not.toBeNull();
+  });
+
   // gorhom 의 ref 타입(TextInput | undefined)을 RN TextInput 계약으로 감싼다 — 실제 입력까지 ref 가 닿아야 한다.
   test("객체 ref 에 실제 입력을 넘긴다", async () => {
     const ref = createRef<TextInput>();

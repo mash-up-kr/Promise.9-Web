@@ -2,7 +2,7 @@
 // 제스처는 네이티브 바인딩에 의존하므로 jest 에선 렌더 stub 만 제공한다.
 // 실제 드래그 동작은 device 에서 검증한다(SortableFolderList).
 const React = require("react");
-const { View } = require("react-native");
+const { TextInput, View } = require("react-native");
 
 const NOOP = () => {};
 
@@ -57,6 +57,7 @@ module.exports = {
   Gesture,
   GestureDetector,
   GestureHandlerRootView,
+  TextInput,
   Directions: { RIGHT: 1, LEFT: 2, UP: 4, DOWN: 8 },
   State: {
     UNDETERMINED: 0,
