@@ -38,4 +38,31 @@ describe("LegalScreen", () => {
       screen.getByText("제1조 (수집하는 개인정보 항목)"),
     ).toBeOnTheScreen();
   });
+
+  // 시안(1:2436 · 1:2469): 시행일 등 머리 단락과 첫 조항 사이에 구분선이 있다.
+  test.each([
+    "terms",
+    "privacy",
+  ] as const)("%s 머리 단락 아래에 구분선을 그린다", async (kind) => {
+    await renderScreen(kind);
+    expect(screen.getByTestId("legal-preamble-divider")).toBeOnTheScreen();
+  });
+
+  // 시안: 약관 머리 단락만 text-normal(#e9e9eb), 방침 머리 단락은 본문색 그대로다.
+  test("약관 머리 단락은 text-normal 색으로 그린다", async () => {
+    await renderScreen("terms");
+    expect(screen.getByText("시행일: 2026년 12월 2일")).toHaveStyle({
+      color: "#e9e9eb",
+    });
+    expect(screen.getByText(/^약관은 팀 Promise\.9/)).toHaveStyle({
+      color: "#8a8a93",
+    });
+  });
+
+  test("방침 머리 단락은 본문색을 유지한다", async () => {
+    await renderScreen("privacy");
+    expect(screen.getByText("시행일: 2026년 12월 2일")).toHaveStyle({
+      color: "#8a8a93",
+    });
+  });
 });
