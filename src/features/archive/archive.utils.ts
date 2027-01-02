@@ -15,11 +15,11 @@ export interface EmptyLinksMessage {
   description: string;
 }
 
-/** 보관함 라우트 id → 빈 상태 문구. 시안이 없는 사용자 폴더는 전체 폴더 문구를 쓴다. */
+/** 보관함 라우트 id → 빈 상태 문구. 기본 폴더가 아니면 사용자 폴더 문구를 쓴다. */
 export function resolveEmptyLinksMessage(folderId: string): EmptyLinksMessage {
   return (
     EMPTY_LINKS_MESSAGES[folderId as keyof typeof EMPTY_LINKS_MESSAGES] ??
-    EMPTY_LINKS_MESSAGES.all
+    EMPTY_LINKS_MESSAGES.custom
   );
 }
 

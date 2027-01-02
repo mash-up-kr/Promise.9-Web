@@ -1,6 +1,6 @@
 import {
   InlineNotice,
-  type InlineNoticeAction,
+  type InlineNoticeProps,
 } from "@promise9/ui/inline-notice/InlineNotice";
 import { useState } from "react";
 import { View } from "react-native";
@@ -25,14 +25,14 @@ function saveDismissed(storageKey: string) {
   }
 }
 
-interface DismissibleNoticeProps {
+interface DismissibleNoticeProps
+  extends Pick<InlineNoticeProps, "message" | "isStackedWhenNarrow"> {
   /** 닫은 기록을 남기는 localStorage 키 — 안내마다 달라야 한다. */
   storageKey: string;
   /** 액션·닫기 버튼의 이용 통계 라벨. */
   trackingLabels: { action: string; dismiss: string };
-  message: string;
   description: string;
-  action: InlineNoticeAction;
+  action: NonNullable<InlineNoticeProps["action"]>;
   /** 바깥 여백 — 안내가 없을 때 빈자리가 남지 않게 감싸지 않고 넘긴다. */
   className?: string;
 }
@@ -44,6 +44,7 @@ export function DismissibleNotice({
   message,
   description,
   action,
+  isStackedWhenNarrow,
   className = "",
 }: DismissibleNoticeProps) {
   const [isDismissed, setIsDismissed] = useState(() =>
@@ -63,6 +64,7 @@ export function DismissibleNotice({
         <InlineNotice
           message={message}
           description={description}
+          isStackedWhenNarrow={isStackedWhenNarrow}
           action={{
             label: action.label,
             onPress: () => {

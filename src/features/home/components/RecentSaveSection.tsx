@@ -71,7 +71,6 @@ export function RecentSaveSection({ links }: RecentSaveSectionProps) {
                 >
                   <LinkListItem
                     link={link}
-                    showMeta={false}
                     onPress={() =>
                       router.push(linkDetailHref(String(link.linkId)))
                     }

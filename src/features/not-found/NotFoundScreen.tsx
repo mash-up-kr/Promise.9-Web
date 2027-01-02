@@ -26,7 +26,7 @@ export function NotFoundScreen() {
               router.replace(isSignedOut ? ROUTES.LOGIN : ROUTES.HOME)
             }
           >
-            {isSignedOut ? "로그인하러 가기" : "홈으로 가기"}
+            {isSignedOut ? "로그인하러 가기" : "홈으로 이동"}
           </ActionButton>
         }
       />

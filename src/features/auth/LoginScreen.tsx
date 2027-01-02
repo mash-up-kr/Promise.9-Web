@@ -42,6 +42,10 @@ import {
   isGoogleBlockedInAppBrowser,
 } from "./inAppBrowser";
 
+// 데스크톱 웹의 버튼 폭은 모바일 시안과 같은 335 다(375 - 좌우 여백 40). 폰은 화면 폭을 그대로 채운다.
+const LOGIN_COLUMN_CLASS =
+  "w-full self-center px-5 web:min-[480px]:max-w-[375px]";
+
 const LOGIN_FAILED_MESSAGE = "로그인에 실패했어요. 다시 시도해주세요.";
 const SAVE_AGAIN_MESSAGE = "로그인했어요. 폴더 저장하기를 눌러 저장해 주세요.";
 
@@ -212,7 +216,7 @@ export function LoginScreen() {
         <LoginGraphic />
       </View>
 
-      <View className="gap-3 px-5">
+      <View className={`gap-3 ${LOGIN_COLUMN_CLASS}`}>
         {Object.entries(SOCIAL_PROVIDERS)
           // 미지원 플랫폼의 provider(안드로이드의 애플)는 노출하지 않는다.
           .filter(([, config]) => config.enabled)
@@ -238,7 +242,7 @@ export function LoginScreen() {
           })}
       </View>
 
-      <View className="mt-6 px-5">
+      <View className={`mt-6 ${LOGIN_COLUMN_CLASS}`}>
         <AgreementText
           onOpenLegal={(kind) => router.push(LEGAL_ROUTES[kind])}
         />

@@ -20,17 +20,9 @@ const link: Link = {
 };
 
 describe("LinkListItem", () => {
-  test("제목·태그·저장 시기를 보여준다", async () => {
+  // 시안(Content Card · List Card)은 태그·저장 시기 줄을 숨긴다.
+  test("제목만 보여주고 태그·저장 시기는 보여주지 않는다", async () => {
     await render(<LinkListItem link={link} />);
-
-    expect(screen.getByText(link.title)).toBeOnTheScreen();
-    expect(screen.getByText("커리어")).toBeOnTheScreen();
-    expect(screen.getByText("어제")).toBeOnTheScreen();
-  });
-
-  // 홈 시안은 List Card 의 Meta 라인을 끈 인스턴스를 쓴다.
-  test("showMeta 가 false 면 태그·저장 시기를 감춘다", async () => {
-    await render(<LinkListItem link={link} showMeta={false} />);
 
     expect(screen.getByText(link.title)).toBeOnTheScreen();
     expect(screen.queryByText("커리어")).not.toBeOnTheScreen();

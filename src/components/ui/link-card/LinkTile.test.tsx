@@ -31,17 +31,9 @@ const link: Link = {
 };
 
 describe("LinkTile", () => {
-  test("제목·태그·저장 시기를 보여준다", async () => {
+  // 시안(Content Card · List Card)은 태그·저장 시기 줄을 숨긴다.
+  test("제목만 보여주고 태그·저장 시기는 보여주지 않는다", async () => {
     await render(<LinkTile link={link} />);
-
-    expect(screen.getByText(link.title)).toBeOnTheScreen();
-    expect(screen.getByText("개발")).toBeOnTheScreen();
-    expect(screen.getByText("3일 전")).toBeOnTheScreen();
-  });
-
-  // 홈·검색 시안은 Content Card 의 Meta 라인을 끈 인스턴스를 쓴다.
-  test("showMeta 가 false 면 태그·저장 시기를 감춘다", async () => {
-    await render(<LinkTile link={link} showMeta={false} />);
 
     expect(screen.getByText(link.title)).toBeOnTheScreen();
     expect(screen.queryByText("개발")).not.toBeOnTheScreen();
