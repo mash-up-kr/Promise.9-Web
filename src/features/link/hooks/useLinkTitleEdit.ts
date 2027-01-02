@@ -7,6 +7,7 @@ import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 
 import { EMPTY_TITLE_PLACEHOLDER } from "../components/TitleField";
 import { normalizeCustomTitle, toCustomTitle } from "../link.utils";
+import { markTitleEditHelpDone } from "../titleEditHelpStorage";
 
 /** 링크 상세의 제목 수정 — 끝내면 바로 저장하고(시안 ⑤), 바꾼 게 없으면 요청하지 않는다. */
 export function useLinkTitleEdit(linkDetail: LinkDetail) {
@@ -35,6 +36,8 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
     draft === null ? customTitle : toCustomTitle(draft, originalTitle);
 
   const save = (nextTitle: string | null) => {
+    // 제목을 고쳐 본 사용자에게는 제목 수정 도움말을 띄우지 않는다.
+    markTitleEditHelpDone();
     latestSaveRef.current += 1;
     const saveId = latestSaveRef.current;
     updateTitle({ linkId: linkDetail.linkId, customTitle: nextTitle }).catch(
