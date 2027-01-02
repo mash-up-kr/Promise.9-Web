@@ -15,6 +15,7 @@ import {
   isShareToken,
   SHARE_LOGIN_NEXT_SHARED_FOLDER,
 } from "@/constants/sharedFolderRoutes.constants";
+import { getBottomGap } from "@/lib/bottomGap";
 import {
   cancelSharedFolderAutoSaveRequest,
   markSharedFolderAutoSave,
@@ -203,7 +204,7 @@ export function LoginScreen() {
       className="flex-1 bg-background-base"
       style={{
         paddingTop: insets.top,
-        paddingBottom: Math.max(insets.bottom, 16),
+        paddingBottom: getBottomGap(insets.bottom, 16),
       }}
     >
       {/* 히어로(캐릭터+로고+서브타이틀)는 남는 공간 중앙에, 버튼·약관은 하단에 고정. */}
