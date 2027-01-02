@@ -92,6 +92,16 @@ describe("ArchiveDetailPopover", () => {
     expect(screen.getByLabelText("최신순")).not.toBeSelected();
   });
 
+  // react-native-web 은 accessibilityState 를 내보내지 않는다(#317).
+  test("웹에는 현재 정렬 기준을 aria-pressed 로 알린다", async () => {
+    await renderMenu({ sort: "oldest" });
+    await openMenu();
+    await fireEvent.press(screen.getByText("정렬"));
+
+    expect(screen.getByLabelText("오래된 순")).toHaveProp("aria-pressed", true);
+    expect(screen.getByLabelText("최신순")).toHaveProp("aria-pressed", false);
+  });
+
   test("정렬 기준을 고르면 onSortChange 를 호출한다", async () => {
     const onSortChange = jest.fn();
     await renderMenu({ onSortChange });

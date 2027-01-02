@@ -642,8 +642,12 @@ describe("LinkDetailScreen", () => {
     // mock 은 isFavorite: false 로 시작
     expect(favoriteButton().props.accessibilityState.selected).toBe(false);
 
+    // react-native-web 은 accessibilityState 를 내보내지 않아 aria-pressed 를 함께 둔다(#317).
+    expect(favoriteButton()).toHaveProp("aria-pressed", false);
+
     await user.press(favoriteButton());
     expect(favoriteButton().props.accessibilityState.selected).toBe(true);
+    expect(favoriteButton()).toHaveProp("aria-pressed", true);
 
     await user.press(favoriteButton());
     expect(favoriteButton().props.accessibilityState.selected).toBe(false);

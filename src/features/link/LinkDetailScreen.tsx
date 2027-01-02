@@ -451,6 +451,8 @@ function LinkDetailContent({ id }: { id: string }) {
                           iconNode={Star}
                           accessibilityLabel="즐겨찾기"
                           accessibilityState={{ selected: field.value }}
+                          // react-native-web 은 accessibilityState 를 aria 속성으로 내보내지 않는다.
+                          aria-pressed={field.value}
                           // 켜짐은 채운 별로 구분한다. 색은 IconButton 의 icon-strong 을 따른다.
                           iconFill={field.value ? "currentColor" : "none"}
                           onPress={() => handleToggleFavorite(field)}

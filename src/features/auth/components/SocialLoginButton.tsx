@@ -57,6 +57,8 @@ export function SocialLoginButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      // react-native-web 은 accessibilityState 를 aria 속성으로 내보내지 않는다(disabled 는 prop 이 대신한다).
+      aria-busy={loading}
       disabled={disabled || loading}
       onPress={() => onPress(provider)}
       className={buttonStyles({ provider, dimmed, class: className })}

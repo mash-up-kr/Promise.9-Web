@@ -78,6 +78,28 @@ describe("SocialLoginButton", () => {
     jest.useRealTimers();
   });
 
+  test("loading 인 버튼만 진행 중(busy)으로 알린다", async () => {
+    await render(
+      <>
+        <SocialLoginButton
+          provider="kakao"
+          label="카카오로 계속하기"
+          onPress={jest.fn()}
+          loading
+        />
+        <SocialLoginButton
+          provider="google"
+          label="Google로 계속하기"
+          onPress={jest.fn()}
+          disabled
+        />
+      </>,
+    );
+
+    expect(screen.getByLabelText("카카오로 계속하기")).toBeBusy();
+    expect(screen.getByLabelText("Google로 계속하기")).not.toBeBusy();
+  });
+
   test("200ms 미만에 로딩이 끝나면 스피너가 뜨지 않는다", async () => {
     jest.useFakeTimers();
     const { rerender } = await render(

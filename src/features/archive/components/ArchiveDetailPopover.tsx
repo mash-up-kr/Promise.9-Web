@@ -125,6 +125,8 @@ function SortItem({ label, isSelected, onPress }: SortItemProps) {
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: isSelected }}
+      // react-native-web 은 accessibilityState 를 aria 속성으로 내보내지 않는다.
+      aria-pressed={isSelected}
       onPress={onPress}
       className="h-[42px] w-full flex-row items-center gap-2.5 rounded-2xl pr-6 pl-3"
     >

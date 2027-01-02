@@ -45,6 +45,8 @@ export function FolderSelectItem({
       accessibilityRole="radio"
       accessibilityLabel={name}
       accessibilityState={{ checked: isSelected }}
+      // react-native-web 은 accessibilityState 를 aria 속성으로 내보내지 않는다.
+      aria-checked={isSelected}
       onPress={onPress}
       className={itemStyles({ isSelected })}
     >
