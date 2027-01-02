@@ -5,6 +5,7 @@ import {
 import { useCreateFolderMutation } from "@shared/entities/folder/folder.queries";
 import {
   DEFAULT_FOLDER_COLOR,
+  FOLDER_COLOR_LABEL,
   FOLDER_COLOR_OPTIONS,
   FOLDER_TONE_HEX,
   type SelectableFolderColor,
@@ -142,7 +143,7 @@ function Swatch({ color, selected, onSelect }: SwatchProps) {
     <button
       type="button"
       onClick={onSelect}
-      aria-label={color}
+      aria-label={FOLDER_COLOR_LABEL[color]}
       aria-pressed={selected}
       className={clsx(
         "flex size-10 items-center justify-center rounded-full border-2",

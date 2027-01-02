@@ -25,6 +25,22 @@ export const FOLDER_TONE_HEX = {
   orange: "#f1a23f",
 } as const satisfies Record<SelectableFolderColor, string>;
 
+/** 색 버튼의 접근성 이름. 화면에는 보이지 않고 스크린 리더만 읽는다. */
+export const FOLDER_COLOR_LABEL: Record<SelectableFolderColor, string> = {
+  "yellow-green": "연두색",
+  yellow: "노란색",
+  orange: "주황색",
+  "orange-red": "다홍색",
+  red: "빨간색",
+  pink: "분홍색",
+  lime: "라임색",
+  green: "초록색",
+  teal: "민트색",
+  blue: "파란색",
+  slate: "청회색",
+  purple: "보라색",
+};
+
 const HEX_TO_TONE: ReadonlyMap<string, SelectableFolderColor> = new Map(
   Object.entries(FOLDER_TONE_HEX).map(([tone, hex]) => [
     hex,
