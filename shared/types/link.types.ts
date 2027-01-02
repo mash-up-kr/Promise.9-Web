@@ -58,6 +58,8 @@ export interface LinkFolderRef {
 /** GET /links/{id} 상세. */
 export interface LinkDetail extends LinkBase {
   url: string;
+  /** 사용자가 고친 제목. 있으면 title 도 이 값이다. 고치지 않았으면 null */
+  customTitle: string | null;
   /** 소속 폴더 (미분류면 null) */
   folder: LinkFolderRef | null;
   /** 폴더 배지 색. 백엔드 미제공 — mock/UI 전용(folder 가 null 이면 무시). */

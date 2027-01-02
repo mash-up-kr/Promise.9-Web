@@ -1,12 +1,8 @@
 import { Text } from "@promise9/ui/text/Text";
-import {
-  type ComponentType,
-  type RefAttributes,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { type ComponentType, type RefAttributes, useRef } from "react";
 import { TextInput, type TextInputProps, View } from "react-native";
-import { isShareExtension, isWeb } from "@/constants/platform.constants";
+import { isShareExtension } from "@/constants/platform.constants";
+import { useWebTextareaAutoHeight } from "@/hooks/useWebTextareaAutoHeight";
 
 import { MEMO_MAX_LENGTH } from "../link.contracts";
 
@@ -30,17 +26,7 @@ export function MemoFieldBase({
 }: MemoFieldBaseProps) {
   const inputRef = useRef<TextInput>(null);
 
-  // web(react-native-web)의 <textarea>는 내용이 늘어도 자동으로 커지지 않아 직접
-  // 리사이즈한다.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: memo 를 직접 읽지 않고 ref 로 DOM 을 재측정하는 트리거로만 쓴다 — 값이 바뀔 때마다 다시 실행돼야 한다.
-  useLayoutEffect(() => {
-    if (!isWeb) return;
-    // react-native-web 은 여러 줄 입력을 <textarea> 로 그린다.
-    const node = inputRef.current;
-    if (!(node instanceof HTMLTextAreaElement)) return;
-    node.style.height = "auto";
-    node.style.height = `${node.scrollHeight}px`;
-  }, [memo]);
+  useWebTextareaAutoHeight(inputRef, memo);
 
   return (
     <View className="gap-3">

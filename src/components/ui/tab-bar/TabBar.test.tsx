@@ -3,9 +3,20 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ navigate: mockRouterNavigate }),
 }));
 
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+} from "@testing-library/react-native";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
+import { Pressable, StyleSheet, Text } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
+
+import {
+  SnackbarProvider,
+  useSnackbar,
+} from "@/components/ui/snackbar/SnackbarProvider";
 
 import {
   plusButtonStyles,
@@ -98,6 +109,35 @@ describe("TabBar", () => {
     await renderWithSafeArea(<TabBar {...makeProps()} />);
     fireEvent.press(screen.getByRole("button", { name: "링크 추가" }));
     expect(mockRouterNavigate).toHaveBeenCalledWith("/create-link");
+  });
+
+  test("스낵바가 탭 바를 가리지 않게 탭 바 위 16px 에 뜬다", async () => {
+    function ShowButton() {
+      const { show } = useSnackbar();
+      return (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => show({ message: "저장했어요" })}
+        >
+          <Text>show</Text>
+        </Pressable>
+      );
+    }
+    const user = userEvent.setup();
+    await renderWithSafeArea(
+      <SnackbarProvider>
+        <ShowButton />
+        <TabBar {...makeProps()} />
+      </SnackbarProvider>,
+    );
+
+    await user.press(screen.getByText("show"));
+
+    // 탭 바 바닥 여백 max(34, 20) + 높이 60 + 16
+    expect(
+      StyleSheet.flatten(screen.getByTestId("snackbar-host").props.style)
+        .bottom,
+    ).toBe(34 + 60 + 16);
   });
 });
 

@@ -1,6 +1,9 @@
 jest.mock("@/utils/openExternalUrl", () => ({ openExternalUrl: jest.fn() }));
 
-import { APP_STORE_URL } from "@shared/app-install/appInstall.constants";
+import {
+  APP_STORE_URL,
+  PLAY_STORE_URL,
+} from "@shared/app-install/appInstall.constants";
 import { render, screen, userEvent } from "@testing-library/react-native";
 
 import { openExternalUrl } from "@/utils/openExternalUrl";
@@ -17,13 +20,14 @@ describe("AppInstallContent", () => {
     expect(screen.queryByLabelText("앱 설치 QR 코드")).toBeNull();
   });
 
-  // 출시되면 IS_PLAY_STORE_RELEASED 를 켜고 이 테스트를 배지가 보이는 쪽으로 바꾼다.
-  test("Google Play 는 출시 전이라 배지를 숨긴다", async () => {
+  test("Google Play 배지를 누르면 Google Play 를 연다", async () => {
     await render(<AppInstallContent variant="mobile" />);
 
-    expect(
-      screen.queryByRole("link", { name: "Google Play에서 다운로드" }),
-    ).toBeNull();
+    await userEvent
+      .setup()
+      .press(screen.getByRole("link", { name: "Google Play에서 다운로드" }));
+
+    expect(openExternalUrl).toHaveBeenCalledWith(PLAY_STORE_URL);
   });
 
   test("App Store 배지를 누르면 App Store 를 연다", async () => {

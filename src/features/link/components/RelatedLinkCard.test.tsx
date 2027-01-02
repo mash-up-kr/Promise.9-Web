@@ -35,6 +35,22 @@ describe("RelatedLinkCard", () => {
     expect(screen.getByText(baseLink.title)).toBeOnTheScreen();
   });
 
+  // 서버 연관 링크 응답에는 출처가 없어 제목이 비면 고정 문구로 채운다.
+  test("제목이 비면 '제목 없는 링크'를 보여주고 접근성 라벨에도 쓴다", async () => {
+    await render(<RelatedLinkCard link={{ ...baseLink, title: "" }} />);
+    expect(screen.getByText("제목 없는 링크")).toBeOnTheScreen();
+    expect(
+      screen.getByRole("button", { name: "제목 없는 링크 열기" }),
+    ).toBeOnTheScreen();
+  });
+
+  test("제목이 있으면 접근성 라벨은 '<제목> 링크 열기'다", async () => {
+    await render(<RelatedLinkCard link={baseLink} />);
+    expect(
+      screen.getByRole("button", { name: "테스트 링크 제목 링크 열기" }),
+    ).toBeOnTheScreen();
+  });
+
   // 카드 폭이 고정(120px)이라 긴 제목은 최대 2줄까지만 보이고 이후는 말줄임한다.
   test("제목은 최대 2줄로 제한된다", async () => {
     await render(<RelatedLinkCard link={baseLink} />);

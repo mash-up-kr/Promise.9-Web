@@ -3,5 +3,5 @@ export const APP_STORE_URL = "https://apps.apple.com/kr/app/id6808223727";
 export const PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=com.mashup.promise9";
 
-// Google Play 정식 출시 전이라 배지·이동을 숨긴다 — 출시되면 true 로 바꾼다.
-export const IS_PLAY_STORE_RELEASED = false;
+// Google Play 배지·이동 스위치 — 스토어 게시가 내려가면 false 로 되돌린다.
+export const IS_PLAY_STORE_RELEASED = true;

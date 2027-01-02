@@ -1,6 +1,24 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
+import {
+  render,
+  screen,
+  userEvent,
+  within,
+} from "@testing-library/react-native";
 
 import { DatePickerModal } from "./DatePickerModal";
+
+// 어떤 글리프를 어떤 크기로 그리는지 보려고 해당 아이콘만 testID 스텁으로 바꾼다.
+jest.mock("lucide-react-native", () => {
+  const { createElement } = require("react");
+  const { View } = require("react-native");
+  return {
+    ...jest.requireActual("lucide-react-native"),
+    ChevronLeft: (props: object) =>
+      createElement(View, { ...props, testID: "icon-chevron-left" }),
+    ChevronRight: (props: object) =>
+      createElement(View, { ...props, testID: "icon-chevron-right" }),
+  };
+});
 
 beforeEach(() => {
   jest.useFakeTimers({ doNotFake: ["queueMicrotask"] });
@@ -21,6 +39,19 @@ const setup = async () => {
   const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
   return { onConfirm, onClose, user };
 };
+
+// Figma DateTime Picker Modal 106:8605: 32 버튼 안 24px chevron(#276).
+it("월 이동 버튼은 시안의 24px chevron 을 쓴다", async () => {
+  await setup();
+  const previous = within(
+    screen.getByRole("button", { name: "이전 달" }),
+  ).getByTestId("icon-chevron-left");
+  const next = within(
+    screen.getByRole("button", { name: "다음 달" }),
+  ).getByTestId("icon-chevron-right");
+  expect(previous.props.size).toBe(24);
+  expect(next.props.size).toBe(24);
+});
 
 it("오늘 이하·6개월 초과 날짜는 비활성", async () => {
   await setup();

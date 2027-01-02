@@ -14,11 +14,11 @@ type ConnectStatus = "connecting" | "done" | "failed";
 const COPY: Record<ConnectStatus, { title: string; description: string }> = {
   connecting: {
     title: "링띵동 계정 연결",
-    description: "익스텐션에 계정을 연결하고 있어요",
+    description: "확장 프로그램에 계정을 연결하고 있어요",
   },
   done: {
     title: "로그인 완료!",
-    description: "익스텐션에 계정이 연결됐어요",
+    description: "확장 프로그램에 계정이 연결됐어요",
   },
   failed: {
     title: "링띵동 계정 연결",

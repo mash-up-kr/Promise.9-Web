@@ -14,6 +14,7 @@ export const actionButtonStyles = tv({
   variants: {
     // 너비는 지정하지 않는다 — height/padding/min-width 만 소유. 가로는 호출부가 결정한다.
     size: {
+      xsmall: "h-9 px-3.5",
       small: "h-11 min-w-[60px] py-2.5",
       medium: "h-12 min-w-[132px] py-3",
     },
@@ -77,7 +78,15 @@ const labelColorStyles = tv({
 });
 
 type ActionVariant = "primary" | "assistive" | "destructive";
-type ActionSize = "small" | "medium";
+type ActionSize = "xsmall" | "small" | "medium";
+
+// 시안 Action Button / 36 만 44 보다 낮아 모자란 터치 영역을 hitSlop 으로 채운다.
+const XSMALL_HIT_SLOP = { top: 4, bottom: 4 };
+const SPINNER_SIZES = {
+  xsmall: "small",
+  small: "small",
+  medium: "medium",
+} as const;
 
 // 텍스트성 children — string · number · (string|number)[](JSX 가 "저장 {n}개" 를
 // ["저장 ", n, "개"] 배열로 내려보내는 경우). 이 범위 밖(엘리먼트 조립)은 호출부가
@@ -151,6 +160,7 @@ export function ActionButton({
         isLoading={isLoading}
         disabled={disabled}
         accessibilityLabel={resolvedLabel}
+        hitSlop={size === "xsmall" ? XSMALL_HIT_SLOP : undefined}
         // 상태 의존 배경은 코어 상태로 스킨이 계산한다(className 리졸버).
         className={(state) =>
           actionButtonStyles({
@@ -203,9 +213,8 @@ function SpinnerOverlay() {
       pointerEvents="none"
       className="absolute inset-0 items-center justify-center"
     >
-      {/* 버튼 size(small|medium)는 Spinner size 의 부분집합이라 그대로 넘긴다. */}
       <Spinner
-        size={size}
+        size={SPINNER_SIZES[size]}
         tone={variant === "primary" ? "on-light" : "on-dark"}
       />
     </View>
@@ -213,11 +222,11 @@ function SpinnerOverlay() {
 }
 
 function ActionButtonText({ children }: { children: TextLikeChildren }) {
-  const { variant } = useActionButtonStyle();
+  const { size, variant } = useActionButtonStyle();
   const { disabled } = useButtonState();
   return (
     <Text
-      variant="heading-3-medium"
+      variant={size === "xsmall" ? "label-2-semibold" : "heading-3-medium"}
       className={labelColorStyles({ variant, isDimmed: disabled })}
     >
       {children}

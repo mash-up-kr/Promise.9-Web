@@ -1,17 +1,15 @@
-import { LoaderCircle } from "lucide-react-native";
 import { View } from "react-native";
 
-import { Icon } from "../icon/Icon";
+import { SpinnerArcIcon } from "../icon/SpinnerArcIcon";
 
 import { SpinView } from "./SpinView";
 
 const SIZES = { small: 16, medium: 20, large: 24 } as const;
-// SpinnerArc(순수 react-native-svg 래퍼)에는 className→color 매핑이 안 먹혀 raw hex 를 썼지만,
-// lucide 아이콘은 Icon 컴포넌트의 styled() 매핑을 그대로 타므로 토큰 className 을 쓸 수 있다
-// (Icon.test.tsx 가 이 매핑 자체를 검증한다 — 여기서는 재검증하지 않는다).
+// react-native-svg 의 fill 은 className→color 매핑을 타지 않아 토큰 값을 그대로 적는다
+// (opacity-black-100 · opacity-white-100, shared/styles/tokens.css).
 const TONES = {
-  "on-light": "text-opacity-black-100",
-  "on-dark": "text-opacity-white-100",
+  "on-light": "#000000",
+  "on-dark": "#ffffff",
 } as const;
 
 export interface SpinnerProps {
@@ -24,11 +22,7 @@ export function Spinner({ size = "small", tone = "on-light" }: SpinnerProps) {
   return (
     <View accessible accessibilityRole="progressbar">
       <SpinView>
-        <Icon
-          iconNode={LoaderCircle}
-          size={SIZES[size]}
-          className={TONES[tone]}
-        />
+        <SpinnerArcIcon size={SIZES[size]} color={TONES[tone]} />
       </SpinView>
     </View>
   );

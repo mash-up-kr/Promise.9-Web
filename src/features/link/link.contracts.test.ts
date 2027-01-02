@@ -55,6 +55,7 @@ describe("createLinkSchema", () => {
     folderId: null,
     reminder: null,
     memo: "메모",
+    customTitle: null,
     previewUrl: "https://example.com",
   };
 

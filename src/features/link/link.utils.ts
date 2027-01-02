@@ -3,8 +3,8 @@ import type {
   LinkProcessingStatus,
 } from "@shared/types/link.types";
 import { isNil } from "es-toolkit";
-
 import { LINK_PROCESSING } from "./link.constants";
+import { CUSTOM_TITLE_MAX_LENGTH } from "./link.contracts";
 
 /**
  * AI 요약 영역 노출 여부 — 처리 중이거나 요약 텍스트가 있을 때만 보인다.
@@ -15,6 +15,28 @@ export function shouldShowAiSummary(
   summary: string | null,
 ): boolean {
   return status === "PENDING" || (!isNil(summary) && summary.trim() !== "");
+}
+
+/**
+ * 입력한 제목을 서버 `customTitle` 로 바꾼다 — 비었거나 원본 제목과 같으면 null(원본 제목을 쓴다).
+ * 서버는 빈 값과 512자 초과를 400 으로 거부한다. 붙여넣은 줄바꿈은 공백 하나로 바꾼다.
+ */
+export function toCustomTitle(
+  input: string | null,
+  originalTitle: string | null,
+): string | null {
+  const title = normalizeCustomTitle(input);
+  if (!title || title === normalizeCustomTitle(originalTitle)) return null;
+  return title;
+}
+
+/** customTitle 로 보낼 모양으로 다듬는다 — 입력칸을 원본 제목으로 채울 때도 써야 손대지 않으면 null 이 된다. */
+export function normalizeCustomTitle(title: string | null): string {
+  return (title ?? "")
+    .replace(/\r\n?|\n/g, " ")
+    .trim()
+    .slice(0, CUSTOM_TITLE_MAX_LENGTH)
+    .trimEnd();
 }
 
 // Hermes 의 URL 구현이 불완전해 정규식으로 파싱한다.

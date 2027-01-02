@@ -17,6 +17,7 @@ import { Header } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
 import { APP_VERSION } from "@/constants/app.constants";
+import { useExtensionInstall } from "@/features/extension-install/useExtensionInstall";
 
 import { settingsQueries } from "./api/settings.queries";
 import { NotificationSection } from "./components/NotificationSection";
@@ -41,6 +42,7 @@ export function SettingsScreen() {
   const bottomPadding = useTabScreenBottomPadding();
 
   const analyticsCollection = useAnalyticsCollection();
+  const extensionInstall = useExtensionInstall();
   const { logout, isPending: isLoggingOut } = useLogout();
   const [isLogoutOpen, setLogoutOpen] = useState(false);
   const closeLogout = () => setLogoutOpen(false);
@@ -100,6 +102,13 @@ export function SettingsScreen() {
 
           <ListSection title="서비스">
             <ListGroup>
+              {extensionInstall.canInstall && (
+                <ListRow
+                  label="Chrome 확장 프로그램 설치하고 바로 저장하기"
+                  chevron
+                  onPress={extensionInstall.openStore}
+                />
+              )}
               <ListRow
                 label="서비스 이용약관"
                 chevron

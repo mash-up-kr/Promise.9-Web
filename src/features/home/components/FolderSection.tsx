@@ -38,7 +38,7 @@ export function FolderSection({ folder, links }: FolderSectionProps) {
           <Icon
             iconNode={ChevronRight}
             size={16}
-            className="text-text-normal"
+            className="text-icon-alternative"
           />
         </HStack>
       </Pressable>

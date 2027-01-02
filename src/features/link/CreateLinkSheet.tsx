@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
-import { Input, InputField, InputSlot } from "@promise9/ui/input/Input";
+import { InputField, InputSlot } from "@promise9/ui/input/Input";
 import { Text } from "@promise9/ui/text/Text";
 import { ANALYTICS_EVENTS } from "@shared/analytics/analytics.events";
 import {
@@ -11,6 +11,11 @@ import {
   linkQueries,
   useCreateLinkMutation,
 } from "@shared/entities/link/link.queries";
+import {
+  LINK_URL_ERROR_MESSAGES,
+  PASTE_LINK_NOT_FOUND_MESSAGE,
+} from "@shared/link/link.constants";
+import { findLinkInText, normalizeLinkUrl } from "@shared/link/link.utils";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -46,13 +51,18 @@ import { requestReviewAfterSave } from "@/features/app-notice/reviewPrompt";
 import { FolderChipList } from "@/features/link/components/FolderChipList";
 import { LinkPreviewCard } from "@/features/link/components/LinkPreviewCard";
 import { LinkSaveHeaderButton } from "@/features/link/components/LinkSaveHeaderButton";
-import { MemoField } from "@/features/link/components/MemoField";
+import {
+  MemoField,
+  SheetTextInput,
+} from "@/features/link/components/MemoField";
 import { ReminderSection } from "@/features/link/components/ReminderSection";
+import { UrlInput } from "@/features/link/components/UrlInput";
 import {
   type CreateLinkForm,
   createLinkSchema,
   linkUrlSchema,
 } from "@/features/link/link.contracts";
+import { toCustomTitle } from "@/features/link/link.utils";
 import {
   isPastReminder,
   toReminderAtIso,
@@ -76,9 +86,6 @@ import {
   useTutorialTargetAction,
 } from "@/features/tutorial/tutorialTargets";
 import { useTrackClick } from "@/hooks/useTrackClick";
-
-// 시안: 저장 완료·중복 스낵바는 자동 dismiss 를 4초 뒤로 늦춘다(Snackbar 기본 2.5초와 다르다).
-const SAVE_SNACKBAR_DURATION = 4000;
 
 export function CreateLinkSheet() {
   const analytics = useAnalytics();
@@ -107,6 +114,7 @@ export function CreateLinkSheet() {
       folderId: null,
       reminder: null,
       memo: "",
+      customTitle: null,
       previewUrl: parsedInitialUrl.success ? parsedInitialUrl.data : "",
     },
   });
@@ -150,11 +158,20 @@ export function CreateLinkSheet() {
         });
         return;
       }
+      const originalTitle =
+        queryClient.getQueryData(
+          linkQueries.preview(values.previewUrl ?? "").queryKey,
+        )?.title ?? null;
       createLinkMutation.mutate(
         {
           url: parsedUrl.data,
           folderId: values.folderId,
           memo: values.memo?.trim() || null,
+          // 주소를 고치고 확정(blur) 전에 저장하면 고친 제목은 이전 주소의 것이라 보내지 않는다.
+          customTitle:
+            parsedUrl.data === values.previewUrl
+              ? toCustomTitle(values.customTitle, originalTitle)
+              : null,
           reminderAt: values.reminder ? toReminderAtIso(values.reminder) : null,
         },
         {
@@ -175,17 +192,16 @@ export function CreateLinkSheet() {
               if (status === "promptComing") return;
               // 튜토리얼은 5단계 말풍선과 겹치는 완료 스낵바 대신 알림이 닿지 않는다는 경고만 띄운다.
               if (isTutorial && status !== "undeliverable") return;
-              show({
-                ...(status === "undeliverable"
+              show(
+                status === "undeliverable"
                   ? snackbarPresets.notificationsOff(
                       REMINDER_UNDELIVERABLE_MESSAGE,
                       () => navigateFromSheet(ROUTES.SETTINGS),
                     )
                   : snackbarPresets.success("링크를 저장했어요", () =>
                       navigateFromSheet(linkDetailHref(String(created.linkId))),
-                    )),
-                duration: SAVE_SNACKBAR_DURATION,
-              });
+                    ),
+              );
             });
           },
           onError: (error) => {
@@ -201,8 +217,8 @@ export function CreateLinkSheet() {
             if (isAlreadySavedLinkError(error)) {
               // 409 가 담아준 기존 linkId 로 '보기'를 연결한다(서버 PR #109). 없으면(구버전) 문구만.
               const duplicateLinkId = getDuplicateLinkId(error);
-              showInSheet({
-                ...snackbarPresets.duplicate(
+              showInSheet(
+                snackbarPresets.duplicate(
                   "이미 저장된 링크예요",
                   duplicateLinkId != null
                     ? () =>
@@ -211,8 +227,7 @@ export function CreateLinkSheet() {
                         )
                     : undefined,
                 ),
-                duration: SAVE_SNACKBAR_DURATION,
-              });
+              );
               return;
             }
             showInSheet(
@@ -228,7 +243,7 @@ export function CreateLinkSheet() {
   const sheet = (
     <SheetScreen
       onClose={closeSheet}
-      backdropPressBehavior={isSaving || isTutorial ? "none" : "close"}
+      backdropPressBehavior="none"
       isLocked={isSaving || isTutorial}
       header={
         <CreateLinkSheetHeader
@@ -246,6 +261,7 @@ export function CreateLinkSheet() {
           control={control}
           setValue={setValue}
           initialUrl={initialUrl}
+          showSnackbar={showInSheet}
         />
         <AsyncBoundary pending={null} fallback={null}>
           <Controller
@@ -350,6 +366,7 @@ interface UrlPreviewFieldProps {
   control: Control<CreateLinkForm>;
   setValue: UseFormSetValue<CreateLinkForm>;
   initialUrl: string;
+  showSnackbar: (options: SnackbarOptions) => void;
 }
 
 // 시안 통합 카드: previewUrl 이 있으면 LinkPreviewCard(셸 없이) + URL 입력을 하나의 라운드
@@ -358,20 +375,24 @@ function UrlPreviewField({
   control,
   setValue,
   initialUrl,
+  showSnackbar,
 }: UrlPreviewFieldProps) {
   // 클립보드를 자동으로 읽으면 iOS 가 시트를 열 때마다 붙여넣기 권한 팝업을 띄운다.
   // 존재 확인(hasStringAsync)은 팝업이 없으므로 버튼 노출만 결정하고, 실제 읽기는
   // 사용자가 붙여넣기를 눌렀을 때만 한다. 웹은 존재 확인조차 권한 프롬프트를
   // 유발해 버튼을 항상 노출한다.
   const [canPaste, setCanPaste] = useState(isWeb);
-  // 프리뷰는 blur/붙여넣기로 확정된 유효 URL 에 대해서만 조회한다(입력 중엔 idle). previewUrl 은 폼 상태.
+  // 프리뷰는 확정된 유효 URL 에 대해서만 조회한다. previewUrl 은 폼 상태.
   // watch() 는 React Compiler 메모이제이션에 갱신이 막혀 useWatch 로 구독한다.
   const previewUrl = useWatch({ control, name: "previewUrl" }) ?? "";
   const hasPreview = previewUrl.length > 0;
 
   const commitPreview = (value: string) => {
     const parsed = linkUrlSchema.safeParse(value);
-    setValue("previewUrl", parsed.success ? parsed.data : "");
+    const nextPreviewUrl = parsed.success ? parsed.data : "";
+    // 고친 제목은 이전 링크의 것이다 — 다른 주소의 미리보기로 바뀌면 버린다.
+    if (nextPreviewUrl !== previewUrl) setValue("customTitle", null);
+    setValue("previewUrl", nextPreviewUrl);
   };
 
   useEffect(
@@ -395,10 +416,23 @@ function UrlPreviewField({
   const handlePasteUrl = () => {
     Clipboard.getStringAsync()
       .then((text) => {
-        if (text && linkUrlSchema.safeParse(text).success) {
-          setValue("url", text, { shouldValidate: true });
-          commitPreview(text);
+        if (!text.trim()) return;
+        // 링크만 복사했으면 지금처럼 그대로 넣고, 글이 섞였으면 첫 링크만 넣는다.
+        const link = normalizeLinkUrl(text).ok
+          ? { ok: true as const, url: text }
+          : findLinkInText(text);
+        if (!link.ok) {
+          showSnackbar(
+            snackbarPresets.failed(
+              link.reason === "not-found"
+                ? PASTE_LINK_NOT_FOUND_MESSAGE
+                : LINK_URL_ERROR_MESSAGES[link.reason],
+            ),
+          );
+          return;
         }
+        setValue("url", link.url, { shouldValidate: true });
+        commitPreview(link.url);
       })
       // 에러 처리 정책 미확정 — 붙여넣기는 부가 기능이라 실패 시 로깅만 하고 넘어간다.
       .catch(console.error);
@@ -411,14 +445,18 @@ function UrlPreviewField({
       render={({ field }) => (
         <>
           <InputField
+            TextInputComponent={UrlInput}
             placeholder="링크 주소를 입력해주세요"
             autoCapitalize="none"
             keyboardType="url"
             value={field.value}
             onChangeText={(text) => {
               field.onChange(text);
+              // 한 번에 여러 글자가 들어오면 붙여넣기라 바로 확정한다. 한 글자씩 입력하는 중간의 주소(https://t)도
+              // 형식은 올바르므로, 직접 입력한 주소는 blur 에서만 확정한다.
               // 비우면(clear 버튼·전부 삭제) 확정할 URL 이 없다 — blur 를 기다리면 지운 뒤에도 카드가 남는다.
-              if (text.length === 0) commitPreview("");
+              const isPasted = text.length - field.value.length > 1;
+              if (isPasted || text.length === 0) commitPreview(text);
             }}
             onBlur={() => {
               field.onBlur();
@@ -429,7 +467,7 @@ function UrlPreviewField({
             <InputSlot
               accessibilityRole="button"
               onPress={handlePasteUrl}
-              className="pl-3"
+              className="pl-1"
             >
               <Text variant="label-2-semibold" className="text-action-inverse">
                 붙여넣기
@@ -441,17 +479,32 @@ function UrlPreviewField({
     />
   );
 
-  if (!hasPreview) {
-    return <Input variant="field">{urlField}</Input>;
-  }
-
+  // 입력 중에 프리뷰가 생겨도 입력칸이 다시 만들어져 포커스를 잃지 않게 두 상태를 한 트리로 그린다.
   return (
     <View className="w-full rounded-[20px] bg-opacity-white-10">
-      <View className="px-4 pt-4">
-        <LinkPreviewCard url={previewUrl} isBare />
-        <View className="mt-4 h-px w-full bg-opacity-white-10" />
+      {hasPreview && (
+        <View className="px-4 pt-4">
+          <Controller
+            control={control}
+            name="customTitle"
+            render={({ field }) => (
+              <LinkPreviewCard
+                url={previewUrl}
+                isBare
+                customTitle={field.value}
+                onChangeCustomTitle={field.onChange}
+                TitleInput={SheetTextInput}
+              />
+            )}
+          />
+          <View className="mt-4 h-px w-full bg-opacity-white-10" />
+        </View>
+      )}
+      <View
+        className={`flex-row items-center gap-2 ${hasPreview ? "h-13 px-4" : "min-h-13 p-4"}`}
+      >
+        {urlField}
       </View>
-      <View className="h-13 flex-row items-center px-4">{urlField}</View>
     </View>
   );
 }

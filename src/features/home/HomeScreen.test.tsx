@@ -4,6 +4,26 @@ jest.mock("@shared/api", () => {
   return { apiClient: { get: jest.fn() }, ...errors };
 });
 
+// 노출 조건·동작은 자체 테스트가 있다 — 여기선 홈 어디에 놓이는지만 본다.
+jest.mock("@/features/extension-install/ExtensionInstallCard", () => {
+  const { createElement } = require("react");
+  const { Text } = require("react-native");
+  return {
+    ExtensionInstallCard: () => createElement(Text, null, "확장 프로그램 안내"),
+  };
+});
+
+// 어떤 글리프를 그리는지 보려고 해당 아이콘만 testID 스텁으로 바꾼다.
+jest.mock("@promise9/ui/icon/FolderIcon", () => {
+  const { createElement } = require("react");
+  const { View } = require("react-native");
+  return {
+    ...jest.requireActual("@promise9/ui/icon/FolderIcon"),
+    FolderIcon: (props: object) =>
+      createElement(View, { ...props, testID: "icon-folder" }),
+  };
+});
+
 import { apiClient } from "@shared/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react-native";
@@ -176,6 +196,24 @@ describe("HomeScreen", () => {
   });
 
   // 시안 정책: 저장된 링크가 하나도 없으면 헤더만 남기고 화면 전체를 대체한다.
+  test("링크가 있는 홈에 확장 프로그램 안내를 둔다", async () => {
+    mockApi();
+    await renderScreen();
+
+    expect(await screen.findByText("최근 저장")).toBeOnTheScreen();
+    expect(screen.getByText("확장 프로그램 안내")).toBeOnTheScreen();
+  });
+
+  test("빈 홈에도 확장 프로그램 안내를 둔다", async () => {
+    mockApi({ links: () => linkListData([]) });
+    await renderScreen();
+
+    expect(
+      await screen.findByText("아직 저장된 링크가 없어요"),
+    ).toBeOnTheScreen();
+    expect(screen.getByText("확장 프로그램 안내")).toBeOnTheScreen();
+  });
+
   test("링크가 하나도 없으면 전체 빈 상태를 보여준다", async () => {
     mockApi({ links: () => linkListData([]) });
 
@@ -210,6 +248,8 @@ describe("HomeScreen", () => {
     expect(
       screen.getByRole("button", { name: "새 폴더 만들기" }),
     ).toBeOnTheScreen();
+    // Figma Empty State - Folders 는 채운 폴더 글리프(Icon/Folder)다(#236).
+    expect(screen.getByTestId("icon-folder")).toBeOnTheScreen();
     // 최근 저장은 그대로 남는다.
     expect(screen.getByText("최근 저장")).toBeOnTheScreen();
   });

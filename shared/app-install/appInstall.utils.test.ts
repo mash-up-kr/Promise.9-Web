@@ -43,6 +43,10 @@ describe("getStoreUrl", () => {
     expect(getStoreUrl("android", true)).toBe(PLAY_STORE_URL);
   });
 
+  test("Google Play 는 출시됐으니 기본값으로 Android 를 Google Play 로 보낸다", () => {
+    expect(getStoreUrl("android")).toBe(PLAY_STORE_URL);
+  });
+
   test("판별할 수 없으면 안내 페이지(null)로 둔다", () => {
     expect(getStoreUrl(null, true)).toBeNull();
   });

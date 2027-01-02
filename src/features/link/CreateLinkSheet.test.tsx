@@ -91,6 +91,11 @@ import { CreateLinkSheet } from "./CreateLinkSheet";
 const mockGet = apiClient.get as jest.Mock;
 const mockPost = apiClient.post as jest.Mock;
 
+// 입력하다 잠깐 쉰 시간.
+const TYPING_PAUSE_MS = 600;
+const wait = (ms: number) =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
 const FOLDERS_RESPONSE = {
   systemFolders: {
     all: { linkCount: 3 },
@@ -265,6 +270,7 @@ describe("CreateLinkSheet", () => {
         url: "https://example.com",
         folderId: 1,
         memo: null,
+        customTitle: null,
         reminderAt: expect.stringMatching(
           /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00[+-]\d{2}:\d{2}$/,
         ),
@@ -433,6 +439,7 @@ describe("CreateLinkSheet", () => {
         url: "https://example.com",
         folderId: null,
         memo: null,
+        customTitle: null,
         reminderAt: null,
       }),
     );
@@ -454,6 +461,7 @@ describe("CreateLinkSheet", () => {
         url: "https://example.com",
         folderId: null,
         memo: "기억할 것",
+        customTitle: null,
         reminderAt: null,
       }),
     );
@@ -673,12 +681,15 @@ describe("CreateLinkSheet", () => {
     await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
   });
 
-  test("백드롭을 누르면 시트가 닫힌다", async () => {
+  // 시안 닫기 정책: 배경을 눌러 닫히면 입력하던 내용이 사라진다 — 취소 버튼·아래로 내리기로만 닫는다.
+  test("백드롭을 눌러도 시트가 닫히지 않는다", async () => {
     await renderSheet();
 
     await fireEvent.press(screen.getByLabelText("sheet-backdrop"));
 
-    await waitFor(() => expect(mockDispatch).toHaveBeenCalled());
+    // 닫기는 누른 뒤 비동기로 일어난다 — 바로 단언하면 닫히는 시트도 통과한다.
+    await wait(50);
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 
   test("저장 중에는 취소 버튼을 눌러도 시트가 닫히지 않는다", async () => {
@@ -746,6 +757,53 @@ describe("CreateLinkSheet", () => {
     );
   });
 
+  describe("붙여넣기 — 복사한 글에서 링크 찾기", () => {
+    async function pasteText(text: string) {
+      const Clipboard = jest.requireMock("expo-clipboard");
+      Clipboard.hasStringAsync.mockResolvedValueOnce(true);
+      Clipboard.getStringAsync.mockResolvedValueOnce(text);
+      await renderSheet();
+      await waitFor(() => expect(screen.getByText("붙여넣기")).toBeTruthy());
+      await fireEvent.press(screen.getByText("붙여넣기"));
+    }
+    const urlInputValue = () =>
+      screen.getByPlaceholderText("링크 주소를 입력해주세요").props.value;
+
+    test("글과 링크가 섞여 있으면 첫 번째 링크만 안내 없이 넣는다", async () => {
+      await pasteText(
+        "이 글 꼭 봐 https://toss.tech/a 그리고 https://toss.tech/b",
+      );
+      await waitFor(() => expect(urlInputValue()).toBe("https://toss.tech/a"));
+      expect(screen.queryByText(/찾지 못했어요/)).toBeNull();
+    });
+
+    test("링크가 없는 글이면 칸을 비우고 실패 스낵바로 알린다", async () => {
+      await pasteText("오늘 점심 뭐 먹지");
+      expect(
+        await screen.findByText("복사한 내용에서 링크 주소를 찾지 못했어요"),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText("다시 시도")).toBeNull();
+      expect(urlInputValue()).toBe("");
+    });
+
+    test("저장할 수 없는 링크면 칸을 비우고 사유 문구를 스낵바로 알린다", async () => {
+      await pasteText("여기 https://toss.tech@evil.com 눌러봐");
+      expect(
+        await screen.findByText(
+          "보안상 계정 정보(@)가 담긴 링크는 저장할 수 없어요",
+        ),
+      ).toBeOnTheScreen();
+      expect(urlInputValue()).toBe("");
+    });
+
+    test("클립보드가 비어 있으면 아무 일도 없다", async () => {
+      await pasteText("   ");
+      await act(async () => {});
+      expect(screen.queryByText(/찾지 못했어요/)).toBeNull();
+      expect(urlInputValue()).toBe("");
+    });
+  });
+
   test("클립보드 읽기가 실패해도 크래시 없이 console.error 로만 남긴다", async () => {
     const Clipboard = jest.requireMock("expo-clipboard");
     const error = new Error("clipboard denied");
@@ -779,6 +837,54 @@ describe("CreateLinkSheet", () => {
     await fireEvent.changeText(input, "https://toss.tech/x");
     await fireEvent(input, "blur");
     expect(await screen.findByText("프리뷰 제목")).toBeOnTheScreen();
+  });
+
+  test("올바른 주소를 붙여넣으면 blur 없이도 프리뷰 카드가 바로 뜬다", async () => {
+    mockGetByUrl({
+      "/links/preview": {
+        title: "프리뷰 제목",
+        source: "toss.tech",
+        thumbnailUrl: "https://img.test/og.png",
+      },
+    });
+    await renderSheet();
+    await fireEvent.changeText(
+      screen.getByPlaceholderText("링크 주소를 입력해주세요"),
+      "https://toss.tech/x",
+    );
+    expect(await screen.findByText("프리뷰 제목")).toBeOnTheScreen();
+  });
+
+  // 입력 중간의 주소(https://t, naver.co)도 형식은 올바르다 — 쉬었다는 이유로 확정하면 엉뚱한 미리보기가 뜬다.
+  test("한 글자씩 입력하다 멈춰도 프리뷰를 요청하지 않고, blur 하면 요청한다", async () => {
+    const previewRequestOf = (url: string) =>
+      ["/links/preview", expect.objectContaining({ params: { url } })] as const;
+    await renderSheet();
+    const urlInput = () =>
+      screen.getByPlaceholderText("링크 주소를 입력해주세요");
+    for (let length = 1; length <= "https://t".length; length++) {
+      await fireEvent.changeText(urlInput(), "https://t".slice(0, length));
+    }
+    await wait(TYPING_PAUSE_MS);
+    expect(mockGet).not.toHaveBeenCalledWith(...previewRequestOf("https://t"));
+
+    await fireEvent(urlInput(), "blur");
+    await waitFor(() =>
+      expect(mockGet).toHaveBeenCalledWith(...previewRequestOf("https://t")),
+    );
+  });
+
+  // 입력칸이 다시 만들어지면 입력 중이던 포커스(키보드)를 잃는다.
+  test("프리뷰 카드가 떠도 주소 입력칸은 다시 만들어지지 않는다", async () => {
+    await renderSheet();
+    const input = screen.getByPlaceholderText("링크 주소를 입력해주세요");
+    await fireEvent.changeText(input, "https://toss.tech/x");
+    await screen.findByText("기본");
+
+    // toBe 로 요소를 직접 비교하면 실패할 때 트리 전체를 출력하느라 멈춘다.
+    expect(
+      screen.getByPlaceholderText("링크 주소를 입력해주세요") === input,
+    ).toBe(true);
   });
 
   // 프리뷰는 blur 로 확정되지만, 비우는 순간엔 확정할 URL 이 없으니 카드도 바로 걷어야 한다.
@@ -902,6 +1008,173 @@ describe("CreateLinkSheet", () => {
     );
   });
 
+  describe("제목 수정", () => {
+    const TITLE_PREVIEW = {
+      title: "프리뷰 제목",
+      source: "toss.tech",
+      thumbnailUrl: null,
+    };
+
+    async function openPreview(url = "https://toss.tech/x") {
+      mockGetByUrl({ "/links/preview": TITLE_PREVIEW });
+      await renderSheet();
+      const input = screen.getByPlaceholderText("링크 주소를 입력해주세요");
+      await fireEvent.changeText(input, url);
+      await fireEvent(input, "blur");
+      await screen.findByText("프리뷰 제목");
+    }
+
+    const urlInput = () =>
+      screen.getByPlaceholderText("링크 주소를 입력해주세요");
+
+    async function editTitle(title: string) {
+      const user = userEvent.setup();
+      await user.press(screen.getByRole("button", { name: "제목 수정" }));
+      await fireEvent.changeText(
+        screen.getByDisplayValue("프리뷰 제목"),
+        title,
+      );
+    }
+
+    // 수정 중에 헤더 [저장]을 눌러도 입력 중인 제목으로 저장한다(시안 G-2).
+    test("고친 제목을 앞뒤 공백을 빼고 customTitle 로 저장한다", async () => {
+      await openPreview();
+      await editTitle("  다시 읽을 글 ");
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({ customTitle: "다시 읽을 글" }),
+        ),
+      );
+    });
+
+    test("원본 제목과 같게 두면 customTitle: null 로 저장한다", async () => {
+      await openPreview();
+      await editTitle("프리뷰 제목");
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({ customTitle: null }),
+        ),
+      );
+    });
+
+    test("512자를 넘고 앞에 줄바꿈이 있는 원본 제목도 손대지 않고 끝내면 customTitle: null", async () => {
+      const longTitle = `\r\n${"가".repeat(600)}`;
+      mockGetByUrl({
+        "/links/preview": { ...TITLE_PREVIEW, title: longTitle },
+      });
+      await renderSheet();
+      const input = screen.getByPlaceholderText("링크 주소를 입력해주세요");
+      await fireEvent.changeText(input, "https://toss.tech/x");
+      await fireEvent(input, "blur");
+      const user = userEvent.setup();
+      await user.press(
+        await screen.findByRole("button", { name: "제목 수정" }),
+      );
+      await user.press(screen.getByRole("button", { name: "제목 수정 완료" }));
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({ customTitle: null }),
+        ),
+      );
+    });
+
+    // 고친 제목은 이전 링크의 것이다 — 다른 주소의 미리보기가 뜨면 버린다.
+    test("제목을 고친 뒤 URL 을 다른 주소로 바꾸면 고친 제목을 버린다", async () => {
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "제목 수정 완료" }));
+
+      await fireEvent.changeText(urlInput(), "https://toss.tech/y");
+      await fireEvent(urlInput(), "blur");
+      expect(await screen.findByText("프리뷰 제목")).toBeOnTheScreen();
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({
+            url: "https://toss.tech/y",
+            customTitle: null,
+          }),
+        ),
+      );
+    });
+
+    test("같은 주소로 다시 확정하면 고친 제목을 유지한다", async () => {
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "제목 수정 완료" }));
+
+      await fireEvent(urlInput(), "blur");
+      expect(screen.getByText("다시 읽을 글")).toBeOnTheScreen();
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({ customTitle: "다시 읽을 글" }),
+        ),
+      );
+    });
+
+    test("주소를 한 글자 고쳤다가 같은 주소로 되돌리면 고친 제목을 유지한다", async () => {
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "제목 수정 완료" }));
+
+      await fireEvent.changeText(urlInput(), "https://toss.tech/xy");
+      await wait(TYPING_PAUSE_MS);
+      await fireEvent.changeText(urlInput(), "https://toss.tech/x");
+      await wait(TYPING_PAUSE_MS);
+      await fireEvent(urlInput(), "blur");
+      expect(screen.getByText("다시 읽을 글")).toBeOnTheScreen();
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({
+            url: "https://toss.tech/x",
+            customTitle: "다시 읽을 글",
+          }),
+        ),
+      );
+    });
+
+    // 주소만 고치고 확정(blur) 없이 바로 저장하면 고친 제목은 이전 주소의 것이다.
+    test("주소를 바꾸고 확정 전에 저장하면 고친 제목을 보내지 않는다", async () => {
+      await openPreview();
+      await editTitle("다시 읽을 글");
+      await fireEvent.changeText(urlInput(), "https://toss.tech/y");
+      await pressSave();
+
+      await waitFor(() =>
+        expect(mockPost).toHaveBeenCalledWith(
+          "/links",
+          expect.objectContaining({
+            url: "https://toss.tech/y",
+            customTitle: null,
+          }),
+        ),
+      );
+    });
+  });
+
   describe("튜토리얼", () => {
     const TUTORIAL_URL = "https://www.instagram.com/p/DgPUUjqGECQ/";
 
@@ -916,6 +1189,14 @@ describe("CreateLinkSheet", () => {
     afterEach(() => {
       configure({ defaultIncludeHiddenElements: false });
       resetTutorial();
+    });
+
+    // 같은 저장 시트라 튜토리얼에서만 숨기는 예외를 두지 않는다(시안 핸드오프).
+    test("튜토리얼 저장 시트에도 제목 수정 버튼이 보인다", async () => {
+      await renderSheet();
+      expect(
+        await screen.findByRole("button", { name: "제목 수정" }),
+      ).toBeOnTheScreen();
     });
 
     test("1단계에서 열리면 2단계로 가고 튜토리얼 링크를 채운다", async () => {
@@ -939,6 +1220,7 @@ describe("CreateLinkSheet", () => {
           url: TUTORIAL_URL,
           folderId: null,
           memo: null,
+          customTitle: null,
           reminderAt: expect.stringMatching(/T09:00:00\+09:00$/),
         }),
       );

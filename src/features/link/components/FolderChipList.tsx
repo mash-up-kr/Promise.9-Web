@@ -5,19 +5,22 @@ import { folderQueries } from "@shared/entities/folder/folder.queries";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react-native";
 import { useEffect, useRef } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { tv } from "@/lib/tv";
+
+import { FolderChipScrollView } from "./FolderChipScrollView";
 
 // 미분류 folder 아이콘 색 = folder/gray(#65656b), FolderBadge 와 동일한 Figma 기준.
 const UNCLASSIFIED_ICON_COLOR = "#65656B";
 
 // 시안 Folder Chip / SaveSheet: h40·px12·gap4, 선택=white-10 bg, 비선택=white-05 테두리만.
+// 선택해도 칩 폭이 그대로이도록 테두리 폭은 두 상태 모두 두고 색만 바꾼다.
 const chipStyles = tv({
-  base: "h-10 flex-row items-center gap-1 rounded-full px-3",
+  base: "h-10 flex-row items-center gap-1 rounded-full border px-3",
   variants: {
     isSelected: {
-      true: "bg-opacity-white-10",
-      false: "border border-opacity-white-05",
+      true: "border-transparent bg-opacity-white-10",
+      false: "border-opacity-white-05",
     },
   },
 });
@@ -63,10 +66,15 @@ export function FolderChipList({
           hitSlop={8}
           onPress={onAddFolder}
         >
-          <Icon iconNode={Plus} size={24} className="text-icon-accent" />
+          <Icon
+            iconNode={Plus}
+            size={24}
+            strokeWidth={2}
+            className="text-icon-accent"
+          />
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <FolderChipScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View className="flex-row gap-1.5">
           <FolderChip
             label="미분류"
@@ -84,7 +92,7 @@ export function FolderChipList({
             />
           ))}
         </View>
-      </ScrollView>
+      </FolderChipScrollView>
     </View>
   );
 }

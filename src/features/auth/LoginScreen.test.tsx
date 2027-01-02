@@ -564,7 +564,7 @@ describe("LoginScreen", () => {
       );
       // 홈으로 가지 않고 연결 화면을 보여준다 — 연결이 끝나면 익스텐션이 이 탭을 닫는다.
       expect(
-        await screen.findByText("익스텐션에 계정이 연결됐어요"),
+        await screen.findByText("확장 프로그램에 계정이 연결됐어요"),
       ).toBeOnTheScreen();
       expect(mockReplace).not.toHaveBeenCalled();
     });
@@ -582,7 +582,7 @@ describe("LoginScreen", () => {
         ),
       );
       expect(
-        await screen.findByText("익스텐션에 계정이 연결됐어요"),
+        await screen.findByText("확장 프로그램에 계정이 연결됐어요"),
       ).toBeOnTheScreen();
       // 소셜 로그인 화면을 거치지 않는다.
       expect(
@@ -608,7 +608,7 @@ describe("LoginScreen", () => {
       await fireEvent.press(screen.getByRole("button", { name: "다시 시도" }));
 
       expect(
-        await screen.findByText("익스텐션에 계정이 연결됐어요"),
+        await screen.findByText("확장 프로그램에 계정이 연결됐어요"),
       ).toBeOnTheScreen();
     });
 

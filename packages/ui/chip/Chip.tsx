@@ -104,6 +104,7 @@ function ChipIcon({ iconNode }: { iconNode: IconComponent }) {
     <Icon
       iconNode={iconNode}
       size={ICON_SIZE}
+      strokeWidth={1}
       className="text-opacity-white-60"
     />
   );
