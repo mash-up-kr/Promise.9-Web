@@ -1207,6 +1207,65 @@ describe("LinkDetailScreen — 제목 수정", () => {
     expect(screen.queryByText(UNDO)).toBeNull();
   });
 
+  // 저장이 끝나기 전에 다시 연 화면은 예전 제목으로 수정을 시작한다 — 손대지 않은 예전 제목으로 덮지 않는다.
+  test("수정하는 동안 서버 제목이 바뀌어도, 손대지 않았으면 저장하지 않는다", async () => {
+    const client = createClient();
+    const { rerender } = await render(screenTree(client));
+    await startEditing();
+    mockDetailData.current = {
+      ...mockLinkDetail,
+      title: "고친 제목",
+      customTitle: "고친 제목",
+    };
+    await rerender(screenTree(client));
+    await rerender(screenTree(client, false));
+    await act(async () => {});
+
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(screen.queryByText(UNDO)).toBeNull();
+  });
+
+  test.each([
+    "되돌리기가 떠 있을 때",
+    "앞선 저장의 응답이 늦을 때",
+  ])("떠난 뒤 다시 열어 다른 제목을 저장했으면, 앞선 되돌리기로 덮지 않는다 — %s", async (timing) => {
+    const isLate = timing === "앞선 저장의 응답이 늦을 때";
+    const firstSave = deferred();
+    mockUpdate.mockReturnValueOnce(firstSave.promise);
+    const client = createClient();
+    const { rerender } = await render(screenTree(client));
+    await fireEvent.changeText(await startEditing(), "첫 제목");
+    await rerender(screenTree(client, false));
+    if (!isLate) await act(async () => firstSave.resolve());
+    await rerender(screenTree(client));
+    await fireEvent.changeText(await startEditing(), "둘째 제목");
+    await fireEvent(titleInput(), "blur");
+
+    if (isLate) {
+      await act(async () => firstSave.resolve());
+      expect(screen.queryByText(UNDO)).toBeNull();
+    } else {
+      await userEvent.setup().press(screen.getByText(UNDO));
+    }
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  test("삭제를 기다리는 동안 고친 제목은 저장하지 않는다", async () => {
+    const deletion = deferred();
+    mockDelete.mockReturnValueOnce(deletion.promise);
+    await renderAndLeave(async () => {
+      await userEvent.setup().press(screen.getByLabelText("mock-delete"));
+      await userEvent
+        .setup()
+        .press(screen.getByRole("button", { name: "삭제" }));
+      await fireEvent.changeText(await startEditing(), "고친 제목");
+      await act(async () => deletion.resolve());
+    });
+    await act(async () => {});
+
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
   test("떠나며 저장에 실패하면 되돌리기 대신 다시 시도를 보여 준다", async () => {
     mockUpdate.mockRejectedValueOnce(new Error("PATCH 실패"));
     await renderAndLeave(async () => {
