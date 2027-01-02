@@ -42,7 +42,7 @@ export function RelatedLinkCard({ link }: RelatedLinkCardProps) {
       className="w-[120px] shrink-0 gap-2"
     >
       {hasThumbnail ? (
-        <View className="h-[150px] w-[120px] shrink-0 overflow-hidden rounded-[12px] bg-background-thumbnail">
+        <View className="h-[150px] w-[120px] shrink-0 overflow-hidden rounded-[16px] bg-background-thumbnail">
           {isLandscape && (
             <Image
               testID="related-thumb-blur"
@@ -77,7 +77,7 @@ export function RelatedLinkCard({ link }: RelatedLinkCardProps) {
       ) : (
         <ThumbnailFallback
           testID="related-thumb-placeholder"
-          className="h-[150px] w-[120px] shrink-0 rounded-[12px]"
+          className="h-[150px] w-[120px] shrink-0 rounded-[16px]"
         />
       )}
       <Text variant="body-4" numberOfLines={2} className="w-[120px]">

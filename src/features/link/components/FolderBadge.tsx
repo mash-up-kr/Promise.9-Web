@@ -7,23 +7,21 @@ import { ChevronRight } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import { tv } from "@/lib/tv";
 
+// 시안 1657:20752: 칩 높이 26(13/16 글자 + 위아래 5).
 const badgeStyles = tv({
-  base: "flex-row items-center gap-1.5 rounded-lg px-2 py-1",
+  base: "flex-row items-center gap-1.5 rounded-lg px-2 py-[5px]",
 });
-
-// 미분류 folder 아이콘 색 = folder/gray(#65656b), Figma 기준. 아이콘은 hex color prop 만 받아 리터럴로 둔다.
-const UNCLASSIFIED_ICON_COLOR = "#65656B";
 
 type FolderStyle = { badge: string; label: string; iconColor: string };
 
 // 폴더 색 → 배지 배경(subtle)/텍스트(solid) className + 아이콘 hex.
 // NativeWind 는 동적 클래스(`bg-folder-${tone}-subtle`)를 스캔 못 해 리터럴로 나열한다.
-// gray 는 folder-gray-subtle 토큰이 없어 중립색으로 폴백한다.
+// gray 는 시안 Folder Chip 의 Color=Gray(106:10395) — 미분류와 팔레트 밖 색 폴더가 함께 쓴다.
 const FOLDER_STYLE: Record<FolderColor, FolderStyle> = {
   gray: {
-    badge: "bg-opacity-white-10",
-    label: "text-icon-alternative",
-    iconColor: UNCLASSIFIED_ICON_COLOR,
+    badge: "bg-gray-700",
+    label: "text-opacity-white-60",
+    iconColor: "rgba(255, 255, 255, 0.5)",
   },
   blue: {
     badge: "bg-folder-blue-subtle",
@@ -106,13 +104,16 @@ export function FolderBadge({
   onSelectFolder,
   onOpenFolder,
 }: FolderBadgeProps) {
-  // 미분류: 투명 배지("미분류") + 우측 "폴더선택"
+  // 미분류: 회색 칩("미분류") + 우측 "폴더선택"
   if (folder == null) {
     return (
       <View className="w-full flex-row items-center justify-between">
-        <View className="flex-row items-center gap-1.5 py-1">
-          <FolderIcon color={UNCLASSIFIED_ICON_COLOR} />
-          <Text variant="label-2-medium" className="text-icon-alternative">
+        <View className={badgeStyles({ class: DEFAULT_FOLDER_STYLE.badge })}>
+          <FolderIcon color={DEFAULT_FOLDER_STYLE.iconColor} />
+          <Text
+            variant="label-2-semibold"
+            className={DEFAULT_FOLDER_STYLE.label}
+          >
             미분류
           </Text>
         </View>

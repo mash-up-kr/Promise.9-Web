@@ -1,10 +1,24 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, userEvent } from "@testing-library/react-native";
+import {
+  render,
+  screen,
+  userEvent,
+  within,
+} from "@testing-library/react-native";
 import { Suspense } from "react";
 
 // client.ts 는 import 시 EXPO_PUBLIC_API_BASE_URL 를 요구하므로 apiClient 만 mock 한다.
 // 캐시를 직접 시딩해 queryFn 은 호출되지 않는다.
 jest.mock("@shared/api", () => ({ apiClient: { get: jest.fn() } }));
+// 칩마다 어떤 색으로 폴더 아이콘을 그리는지 보려고 색을 prop 으로 드러내는 스텁으로 바꾼다.
+jest.mock("@promise9/ui/icon/FolderIcon", () => {
+  const { View } = jest.requireActual("react-native");
+  return {
+    FolderIcon: ({ color }: { color?: string }) => (
+      <View testID="folder-icon" color={color} />
+    ),
+  };
+});
 
 import { folderKeys } from "@shared/entities/folder/folder.keys";
 
@@ -84,6 +98,16 @@ describe("FolderChipList", () => {
     expect(unselected.split(" ")).toContain("border");
     expect(selected.split(" ")).toContain("border");
     expect(selected.split(" ")).toContain("border-transparent");
+  });
+
+  // #299 D1 — 팔레트 밖 색(기본색 #000000 등)은 보관함·링크 상세처럼 회색 폴더로 그린다.
+  it("팔레트 색은 그 색으로, 팔레트에 없는 색은 회색으로 폴더 아이콘을 그린다", async () => {
+    await renderList({ value: null, onChange: jest.fn() });
+    const iconColor = (name: string) =>
+      within(screen.getByRole("button", { name })).getByTestId("folder-icon")
+        .props.color;
+    expect(iconColor("디자인")).toBe("#d5d76a");
+    expect(iconColor("개발")).toBe("#65656B");
   });
 
   it("'+' 탭 → onAddFolder 호출", async () => {

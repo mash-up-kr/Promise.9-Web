@@ -2,6 +2,10 @@ import { FolderIcon } from "@promise9/ui/icon/FolderIcon";
 import { Icon } from "@promise9/ui/icon/Icon";
 import { Text } from "@promise9/ui/text/Text";
 import { folderQueries } from "@shared/entities/folder/folder.queries";
+import {
+  FOLDER_TONE_HEX,
+  hexToFolderTone,
+} from "@shared/folder/folder.constants";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react-native";
 import { useEffect, useRef } from "react";
@@ -74,27 +78,36 @@ export function FolderChipList({
           />
         </Pressable>
       </View>
-      <FolderChipScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View className="flex-row gap-1.5">
-          <FolderChip
-            label="미분류"
-            iconColor={UNCLASSIFIED_ICON_COLOR}
-            isSelected={value === null}
-            onPress={() => onChange(null)}
-          />
-          {folders.map((folder) => (
+      {/* 시안은 칩 목록이 화면 오른쪽 끝까지 이어진다 — 시트의 오른쪽 여백(20)만큼 밖으로 늘리고 끝에 같은 여백을 둔다. */}
+      <View className="-mr-5">
+        <FolderChipScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View className="flex-row gap-1.5 pr-5">
             <FolderChip
-              key={folder.folderId}
-              label={folder.folderName}
-              iconColor={folder.color}
-              isSelected={value === folder.folderId}
-              onPress={() => onChange(folder.folderId)}
+              label="미분류"
+              iconColor={UNCLASSIFIED_ICON_COLOR}
+              isSelected={value === null}
+              onPress={() => onChange(null)}
             />
-          ))}
-        </View>
-      </FolderChipScrollView>
+            {folders.map((folder) => (
+              <FolderChip
+                key={folder.folderId}
+                label={folder.folderName}
+                iconColor={folderIconColor(folder.color)}
+                isSelected={value === folder.folderId}
+                onPress={() => onChange(folder.folderId)}
+              />
+            ))}
+          </View>
+        </FolderChipScrollView>
+      </View>
     </View>
   );
+}
+
+// 팔레트 밖 색(기본색 #000000 등)은 보관함·링크 상세처럼 회색 폴더로 그린다.
+function folderIconColor(hex: string) {
+  const tone = hexToFolderTone(hex);
+  return tone === "gray" ? UNCLASSIFIED_ICON_COLOR : FOLDER_TONE_HEX[tone];
 }
 
 interface FolderChipProps {

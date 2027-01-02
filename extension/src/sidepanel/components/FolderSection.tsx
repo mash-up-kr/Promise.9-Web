@@ -3,6 +3,7 @@ import {
   type FolderListResponse,
   folderQueries,
 } from "@shared/entities/folder/folder.queries";
+import { hexToFolderTone } from "@shared/folder/folder.constants";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Plus } from "lucide-react-native";
@@ -46,7 +47,12 @@ export function FolderSection({
           <FolderChip
             key={folder.folderId}
             label={folder.folderName}
-            color={folder.color}
+            // 팔레트 밖 색(기본색 #000000 등)은 앱과 같이 회색 폴더로 그린다.
+            color={
+              hexToFolderTone(folder.color) === "gray"
+                ? undefined
+                : folder.color
+            }
             selected={selectedFolderId === folder.folderId}
             onClick={() => onSelect(folder.folderId)}
           />
