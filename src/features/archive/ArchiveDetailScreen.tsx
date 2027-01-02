@@ -531,7 +531,8 @@ interface SelectionActionBarProps {
 
 function SelectionActionBar({ children }: SelectionActionBarProps) {
   const insets = useSafeAreaInsets();
-  const paddingBottom = Math.max(insets.bottom, 20);
+  // 시안 1:1754: 버튼 아래 여백 28.
+  const paddingBottom = Math.max(insets.bottom, 28);
   useSnackbarBottomInset(SELECTION_BUTTON_HEIGHT + paddingBottom);
 
   return (

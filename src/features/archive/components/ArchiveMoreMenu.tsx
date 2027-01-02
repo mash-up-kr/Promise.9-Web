@@ -4,8 +4,8 @@ import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { Popover } from "@/components/ui/popover/Popover";
 import { PopoverMenuItem } from "@/components/ui/popover/PopoverMenuItem";
 
-// Figma "More Menu"(75:14641): 화면 우측 9px 여백, 너비 170px. 세로는 Popover 가 트리거 아래로 붙인다.
-const MENU_ANCHOR = { right: 9 };
+// Figma "More Menu"(1:1903): 화면 우측 20px 여백(더보기 버튼과 우측 끝이 맞음), 너비 170px. 세로는 Popover 가 트리거 아래로 붙인다.
+const MENU_ANCHOR = { right: 20 };
 const MENU_WIDTH = 170;
 
 export interface ArchiveMoreMenuProps {
