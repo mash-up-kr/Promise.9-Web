@@ -103,3 +103,11 @@ test("Android 는 저장소의 google-services.json 을 쓴다", () => {
   expect(file).toBe("./google-services.json");
   expect(fs.existsSync(path.join(__dirname, file))).toBe(true);
 });
+
+// Play 는 DEX 가 10MB 를 넘는 앱에 난독화 25% 이상을 요구한다(2027-02-15 시행) — 꺼지면 노출·게시가 제한될 수 있다.
+test("Android 릴리즈 빌드는 R8 로 코드를 축소·난독화한다", () => {
+  const [, options] = appConfig.expo.plugins.find(
+    (plugin) => Array.isArray(plugin) && plugin[0] === "expo-build-properties",
+  );
+  expect(options.android.enableMinifyInReleaseBuilds).toBe(true);
+});
