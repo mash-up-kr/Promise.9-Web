@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/images/store-icon-character@3x.png" width="96" alt="링띵동 캐릭터" />
+<img src="assets/images/favicon.png" width="112" alt="링띵동 앱 아이콘" />
 
 # 링띵동
 
@@ -37,6 +37,7 @@ iOS · Android · 웹 · 크롬 확장 프로그램을 이 저장소 하나에�
 iOS · Android · 웹은 Expo 앱 하나로, 크롬 확장 프로그램은 별도의 Vite 앱으로 빌드합니다. 두 앱이 서버 연동 코드, 디자인 토큰, 공용 컴포넌트를 함께 씁니다.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
 flowchart TB
   app["<b>src/</b><br/>iOS · Android · 웹<br/>Expo + Metro"]
   ext["<b>extension/</b><br/>크롬 확장 프로그램<br/>Vite + react-native-web"]
