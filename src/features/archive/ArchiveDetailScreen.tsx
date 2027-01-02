@@ -14,9 +14,15 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Check, Search } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ListRenderItemInfo } from "react-native";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -26,6 +32,7 @@ import {
 import { Header, useHeaderHeight } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
 import { useHeaderAwareScrollHandler } from "@/components/ui/header/useHeaderAwareScrollHandler";
+import { Heading } from "@/components/ui/heading/Heading";
 import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { LinkTile } from "@/components/ui/link-card/LinkTile";
 import {
@@ -38,6 +45,7 @@ import {
   useSnackbarBottomInset,
 } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
+import { isIOS } from "@/constants/platform.constants";
 import {
   linkDetailHref,
   moveLinksHref,
@@ -56,6 +64,27 @@ import { LinkContextMenu } from "./components/LinkContextMenu";
 function resolveTitle(id: string | undefined, name?: string): string {
   if (name) return name;
   return SYSTEM_FOLDERS.find((folder) => folder.id === id)?.name ?? "";
+}
+
+// 선택 모드의 헤더 타이틀. 선택 모드가 아니면 null.
+function resolveSelectionTitle(
+  selectedIds: number[] | null,
+  isTrash: boolean,
+): string | null {
+  if (selectedIds === null) return null;
+  if (selectedIds.length > 0) return `${selectedIds.length}개 선택`;
+  // 고르기 전 타이틀은 그 모드가 무엇을 위한 것인지 알려준다(복구 / 선택).
+  return isTrash ? "복구하기" : "선택하기";
+}
+
+// 알림 영역은 문구보다 먼저 있어야 바뀐 문구를 읽는다 — 선택 모드 전후로 같은 자리에 둔다.
+// RN Text 는 aria-live 를 네이티브로 넘기지 않아 View 로 감싼다.
+function LiveTitle({ children }: { children: string }) {
+  return (
+    <View testID="archive-detail-title" aria-live="polite" className="shrink">
+      <Heading numberOfLines={1}>{children}</Heading>
+    </View>
+  );
 }
 
 /** 사용자 폴더 상세에서만 "원래 폴더"가 있다 — 이동 시트가 그 폴더를 미리 골라둔다. */
@@ -96,6 +125,16 @@ export function ArchiveDetailScreen() {
   const [idsToDelete, setIdsToDelete] = useState<number[] | null>(null);
 
   const isSelecting = selectedIds !== null;
+  const selectionTitle = resolveSelectionTitle(selectedIds, isTrash);
+
+  // iOS 에는 live region 이 없어 직접 읽어 준다(Android·웹은 LiveTitle 의 aria-live).
+  // 카드의 "선택됨" 안내를 끊지 않게 그 뒤에 잇는다.
+  useEffect(() => {
+    if (!isIOS || selectionTitle === null) return;
+    AccessibilityInfo.announceForAccessibilityWithOptions(selectionTitle, {
+      queue: true,
+    });
+  }, [selectionTitle]);
 
   const toggleSelection = (linkId: number) => {
     setSelectedIds((current) => {
@@ -168,17 +207,14 @@ export function ArchiveDetailScreen() {
     }
   };
 
+  const title = (
+    <LiveTitle>{selectionTitle ?? resolveTitle(id, name)}</LiveTitle>
+  );
+
   const header = isSelecting ? (
     <Header
       scrollScope="archive-detail"
-      title={
-        selectedIds.length === 0
-          ? // 고르기 전 타이틀은 그 모드가 무엇을 위한 것인지 알려준다(복구 / 선택).
-            isTrash
-            ? "복구하기"
-            : "선택하기"
-          : `${selectedIds.length}개 선택`
-      }
+      title={title}
       right={
         <IconButton
           iconNode={Check}
@@ -191,7 +227,7 @@ export function ArchiveDetailScreen() {
     <Header
       scrollScope="archive-detail"
       left={<HeaderBackButton />}
-      title={resolveTitle(id, name)}
+      title={title}
       right={
         <>
           {/* 최근 삭제 폴더에는 검색이 없다(시안 62:7542). */}
