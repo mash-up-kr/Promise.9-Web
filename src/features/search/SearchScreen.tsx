@@ -128,7 +128,8 @@ export function SearchScreen() {
           header: () => (
             <Header
               scrollScope="search"
-              left={<HeaderBackButton />}
+              // 시안 12:4233 · 12:4304: 뒤로 버튼 배경은 검색창과 같은 gray-800.
+              left={<HeaderBackButton className="bg-gray-800" />}
               title={
                 <Controller
                   control={control}

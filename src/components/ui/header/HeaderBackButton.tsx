@@ -7,10 +7,12 @@ import { ROUTES } from "@/constants/routes.constants";
 interface HeaderBackButtonProps {
   /** 돌아갈 히스토리가 없을 때 갈 곳. 기본은 홈. */
   fallbackHref?: Href;
+  className?: string;
 }
 
 export function HeaderBackButton({
   fallbackHref = ROUTES.HOME,
+  className,
 }: HeaderBackButtonProps) {
   const router = useRouter();
 
@@ -27,6 +29,7 @@ export function HeaderBackButton({
     <IconButton
       iconNode={ChevronLeft}
       accessibilityLabel="뒤로 가기"
+      className={className}
       onPress={handlePress}
     />
   );

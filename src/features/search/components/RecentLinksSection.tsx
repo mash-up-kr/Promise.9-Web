@@ -23,7 +23,12 @@ export function RecentLinksSection({ links }: RecentLinksSectionProps) {
   return (
     <VStack className="gap-4">
       <Text variant="heading-2">최근 본 링크</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      {/* 시안 12:4233 — 좌측 여백은 두고 우측은 화면 끝까지 이어진다. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="-mr-5"
+      >
         <HStack className="gap-3">
           {links.map((link) => (
             <RecentLinkCard
