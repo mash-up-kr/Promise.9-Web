@@ -476,8 +476,7 @@ function LinkDetailContent() {
             />
           </View>
 
-          {/* 제목 수정 도움말이 아래 영역을 덮도록 뒤 형제보다 위에 그린다. */}
-          <View className="z-10 gap-2 px-5">
+          <View className="gap-2 px-5">
             <Controller
               control={control}
               name="folder"
@@ -490,7 +489,7 @@ function LinkDetailContent() {
                 />
               )}
             />
-            <View className="z-10">
+            <View>
               <LinkDetailTitle
                 title={
                   titleEdit.customTitle ??
