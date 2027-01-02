@@ -1,5 +1,4 @@
 import { Box } from "@promise9/ui/box/Box";
-import { HStack } from "@promise9/ui/hstack/HStack";
 import { Text, type TextProps } from "@promise9/ui/text/Text";
 import { getDisplayTitle } from "@shared/link/link.utils";
 import type { Link } from "@shared/types/link.types";
@@ -9,7 +8,6 @@ import { Pressable } from "react-native";
 import { Image } from "@/components/ui/image/Image";
 import { ThumbnailFallback } from "@/components/ui/thumbnail/ThumbnailFallback";
 import { tv } from "@/lib/tv";
-import { formatRelativeDate } from "@/utils/format";
 
 const LinkCardContext = createContext<Link | null>(null);
 
@@ -83,29 +81,6 @@ function Thumbnail({ className, size }: ThumbnailProps) {
   );
 }
 
-/** "대표태그 · 저장시기" 메타 라인. 대표 태그가 없으면 저장 시기만 보여준다. */
-function Meta() {
-  const { representativeTag, savedAt } = useLinkCard();
-
-  return (
-    <HStack className="items-center gap-0.5">
-      {representativeTag && (
-        <>
-          <Text variant="caption-2" className="text-text-neutral">
-            {representativeTag.name}
-          </Text>
-          <Text variant="caption-2" className="text-folder-gray">
-            ·
-          </Text>
-        </>
-      )}
-      <Text variant="caption-2" className="text-text-neutral">
-        {formatRelativeDate(savedAt)}
-      </Text>
-    </HStack>
-  );
-}
-
 interface TitleProps {
   variant?: TextProps["variant"];
   className?: string;
@@ -126,6 +101,5 @@ function Title({ variant = "body-3", className }: TitleProps) {
 export const LinkCard = {
   Root,
   Thumbnail,
-  Meta,
   Title,
 };

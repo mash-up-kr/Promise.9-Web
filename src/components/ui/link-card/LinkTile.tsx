@@ -1,6 +1,5 @@
 import { Box } from "@promise9/ui/box/Box";
 import { Icon } from "@promise9/ui/icon/Icon";
-import { VStack } from "@promise9/ui/vstack/VStack";
 import type { Link } from "@shared/types/link.types";
 import { Check } from "lucide-react-native";
 import type { PressableProps } from "react-native";
@@ -11,8 +10,6 @@ import { LINK_TILE_THUMBNAIL_RATIO, LINK_TILE_WIDTH } from "./link-grid.utils";
 
 interface LinkTileProps extends Omit<PressableProps, "children"> {
   link: Link;
-  /** 대표 태그·저장 시기 라인. 홈·검색 시안은 이 라인을 끈다. */
-  showMeta?: boolean;
   /** 다중 선택 모드의 선택 상태 — 썸네일에 yellow 보더·딤·체크 뱃지를 얹는다(Figma Content Card/Selected). 선택 모드가 아니면 비운다. */
   isSelected?: boolean;
   /** 카드 폭 — 그리드가 화면 폭에 맞춰 넘긴다. 썸네일은 시안 비율(160×200)을 유지한다. */
@@ -44,10 +41,9 @@ function SelectedOverlay() {
   );
 }
 
-/** 세로형 링크 카드 — 그리드·캐러셀용. 큰 썸네일(160×200) 위에 메타·제목을 쌓는다. */
+/** 세로형 링크 카드 — 그리드·캐러셀용. 큰 썸네일(160×200) 아래에 제목을 둔다. */
 export function LinkTile({
   link,
-  showMeta = true,
   isSelected,
   width = LINK_TILE_WIDTH,
   ...props
@@ -72,10 +68,7 @@ export function LinkTile({
         />
         {isSelected && <SelectedOverlay />}
       </Box>
-      <VStack className="gap-0.5">
-        {showMeta && <LinkCard.Meta />}
-        <LinkCard.Title variant="body-3" />
-      </VStack>
+      <LinkCard.Title variant="body-3" />
     </LinkCard.Root>
   );
 }

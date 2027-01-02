@@ -23,7 +23,6 @@ function renderCard(overrides?: Partial<Link>, onPress?: () => void) {
   return render(
     <LinkCard.Root link={{ ...link, ...overrides }} onPress={onPress}>
       <LinkCard.Thumbnail />
-      <LinkCard.Meta />
       <LinkCard.Title />
     </LinkCard.Root>,
   );
@@ -46,18 +45,6 @@ describe("LinkCard", () => {
   test("Title 은 시안 최대치인 3줄로 말줄임한다", async () => {
     await renderCard();
     expect(screen.getByText(link.title).props.numberOfLines).toBe(3);
-  });
-
-  test("Meta 는 대표 태그와 저장 시기를 보여준다", async () => {
-    await renderCard();
-    expect(screen.getByText("AI")).toBeOnTheScreen();
-    expect(screen.getByText("3일 전")).toBeOnTheScreen();
-  });
-
-  test("대표 태그가 없으면 저장 시기만 보여준다", async () => {
-    await renderCard({ representativeTag: null });
-    expect(screen.queryByText("AI")).not.toBeOnTheScreen();
-    expect(screen.getByText("3일 전")).toBeOnTheScreen();
   });
 
   test("썸네일 URL 이 없으면 placeholder 를 렌더한다", async () => {
