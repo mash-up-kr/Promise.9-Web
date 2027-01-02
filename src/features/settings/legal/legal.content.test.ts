@@ -45,7 +45,7 @@ describe("LEGAL_CONTENT", () => {
     // 거부 방법은 설정 화면 토글 이름과 같아야 사용자가 찾을 수 있다.
     expect(privacy).toContain("설정 > 서비스 > 이용 통계 수집");
     expect(privacy).toContain("제15조 제1항 제6호");
-    expect(privacy).toContain("크롬 익스텐션에서는 수집하지 않습니다");
+    expect(privacy).toContain("Chrome 확장 프로그램에서는 수집하지 않습니다");
   });
 
   test("처리방침은 앱 푸시 알림의 토큰 수집·목적·삭제 시점과 Expo 국외 이전을 적는다", () => {
@@ -53,7 +53,7 @@ describe("LEGAL_CONTENT", () => {
     expect(privacy).toContain("리마인드 푸시 알림");
     expect(privacy).toContain("푸시 토큰과 운영체제 종류");
     expect(privacy).toContain(
-      "웹과 크롬 익스텐션에서는 푸시 토큰을 수집하지 않습니다",
+      "웹과 Chrome 확장 프로그램에서는 푸시 토큰을 수집하지 않습니다",
     );
     // Android 12 이하는 알림 권한이 기본 허용이라 "허용하면"이 아니라 권한 상태로 적는다.
     expect(privacy).toContain("Android 12 이하는 설치 때부터 허용");
@@ -127,6 +127,16 @@ describe("LEGAL_CONTENT", () => {
     expect(privacy).toContain("## 개정 이력");
     expect(privacy).toContain(`- ${effective} 시행`);
     expect(privacy).toContain("- 2026년 8월 29일 시행");
+  });
+
+  // 화면 문구와 다른 이름이면 같은 것을 가리키는지 알기 어렵다.
+  test("법적 문서는 익스텐션을 화면과 같은 'Chrome 확장 프로그램'으로 적는다", () => {
+    for (const { markdown } of Object.values(LEGAL_CONTENT)) {
+      expect(markdown).not.toContain("익스텐션");
+    }
+    expect(LEGAL_CONTENT.privacy.markdown).toContain(
+      "앱·웹·Chrome 확장 프로그램과 서버가",
+    );
   });
 
   test("약관 면책 조항은 고의·중대한 과실을 면책에서 제외한다", () => {
