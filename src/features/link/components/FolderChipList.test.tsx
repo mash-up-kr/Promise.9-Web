@@ -88,6 +88,22 @@ describe("FolderChipList", () => {
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
+  // react-native-web 은 accessibilityState 를 내보내지 않아 aria-pressed 를 함께 둔다(#317).
+  it("고른 칩만 앱에는 selected, 웹에는 aria-pressed 로 알린다", async () => {
+    await renderList({ value: 1, onChange: jest.fn() });
+    const chosen = screen.getByRole("button", { name: "디자인" });
+    const others = ["미분류", "개발"].map((name) =>
+      screen.getByRole("button", { name }),
+    );
+
+    expect(chosen).toBeSelected();
+    expect(chosen).toHaveProp("aria-pressed", true);
+    for (const other of others) {
+      expect(other).not.toBeSelected();
+      expect(other).toHaveProp("aria-pressed", false);
+    }
+  });
+
   // #266 — 선택한 칩만 테두리가 빠지면 칩 폭이 2px 줄어 뒤 칩들이 당겨진다.
   it("선택한 칩도 비선택 칩과 같은 폭의 테두리를 둔다(투명)", async () => {
     await renderList({ value: 1, onChange: jest.fn() });

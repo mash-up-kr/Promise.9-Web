@@ -21,6 +21,19 @@ describe("FolderColorPicker", () => {
     ).toBe(false);
   });
 
+  // react-native-web 은 accessibilityState 를 내보내지 않는다(#317).
+  test("웹에는 고른 색을 aria-pressed 로 알린다", async () => {
+    await render(<FolderColorPicker value="blue" onChange={jest.fn()} />);
+    expect(screen.getByTestId("folder-color-blue")).toHaveProp(
+      "aria-pressed",
+      true,
+    );
+    expect(screen.getByTestId("folder-color-red")).toHaveProp(
+      "aria-pressed",
+      false,
+    );
+  });
+
   test("색상을 누르면 해당 색상으로 onChange 를 호출한다", async () => {
     const onChange = jest.fn();
     await render(<FolderColorPicker value="blue" onChange={onChange} />);
