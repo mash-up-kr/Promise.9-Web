@@ -45,8 +45,8 @@ export function WithdrawScreen({ isSignedIn }: WithdrawScreenProps) {
       {isSignedOut ? (
         <WithdrawGuide />
       ) : (
-        // 그림(200×200) 위쪽 31 은 투명 여백이라 gap-5 면 설명과 보이는 간격이 시안 약 58 이 된다.
-        <View className="flex-1 items-center justify-center gap-5 px-5">
+        // 시안 1:2391: 설명과 그림 박스(200×200, 위쪽 31 은 투명 여백) 사이 16.
+        <View className="flex-1 items-center justify-center gap-4 px-5">
           <View className="items-center gap-1">
             <Text variant="heading-2" className="text-center text-text-strong">
               링띵동을 정말 떠나시나요?
