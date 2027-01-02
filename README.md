@@ -9,8 +9,9 @@
 저장해두고 결국 다시 못 본 링크를 필요한 때 다시 꺼내주는 서비스입니다.<br />
 iOS · Android · 웹 · 크롬 확장 프로그램을 이 저장소 하나에서 만듭니다.
 
-[App Store](https://apps.apple.com/kr/app/id6808223727) ·
-[Google Play](https://play.google.com/store/apps/details?id=com.mashup.promise9) ·
+<a href="https://apps.apple.com/kr/app/id6808223727"><img src="assets/images/store-badges/app-store-badge-ko.svg" height="48" alt="App Store에서 다운로드하기" /></a>&nbsp;
+<a href="https://play.google.com/store/apps/details?id=com.mashup.promise9"><img src="assets/images/store-badges/google-play-badge-ko.png" height="48" alt="Google Play에서 다운로드" /></a>
+
 [웹](https://link-ding-dong.com) ·
 [크롬 확장 프로그램](https://chromewebstore.google.com/detail/ildmikbfonkjijfippdfholdjcneioab)
 
