@@ -49,8 +49,8 @@
 └─ extension/              # 크롬 익스텐션 (자체 package.json + 자체 번들러)
     └─ src/
         ├─ background/     #   service worker
-        ├─ popup/          #   저장 UI
-        └─ content/
+        ├─ sidepanel/      #   저장 UI (사이드패널)
+        └─ rnw/            #   react-native-web 연결
 ```
 
 ## 💡 결정 규칙 (가장 중요)
@@ -119,7 +119,7 @@
 
 ## extension/ (크롬 익스텐션)
 - 자체 `package.json` + 번들러(Vite). `shared/`(엔티티 포함)는 `@shared` 로, 공용 UI 는 `@promise9/ui/<폴더>/<파일>` 로 import(react-native-web — 상세: extension.md).
-- `background/`(service worker) · `popup/`(저장 UI) · `content/`.
+- `background/`(service worker) · `sidepanel/`(저장 UI) · `rnw/`(react-native-web 연결).
 - 앱/웹의 `src/` 는 import 하지 않는다 — 공유가 필요하면 `shared/` 로 올린다.
 
 ## 공통 규칙

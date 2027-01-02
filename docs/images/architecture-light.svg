@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 960 460" role="img" aria-labelledby="architecture-light-title architecture-light-desc" text-anchor="middle">
+  <title id="architecture-light-title">링띵동 저장소 구조</title>
+  <desc id="architecture-light-desc">iOS · Android · 웹을 만드는 src와 크롬 확장 프로그램을 만드는 extension이 packages/ui의 공용 컴포넌트와 shared의 서버 연동 코드를 각각 import한다.</desc>
+  <defs><marker id="architecture-light-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 8 4 0 8z" fill="#65656b"/></marker></defs>
+  <line x1="108" y1="136" x2="108" y2="348" stroke="#65656b" stroke-width="1.5" marker-end="url(#architecture-light-arrow)"/>
+  <line x1="380" y1="136" x2="380" y2="196" stroke="#65656b" stroke-width="1.5" marker-end="url(#architecture-light-arrow)"/>
+  <line x1="680" y1="136" x2="680" y2="196" stroke="#65656b" stroke-width="1.5" marker-end="url(#architecture-light-arrow)"/>
+  <line x1="852" y1="136" x2="852" y2="348" stroke="#65656b" stroke-width="1.5" marker-end="url(#architecture-light-arrow)"/>
+  <rect x="16" y="8" width="544" height="128" rx="8" fill="#ffffff" stroke="#9e9ea5"/>
+  <rect x="176" y="24" width="64" height="28" rx="4" fill="#fafafa" stroke="#9e9ea5"/>
+  <text x="208" y="43" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif" font-size="14" font-weight="500" fill="#1a1a1a">iOS</text>
+  <rect x="248" y="24" width="88" height="28" rx="4" fill="#fafafa" stroke="#9e9ea5"/>
+  <text x="292" y="43" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif" font-size="14" font-weight="500" fill="#1a1a1a">Android</text>
+  <rect x="344" y="24" width="56" height="28" rx="4" fill="#fafafa" stroke="#9e9ea5"/>
+  <text x="372" y="43" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif" font-size="14" font-weight="500" fill="#1a1a1a">웹</text>
+  <text x="288" y="88" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" font-weight="600" fill="#1a1a1a">src/</text>
+  <text x="288" y="116" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif" font-size="15" fill="#4e4e55">Expo + Metro</text>
+  <rect x="600" y="8" width="344" height="128" rx="8" fill="#ffffff" stroke="#9e9ea5"/>
+  <rect x="696" y="24" width="152" height="28" rx="4" fill="#fafafa" stroke="#9e9ea5"/>
+  <text x="772" y="43" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif" font-size="14" font-weight="500" fill="#1a1a1a">크롬 확장 프로그램</text>
+  <text x="772" y="88" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" font-weight="600" fill="#1a1a1a">extension/</text>
+  <text x="772" y="116" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif" font-size="15" fill="#4e4e55">Vite + react-native-web</text>
+  <rect x="200" y="196" width="560" height="92" rx="8" fill="#fdfee8" stroke="#a37a05"/>
+  <text x="480" y="236" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" font-weight="600" fill="#1a1a1a">packages/ui/</text>
+  <text x="480" y="264" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif" font-size="15" fill="#4e4e55">공용 컴포넌트 · React Native + NativeWind</text>
+  <rect x="16" y="348" width="928" height="92" rx="8" fill="#fdfee8" stroke="#a37a05"/>
+  <text x="480" y="388" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" font-weight="600" fill="#1a1a1a">shared/</text>
+  <text x="480" y="416" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif" font-size="15" fill="#4e4e55">서버 연동 · 타입 · 디자인 토큰</text>
+</svg>
