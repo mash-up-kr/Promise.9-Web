@@ -1,7 +1,7 @@
 import { MoreButton } from "@promise9/ui/more-button/MoreButton";
 import type { Link } from "@shared/types/link.types";
 import { FolderInput, Share, Trash2, Undo2 } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { View } from "react-native";
 import { LinkTile } from "@/components/ui/link-card/LinkTile";
 import { Popover } from "@/components/ui/popover/Popover";
@@ -122,7 +122,7 @@ interface LinkTriggerProps {
   onOpenMenu: () => void;
 }
 
-// 메뉴를 여는 방법이 플랫폼마다 다르다 — 모바일은 롱프레스, 웹은 hover 때 뜨는 "..." 버튼
+// 메뉴를 여는 방법이 플랫폼마다 다르다 — 모바일은 롱프레스, 웹은 hover·키보드 포커스 때 뜨는 "..." 버튼
 // (폴더 행과 같은 방식. 롱프레스는 웹에서 알아챌 방법이 없다).
 function LinkTrigger({
   link,
@@ -130,8 +130,6 @@ function LinkTrigger({
   onOpenLink,
   onOpenMenu,
 }: LinkTriggerProps) {
-  const [isHovered, setIsHovered] = useState(false);
-
   if (!isWeb) {
     return (
       <LinkTile
@@ -144,20 +142,15 @@ function LinkTrigger({
   }
 
   return (
-    <View
-      onPointerEnter={() => setIsHovered(true)}
-      onPointerLeave={() => setIsHovered(false)}
-    >
+    <View className="group">
       <LinkTile link={link} width={tileWidth} onPress={onOpenLink} />
       {/* 카드 Pressable 안에 두면 눌리지 않으므로(바깥 Pressable 이 포인터를 가져간다)
           형제로 얹는다 — 썸네일 우상단, 선택 뱃지와 같은 여백. */}
-      {isHovered ? (
-        <MoreButton
-          accessibilityLabel="링크 메뉴 열기"
-          onPress={onOpenMenu}
-          className="absolute top-2.5 right-2.5"
-        />
-      ) : null}
+      <MoreButton
+        accessibilityLabel="링크 메뉴 열기"
+        onPress={onOpenMenu}
+        className="absolute top-2.5 right-2.5"
+      />
     </View>
   );
 }

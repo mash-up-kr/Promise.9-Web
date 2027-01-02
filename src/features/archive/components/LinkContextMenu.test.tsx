@@ -158,16 +158,19 @@ describe("LinkContextMenu (웹)", () => {
     mockPlatform.isWeb = true;
   });
 
-  test("hover 하기 전에는 더보기 버튼이 없다", async () => {
+  // 키보드로 옮겨 갈 수 있게 보이지 않을 때도 DOM 에 둔다.
+  test("더보기 버튼은 평소 감춰 두고 hover·키보드 포커스에서 드러낸다", async () => {
     await renderMenu();
+    const { className } = screen.getByLabelText("링크 메뉴 열기").props;
 
-    expect(screen.queryByLabelText("링크 메뉴 열기")).toBeNull();
+    expect(className).toContain("opacity-0");
+    expect(className).toContain("group-hover:opacity-100");
+    expect(className).toContain("group-has-[:focus-visible]:opacity-100");
   });
 
-  test("hover 후 더보기 버튼을 누르면 메뉴가 열린다", async () => {
+  test("더보기 버튼을 누르면 메뉴가 열린다", async () => {
     const onOpen = jest.fn();
     await renderMenu({ onOpen });
-    await fireEvent(screen.getByText(link.title), "pointerEnter");
     await fireEvent.press(screen.getByLabelText("링크 메뉴 열기"));
 
     expect(screen.getByText("폴더 이동")).toBeOnTheScreen();
@@ -175,19 +178,9 @@ describe("LinkContextMenu (웹)", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  test("hover 를 벗어나면 버튼이 사라진다", async () => {
-    await renderMenu();
-    await fireEvent(screen.getByText(link.title), "pointerEnter");
-    expect(screen.getByLabelText("링크 메뉴 열기")).toBeOnTheScreen();
-
-    await fireEvent(screen.getByText(link.title), "pointerLeave");
-    expect(screen.queryByLabelText("링크 메뉴 열기")).toBeNull();
-  });
-
   test("더보기 버튼을 눌러도 링크는 열리지 않는다", async () => {
     const onOpenLink = jest.fn();
     await renderMenu({ onOpenLink });
-    await fireEvent(screen.getByText(link.title), "pointerEnter");
     await fireEvent.press(screen.getByLabelText("링크 메뉴 열기"));
 
     expect(onOpenLink).not.toHaveBeenCalled();
