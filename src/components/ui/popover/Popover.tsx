@@ -86,11 +86,12 @@ export function Popover({
   );
   const [panelHeight, setPanelHeight] = useState<number | null>(null);
 
-  // measureInWindow 만이 화면 절대 좌표를 준다(onLayout 은 부모 기준이라 못 쓴다).
+  // onLayout 은 부모 기준이라 못 쓰고, measureInWindow 는 Android 에서 상태 바 높이를 뺀 y 를 줘
+  // 상태 바 뒤(0)부터 그리는 Modal 과 어긋난다 — measure 의 pageX·pageY 를 쓴다.
   // 환경에 따라 없을 수도 있어 optional call 로 둔다.
   const measureTrigger = () => {
-    triggerRef.current?.measureInWindow?.((x, y, _width, height) => {
-      setTriggerRect({ top: y, left: x, height });
+    triggerRef.current?.measure?.((_x, _y, _width, height, pageX, pageY) => {
+      setTriggerRect({ top: pageY, left: pageX, height });
     });
   };
 
