@@ -10,7 +10,7 @@
         }
       }
     },
-    "version": "1.4.1",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "promise9web",
