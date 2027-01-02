@@ -1,4 +1,5 @@
 import { useReduceMotion } from "@promise9/ui/hooks/useReduceMotion";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { type ReactNode, useMemo } from "react";
 import { View } from "react-native";
 import Animated, {
@@ -71,8 +72,7 @@ function Tail({ left, direction }: { left: number; direction: "up" | "down" }) {
     <Svg
       width={TAIL_WIDTH}
       height={TAIL_HEIGHT}
-      style={{ marginLeft: left }}
-      pointerEvents="none"
+      style={[pointerEventsStyles.none, { marginLeft: left }]}
     >
       <Path
         d={direction === "down" ? "M0 0H12L6 8Z" : "M0 8H12L6 0Z"}

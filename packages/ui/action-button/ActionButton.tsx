@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import { View } from "react-native";
 
 import { Button, type ButtonProps, useButtonState } from "../button/Button";
+import { pointerEventsStyles } from "../lib/pointerEvents";
 import { tv } from "../lib/tv";
 import { Spinner } from "../spinner/Spinner";
 import { Text } from "../text/Text";
@@ -200,7 +201,7 @@ function PressOverlay() {
   }
   return (
     <View
-      pointerEvents="none"
+      style={pointerEventsStyles.none}
       className="absolute inset-0 bg-opacity-white-10"
     />
   );
@@ -210,7 +211,7 @@ function SpinnerOverlay() {
   const { size, variant } = useActionButtonStyle();
   return (
     <View
-      pointerEvents="none"
+      style={pointerEventsStyles.none}
       className="absolute inset-0 items-center justify-center"
     >
       <Spinner

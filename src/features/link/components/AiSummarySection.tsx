@@ -1,6 +1,7 @@
 import { isWeb } from "@promise9/ui/constants/platform.constants";
 import { useReduceMotion } from "@promise9/ui/hooks/useReduceMotion";
 import { Icon } from "@promise9/ui/icon/Icon";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { Text } from "@promise9/ui/text/Text";
 import type { LinkProcessingStatus } from "@shared/types/link.types";
 import { Sparkle } from "lucide-react-native";
@@ -187,8 +188,11 @@ function SummaryCard({
       </View>
       {!isDone || isExpanding ? (
         <Animated.View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { opacity: glowOpacity }]}
+          style={[
+            StyleSheet.absoluteFill,
+            pointerEventsStyles.none,
+            { opacity: glowOpacity },
+          ]}
         >
           <GlowBorder isAnimated={isAnimated} />
         </Animated.View>

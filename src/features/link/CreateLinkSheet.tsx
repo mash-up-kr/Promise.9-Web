@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
 import { InputField, InputSlot } from "@promise9/ui/input/Input";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { Text } from "@promise9/ui/text/Text";
 import { ANALYTICS_EVENTS } from "@shared/analytics/analytics.events";
 import {
@@ -260,7 +261,10 @@ export function CreateLinkSheet() {
         />
       }
     >
-      <View pointerEvents={isSaving ? "none" : "auto"} className="gap-6">
+      <View
+        style={isSaving ? pointerEventsStyles.none : undefined}
+        className="gap-6"
+      >
         <UrlPreviewField
           control={control}
           setValue={setValue}
@@ -351,7 +355,7 @@ function CreateLinkSheetHeader({
 
   return (
     <View
-      pointerEvents={isConfirmPending ? "none" : "auto"}
+      style={isConfirmPending ? pointerEventsStyles.none : undefined}
       className="bg-gray-900"
     >
       <BottomSheetHeader

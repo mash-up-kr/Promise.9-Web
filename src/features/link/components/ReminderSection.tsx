@@ -1,5 +1,6 @@
 import { useReduceMotion } from "@promise9/ui/hooks/useReduceMotion";
 import { DiceIcon } from "@promise9/ui/icon/DiceIcon";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import {
   ReminderDiceButton,
   ReminderOnCard,
@@ -172,7 +173,7 @@ function DiceButton({ onPress }: DiceButtonProps) {
     >
       {isWeb && isHovered && (
         <View
-          pointerEvents="none"
+          style={pointerEventsStyles.none}
           className="absolute bottom-full mb-2 web:w-max items-center rounded-[10px] bg-gray-700 px-3 py-1.5"
         >
           <Text

@@ -1,5 +1,6 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { AsyncBoundary } from "@promise9/ui/async-boundary/AsyncBoundary";
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import { Text } from "@promise9/ui/text/Text";
 import {
   linkQueries,
@@ -572,15 +573,13 @@ function SelectionActionBar({ children }: SelectionActionBarProps) {
 
   return (
     <View
-      pointerEvents="box-none"
-      style={{ paddingBottom }}
+      style={[pointerEventsStyles.boxNone, { paddingBottom }]}
       className="absolute right-0 bottom-0 left-0 items-center pt-11"
     >
       {/* expo-linear-gradient 는 NativeWind className 을 받지 않아(무시된다) 배경만 style 로 채운다. */}
       <LinearGradient
         colors={SELECTION_BAR_GRADIENT}
-        pointerEvents="none"
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, pointerEventsStyles.none]}
       />
       <View className="flex-row gap-2">{children}</View>
     </View>

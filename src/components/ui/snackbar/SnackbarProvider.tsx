@@ -1,3 +1,4 @@
+import { pointerEventsStyles } from "@promise9/ui/lib/pointerEvents";
 import type { PropsWithChildren, ReactNode } from "react";
 import {
   createContext,
@@ -298,7 +299,7 @@ function RootSnackbarSlot() {
       testID="snackbar-live-region"
       role="status"
       aria-live="polite"
-      pointerEvents="box-none"
+      style={pointerEventsStyles.boxNone}
       className="absolute inset-0"
     >
       <SnackbarSlot outletId={ROOT_OUTLET_ID} />
@@ -359,9 +360,8 @@ function SnackbarHost({
       }
       exiting={FadeOutDown.springify().damping(38).stiffness(420)}
       testID="snackbar-host"
-      pointerEvents="box-none"
       className="absolute inset-x-0 items-center px-5"
-      style={{ bottom }}
+      style={[pointerEventsStyles.boxNone, { bottom }]}
     >
       <View className="w-full max-w-[540px]">
         <Snackbar

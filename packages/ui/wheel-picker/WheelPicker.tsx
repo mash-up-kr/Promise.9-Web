@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { isWeb } from "../constants/platform.constants";
+import { pointerEventsStyles } from "../lib/pointerEvents";
 import { tv } from "../lib/tv";
 import { Text } from "../text/Text";
 
@@ -41,7 +42,7 @@ export function WheelPickerGroup({ children }: PropsWithChildren) {
     <View className="flex-row justify-center">
       <View
         testID="wheel-highlight"
-        pointerEvents="none"
+        style={pointerEventsStyles.none}
         className="absolute inset-x-0 top-12 h-10 rounded-full bg-opacity-white-10"
       />
       {children}

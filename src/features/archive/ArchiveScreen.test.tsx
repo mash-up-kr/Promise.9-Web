@@ -48,6 +48,7 @@ import {
   userEvent,
   waitFor,
 } from "@testing-library/react-native";
+import * as Reanimated from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
@@ -185,6 +186,33 @@ describe("ArchiveScreen", () => {
     // 일반 모드 복귀: 더보기 버튼이 다시 보이고 핸들은 사라진다.
     expect(screen.getByLabelText("더보기")).toBeOnTheScreen();
     expect(screen.queryByLabelText("디자인 순서 변경")).toBeNull();
+  });
+
+  // 이전 편집의 스크롤 값이 남으면 자동 스크롤이 그 위치로 튀고 끌던 행이 손가락에서 떨어진다.
+  test("정렬 편집을 다시 시작하면 스크롤 위치를 처음부터 잰다", async () => {
+    let scrollOffset: Reanimated.SharedValue<number> | undefined;
+    // 대체 구현은 렌더마다 새 값을 준다 — 실제처럼 컴포넌트가 살아 있는 동안 값을 유지한다.
+    const useScrollOffset = jest
+      .spyOn(Reanimated, "useScrollOffset")
+      .mockImplementation(() => {
+        scrollOffset = Reanimated.useSharedValue(0);
+        return scrollOffset;
+      });
+    const enterReorder = async () => {
+      await fireEvent.press(screen.getByLabelText("더보기"));
+      await fireEvent.press(screen.getByText("폴더 정렬 편집"));
+    };
+
+    await renderScreen();
+    await screen.findByText("디자인");
+    await enterReorder();
+    if (scrollOffset) scrollOffset.value = 500;
+    await fireEvent.press(screen.getByLabelText("완료"));
+    await enterReorder();
+    const reenteredOffset = scrollOffset?.value;
+    useScrollOffset.mockRestore();
+
+    expect(reenteredOffset).toBe(0);
   });
 
   // 순서를 바꾸지 않았는데 저장을 보내면 서버에 의미 없는 쓰기가 생긴다.
