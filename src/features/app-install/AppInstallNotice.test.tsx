@@ -76,7 +76,11 @@ describe("AppInstallNotice", () => {
 
     expect(screen.getByText("앱 설치하고 푸시 알림 받기")).toBeOnTheScreen();
     expect(
-      screen.getByText("앱에서는 리마인드를 푸시 알림으로도 받을 수 있어요"),
+      // 기본 normalizer 는 줄바꿈 없는 공백을 일반 공백으로 바꿔 구분하지 못한다.
+      screen.getByText(
+        "앱에서는 리마인드를 푸시\u00A0알림으로도 받을 수 있어요",
+        { normalizer: (text) => text },
+      ),
     ).toBeOnTheScreen();
   });
 

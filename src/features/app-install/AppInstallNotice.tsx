@@ -32,7 +32,8 @@ export function AppInstallNotice({ className }: AppInstallNoticeProps) {
         dismiss: "app_install.dismiss",
       }}
       message="앱 설치하고 푸시 알림 받기"
-      description="앱에서는 리마인드를 푸시 알림으로도 받을 수 있어요"
+      // 360 폭에서 "푸시 알림"이 두 줄로 갈라지지 않게 줄바꿈 없는 공백을 쓴다.
+      description={"앱에서는 리마인드를 푸시\u00A0알림으로도 받을 수 있어요"}
       action={{
         label: "앱 설치",
         onPress: () => router.push(ROUTES.APP_INSTALL),
