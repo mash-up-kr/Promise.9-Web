@@ -66,6 +66,7 @@ import {
   getMobileInAppBrowser,
 } from "@/features/auth/inAppBrowser";
 import { useIsMobileWeb } from "@/hooks/useIsMobileWeb";
+import { getBottomGap } from "@/lib/bottomGap";
 import {
   consumeSharedFolderAutoSave,
   requestSharedFolderAutoSave,
@@ -366,7 +367,7 @@ const CTA_GRADIENT = ["rgba(14, 14, 19, 0)", "rgb(14, 14, 19)"] as const;
 
 function useSaveFolderCtaBottomPadding() {
   const { bottom } = useSafeAreaInsets();
-  return Math.max(bottom, CTA_MIN_BOTTOM_PADDING);
+  return getBottomGap(bottom, CTA_MIN_BOTTOM_PADDING);
 }
 
 function useSaveFolderCtaHeight() {

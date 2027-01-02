@@ -53,6 +53,7 @@ import {
   ROUTES,
 } from "@/constants/routes.constants";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { getBottomGap } from "@/lib/bottomGap";
 import { COPY_FAILED_MESSAGE, shareUrl } from "@/utils/share";
 import { SYSTEM_FOLDERS, TRASH_FOLDER } from "./archive.constants";
 import type { LinkSortOption } from "./archive.types";
@@ -568,7 +569,7 @@ interface SelectionActionBarProps {
 function SelectionActionBar({ children }: SelectionActionBarProps) {
   const insets = useSafeAreaInsets();
   // 시안 1:1754: 버튼 아래 여백 28.
-  const paddingBottom = Math.max(insets.bottom, 28);
+  const paddingBottom = getBottomGap(insets.bottom, 28);
   useSnackbarBottomInset(SELECTION_BUTTON_HEIGHT + paddingBottom);
 
   return (
