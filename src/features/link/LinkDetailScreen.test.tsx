@@ -1404,6 +1404,18 @@ describe("LinkDetailScreen — 제목 수정 도움말", () => {
     expect(screen.queryByText(HELP_TEXT)).toBeNull();
   });
 
+  test("헤더를 눌러도 닫힌다", async () => {
+    await renderScreen();
+    await screen.findByText(HELP_TEXT);
+
+    await fireEvent(
+      screen.getByRole("button", { name: "즐겨찾기" }),
+      "startShouldSetResponderCapture",
+    );
+
+    expect(screen.queryByText(HELP_TEXT)).toBeNull();
+  });
+
   test("스크롤하면 닫힌다", async () => {
     await renderScreen();
     await screen.findByText(HELP_TEXT);
