@@ -9,10 +9,7 @@ jest.mock("@/components/analytics/AnalyticsContext", () => ({
 jest.mock("@/components/ui/snackbar/SnackbarProvider", () => ({
   useSnackbar: () => ({ show: jest.fn() }),
 }));
-jest.mock("expo-router", () => ({
-  useIsFocused: () => true,
-  useRouter: () => ({ push: jest.fn() }),
-}));
+jest.mock("expo-router", () => ({ useIsFocused: () => true }));
 
 import { render, screen } from "@testing-library/react-native";
 import { AppInstallNotice } from "@/features/app-install/AppInstallNotice";

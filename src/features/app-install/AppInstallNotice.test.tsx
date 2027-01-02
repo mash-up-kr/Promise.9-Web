@@ -14,11 +14,11 @@ jest.mock("@/components/analytics/AnalyticsContext", () => ({
   useAnalytics: () => ({ trackEvent: mockTrackEvent }),
   useAnalyticsContext: () => ({ screen: null, screenKey: "" }),
 }));
-const mockPush = jest.fn();
-jest.mock("expo-router", () => ({
-  useIsFocused: () => true,
-  useRouter: () => ({ push: mockPush }),
+const mockOpenExternalUrl = jest.fn();
+jest.mock("@/utils/openExternalUrl", () => ({
+  openExternalUrl: (url: string) => mockOpenExternalUrl(url),
 }));
+jest.mock("expo-router", () => ({ useIsFocused: () => true }));
 
 import { PLAY_STORE_URL } from "@shared/app-install/appInstall.constants";
 import { render, screen, userEvent } from "@testing-library/react-native";
@@ -53,7 +53,7 @@ beforeEach(() => {
   mockPlatform.isWeb = true;
   mockGetStoreUrl.mockReturnValue(PLAY_STORE_URL);
   mockTrackEvent.mockClear();
-  mockPush.mockClear();
+  mockOpenExternalUrl.mockClear();
   setUserAgent(ANDROID_CHROME);
   Object.defineProperty(globalThis, "localStorage", {
     value: {
@@ -96,14 +96,14 @@ describe("AppInstallNotice", () => {
     expect(screen.queryByRole("button", INSTALL)).toBeNull();
   });
 
-  test("[앱 설치]는 앱 설치 시트를 열고 클릭을 집계한다", async () => {
+  test("[앱 설치]는 Google Play 를 바로 열고 클릭을 집계한다", async () => {
     await render(<AppInstallNotice />);
 
     await userEvent.setup().press(screen.getByRole("button", INSTALL));
 
-    expect(mockPush).toHaveBeenCalledWith("/app-install");
+    expect(mockOpenExternalUrl).toHaveBeenCalledWith(PLAY_STORE_URL);
     expect(mockTrackEvent).toHaveBeenCalledWith(
-      clicked("app_install.open_sheet"),
+      clicked("app_install.open_store"),
     );
   });
 

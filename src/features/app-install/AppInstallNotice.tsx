@@ -1,16 +1,12 @@
 import { getMobileOS, getStoreUrl } from "@shared/app-install/appInstall.utils";
-import { useRouter } from "expo-router";
 import { DismissibleNotice } from "@/components/ui/dismissible-notice/DismissibleNotice";
 import { isWeb } from "@/constants/platform.constants";
-import { ROUTES } from "@/constants/routes.constants";
+import { openExternalUrl } from "@/utils/openExternalUrl";
 
 // iPhone 은 Safari 기본 앱 배너가 맡는다(#228).
-function canInstallAndroidApp(): boolean {
-  return (
-    isWeb &&
-    getMobileOS(navigator.userAgent) === "android" &&
-    getStoreUrl("android") !== null
-  );
+function getAndroidStoreUrl(): string | null {
+  if (!isWeb || getMobileOS(navigator.userAgent) !== "android") return null;
+  return getStoreUrl("android");
 }
 
 interface AppInstallNoticeProps {
@@ -20,15 +16,15 @@ interface AppInstallNoticeProps {
 
 /** Android 모바일 웹에서만 보이는 앱 설치 안내. */
 export function AppInstallNotice({ className }: AppInstallNoticeProps) {
-  const router = useRouter();
-  if (!canInstallAndroidApp()) return null;
+  const storeUrl = getAndroidStoreUrl();
+  if (!storeUrl) return null;
 
   return (
     <DismissibleNotice
       className={className}
       storageKey="promise9_app_install_dismissed"
       trackingLabels={{
-        action: "app_install.open_sheet",
+        action: "app_install.open_store",
         dismiss: "app_install.dismiss",
       }}
       message="앱 설치하고 푸시 알림 받기"
@@ -36,7 +32,7 @@ export function AppInstallNotice({ className }: AppInstallNoticeProps) {
       description={"앱에서는 리마인드를 푸시\u00A0알림으로도 받을 수 있어요"}
       action={{
         label: "앱 설치",
-        onPress: () => router.push(ROUTES.APP_INSTALL),
+        onPress: () => openExternalUrl(storeUrl),
       }}
     />
   );
