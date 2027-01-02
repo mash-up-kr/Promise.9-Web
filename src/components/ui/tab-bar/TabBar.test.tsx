@@ -141,6 +141,40 @@ describe("TabBar", () => {
   });
 });
 
+test("버튼식 내비게이션 바 위로 20 띄우고 스낵바도 함께 올라간다", async () => {
+  function ShowButton() {
+    const { show } = useSnackbar();
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => show({ message: "저장했어요" })}
+      >
+        <Text>show</Text>
+      </Pressable>
+    );
+  }
+  const user = userEvent.setup();
+  await render(
+    <SafeAreaProvider
+      initialMetrics={{
+        ...metrics,
+        insets: { ...metrics.insets, bottom: 48 },
+      }}
+    >
+      <SnackbarProvider>
+        <ShowButton />
+        <TabBar {...makeProps()} />
+      </SnackbarProvider>
+    </SafeAreaProvider>,
+  );
+
+  await user.press(screen.getByText("show"));
+
+  expect(
+    StyleSheet.flatten(screen.getByTestId("snackbar-host").props.style).bottom,
+  ).toBe(48 + 20 + 60 + 16);
+});
+
 // jest 는 className 을 해석하지 않으므로 tv 매핑을 직접 단언한다(expo-pitfalls).
 describe("TabBar 시안 스타일", () => {
   test("컨테이너는 gray-700 솔리드 pill(h60·px16·gap12)이다", () => {
