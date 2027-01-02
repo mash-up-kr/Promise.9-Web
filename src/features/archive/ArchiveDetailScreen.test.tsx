@@ -294,7 +294,7 @@ describe("ArchiveDetailScreen 선택 모드", () => {
     ).toBeOnTheScreen();
   });
 
-  // 알림 영역은 문구가 바뀌기 전부터 있어야 읽힌다(웹 aria-live · Android live region).
+  // 알림 영역은 문구가 바뀌기 전부터 있어야 읽힌다(웹 aria-live).
   test("헤더 제목의 알림 영역은 선택 모드에 들어가기 전부터 그대로 있다", async () => {
     await renderScreen();
     await screen.findByText(sampleLink.title);
@@ -308,7 +308,7 @@ describe("ArchiveDetailScreen 선택 모드", () => {
     expect(within(region).getByText("1개 선택")).toBeOnTheScreen();
   });
 
-  test("iOS 는 선택 모드 진입과 개수 변경을 직접 읽어 준다", async () => {
+  test("앱은 선택 모드 진입과 개수 변경을 직접 읽어 준다", async () => {
     const announce = jest.mocked(
       AccessibilityInfo.announceForAccessibilityWithOptions,
     );

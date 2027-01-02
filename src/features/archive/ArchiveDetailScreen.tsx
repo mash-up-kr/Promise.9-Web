@@ -45,7 +45,7 @@ import {
   useSnackbarBottomInset,
 } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
-import { isIOS } from "@/constants/platform.constants";
+import { isWeb } from "@/constants/platform.constants";
 import {
   linkDetailHref,
   moveLinksHref,
@@ -77,8 +77,7 @@ function resolveSelectionTitle(
   return isTrash ? "복구하기" : "선택하기";
 }
 
-// 알림 영역은 문구보다 먼저 있어야 바뀐 문구를 읽는다 — 선택 모드 전후로 같은 자리에 둔다.
-// RN Text 는 aria-live 를 네이티브로 넘기지 않아 View 로 감싼다.
+// 웹 알림 영역 — 문구보다 먼저 있어야 바뀐 문구를 읽으므로 선택 모드 전후로 같은 자리에 둔다.
 function LiveTitle({ children }: { children: string }) {
   return (
     <View testID="archive-detail-title" aria-live="polite" className="shrink">
@@ -127,10 +126,10 @@ export function ArchiveDetailScreen() {
   const isSelecting = selectedIds !== null;
   const selectionTitle = resolveSelectionTitle(selectedIds, isTrash);
 
-  // iOS 에는 live region 이 없어 직접 읽어 준다(Android·웹은 LiveTitle 의 aria-live).
-  // 카드의 "선택됨" 안내를 끊지 않게 그 뒤에 잇는다.
+  // 앱은 직접 읽어 준다 — iOS 에는 live region 이 없고, TalkBack 은 글자만 바뀌면 읽지 않는다.
+  // iOS 에서 카드의 "선택됨" 안내를 끊지 않게 queue 로 뒤에 잇는다.
   useEffect(() => {
-    if (!isIOS || selectionTitle === null) return;
+    if (isWeb || selectionTitle === null) return;
     AccessibilityInfo.announceForAccessibilityWithOptions(selectionTitle, {
       queue: true,
     });
