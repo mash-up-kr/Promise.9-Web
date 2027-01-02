@@ -27,6 +27,7 @@ import { Illustration } from "@/components/ui/illustration/Illustration";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
+import { AppInstallNotice } from "@/features/app-install/AppInstallNotice";
 import { ExtensionInstallCard } from "@/features/extension-install/ExtensionInstallCard";
 
 import { FolderSection } from "./components/FolderSection";
@@ -123,6 +124,7 @@ function HomeSections() {
         />
         {/* 안내 폭 560 + 좌우 여백 20 — 좁은 창에서는 창에 맞게 줄어든다(시안). */}
         <ExtensionInstallCard className="mt-8 mb-24 w-full max-w-[600px]" />
+        <AppInstallNotice className="mt-8 mb-24 w-full max-w-[600px]" />
       </HomeMessage>
     );
   }
@@ -152,6 +154,7 @@ function HomeSections() {
     >
       <VStack className="gap-12 pt-5">
         <ExtensionInstallCard />
+        <AppInstallNotice />
         {/* 둘 다 빈 배열이면 시안 정책대로 섹션째 숨는다(RemindSection·KeywordSection 내부). */}
         <RemindSection links={remindLinksQuery.data} />
         <KeywordSection keywords={keywordsQuery.data} />
