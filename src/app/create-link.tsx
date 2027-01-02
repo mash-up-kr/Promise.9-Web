@@ -27,5 +27,6 @@ export default function Route() {
   if (authStatus === "checking") {
     return null;
   }
-  return <CreateLinkSheet />;
+  // 시트를 연 채 새 공유가 오면 라우트는 그대로라 파라미터만 바뀐다 — 새 주소로 다시 마운트한다.
+  return <CreateLinkSheet key={share} />;
 }
