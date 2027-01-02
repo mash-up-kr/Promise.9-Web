@@ -9,7 +9,7 @@ import {
 } from "./appInstallQr.constants";
 
 // Figma Bottom Sheet Content/App Install, Device=Desktop — 데스크톱 웹·크롬 익스텐션 공용.
-// 좌우 여백은 담는 쪽(시트)이 준다. QR 은 스캔돼야 하므로 토큰 대신 순수 검정으로 그린다.
+// 좌우 여백은 담는 쪽(시트)이 준다. QR 색은 시안(461:11224) gray-900 — 흰 배경이라 스캔 대비는 충분하다.
 export function AppInstallQr() {
   return (
     <View className="items-center gap-3 pt-1 pb-5">
@@ -21,7 +21,11 @@ export function AppInstallQr() {
           width={116}
           height={116}
         >
-          <Path d={APP_INSTALL_QR_PATH} stroke="#000000" />
+          <Path
+            testID="app-install-qr-path"
+            d={APP_INSTALL_QR_PATH}
+            stroke="#1a1a1a"
+          />
         </Svg>
       </View>
       <View className="w-full items-center gap-1">
