@@ -50,7 +50,7 @@ export function RecentSaveSection({ links }: RecentSaveSectionProps) {
           <Icon
             iconNode={ChevronRight}
             size={20}
-            className="text-text-strong"
+            className="text-icon-alternative"
           />
         </HStack>
       </Pressable>

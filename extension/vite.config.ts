@@ -114,6 +114,9 @@ export default defineConfig(({ mode }) => {
       },
     },
     define: {
+      // react-native-web 의 Animated 는 멈출 때 Node 의 `global.cancelAnimationFrame` 을 읽는다.
+      // 브라우저 번들엔 `global` 이 없어 움직이는 중에 멈추거나 언마운트하면 패널 전체가 깨진다.
+      global: "globalThis",
       // shared/api 는 Expo 규약(EXPO_PUBLIC_*)으로 환경변수를 읽는다. 익스텐션은 Expo 가 아니라
       // Vite 라 그 이름의 값이 존재하지 않으므로, 빌드 타임에 VITE_* 값으로 치환해 넣는다.
       "process.env.EXPO_PUBLIC_API_BASE_URL": JSON.stringify(

@@ -314,6 +314,15 @@ test("3회 연속 실패 → 반복 실패 시트, '닫기'는 익스텐션을 �
   await waitFor(() => expect(close).toHaveBeenCalled());
 });
 
+test("저장 불가 시트는 인터넷 끊김이 아닌 저장 불가 그래픽을 보여준다", async () => {
+  await render(<ShareExtension url="이건 링크가 아니에요" />);
+
+  const graphic = await screen.findByTestId("share-result-invalid-url");
+  expect(graphic.props.source).toEqual(
+    require("@/assets/images/share/result-retry-limit.png"),
+  );
+});
+
 test("성공 시트는 성공 마스코트 그래픽을 보여준다", async () => {
   mockPost.mockResolvedValue({ data: { success: true, data: { linkId: 42 } } });
   await render(<ShareExtension url="https://toss.tech/a" />);

@@ -53,7 +53,7 @@ describe("WithdrawScreen", () => {
     await renderScreen();
     await user.press(screen.getByText("탈퇴하기"));
 
-    expect(await screen.findByText("정말 탈퇴하시겠어요?")).toBeOnTheScreen();
+    expect(await screen.findByText("정말 탈퇴할까요?")).toBeOnTheScreen();
     expect(mockWithdraw).not.toHaveBeenCalled();
   });
 
@@ -61,7 +61,7 @@ describe("WithdrawScreen", () => {
     const user = userEvent.setup();
     await renderScreen();
     await user.press(screen.getByText("탈퇴하기"));
-    await screen.findByText("정말 탈퇴하시겠어요?");
+    await screen.findByText("정말 탈퇴할까요?");
 
     // 화면 버튼과 다이얼로그 버튼 둘 다 "탈퇴하기" — 다이얼로그 버튼(나중 렌더)을 누른다.
     const buttons = screen.getAllByText("탈퇴하기");
@@ -74,7 +74,7 @@ describe("WithdrawScreen", () => {
     const user = userEvent.setup();
     await renderScreen();
     await user.press(screen.getByText("탈퇴하기"));
-    await screen.findByText("정말 탈퇴하시겠어요?");
+    await screen.findByText("정말 탈퇴할까요?");
 
     await user.press(screen.getByText("취소"));
 

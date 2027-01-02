@@ -1,7 +1,7 @@
 import { Icon } from "@promise9/ui/icon/Icon";
 import { Text } from "@promise9/ui/text/Text";
 import {
-  ArrowUpDown,
+  ArrowDownUp,
   Check,
   ChevronDown,
   ChevronUp,
@@ -78,14 +78,15 @@ export function ArchiveDetailPopover({
             }}
           />
           <PopoverMenuItem
-            icon={ArrowUpDown}
+            icon={ArrowDownUp}
             label="정렬"
             isHighlighted={isSortExpanded}
             trailing={
               <Icon
                 iconNode={isSortExpanded ? ChevronUp : ChevronDown}
                 size={20}
-                className="text-icon-normal"
+                strokeWidth={1.3}
+                className="text-opacity-white-70"
               />
             }
             onPress={() => setIsSortExpanded((expanded) => !expanded)}

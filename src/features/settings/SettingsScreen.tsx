@@ -15,11 +15,9 @@ import {
 } from "@/components/ui/alert-dialog/AlertDialog";
 import { Header } from "@/components/ui/header/Header";
 import { HeaderBackButton } from "@/components/ui/header/HeaderBackButton";
-import { useTabScreenBottomPadding } from "@/components/ui/tab-bar/useTabScreenBottomPadding";
 import { APP_VERSION } from "@/constants/app.constants";
-import { EXTENSION_STORE_URL } from "@/features/extension-install/extensionInstall";
-import { useCanInstallExtension } from "@/features/extension-install/useCanInstallExtension";
-import { openExternalUrl } from "@/utils/openExternalUrl";
+import { useExtensionInstall } from "@/features/extension-install/useExtensionInstall";
+import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 
 import { settingsQueries } from "./api/settings.queries";
 import { NotificationSection } from "./components/NotificationSection";
@@ -41,10 +39,10 @@ function EmailValue() {
 
 export function SettingsScreen() {
   const router = useRouter();
-  const bottomPadding = useTabScreenBottomPadding();
+  const bottomPadding = useScreenBottomPadding();
 
   const analyticsCollection = useAnalyticsCollection();
-  const canInstallExtension = useCanInstallExtension();
+  const extensionInstall = useExtensionInstall();
   const { logout, isPending: isLoggingOut } = useLogout();
   const [isLogoutOpen, setLogoutOpen] = useState(false);
   const closeLogout = () => setLogoutOpen(false);
@@ -104,11 +102,11 @@ export function SettingsScreen() {
 
           <ListSection title="서비스">
             <ListGroup>
-              {canInstallExtension && (
+              {extensionInstall.canInstall && (
                 <ListRow
                   label="Chrome 확장 프로그램 설치하고 바로 저장하기"
                   chevron
-                  onPress={() => openExternalUrl(EXTENSION_STORE_URL)}
+                  onPress={extensionInstall.openStore}
                 />
               )}
               <ListRow
@@ -142,7 +140,7 @@ export function SettingsScreen() {
       <AlertDialog
         isOpen={isLogoutOpen}
         onClose={closeLogout}
-        title="로그아웃 하시겠어요?"
+        title="로그아웃할까요?"
         actions={
           <>
             <AlertDialogButton

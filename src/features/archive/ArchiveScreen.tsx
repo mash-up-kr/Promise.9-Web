@@ -46,6 +46,26 @@ import { SortableFolderList } from "./components/SortableFolderList";
 
 type OpenFolderHandler = (id: string, name: string) => void;
 
+const SNACKBAR_FOLDER_NAME_MAX = 10;
+
+function folderDeleteDescription({ count, isShared }: ArchiveFolder) {
+  if (count === 0) return undefined;
+  const notice = isShared
+    ? "폴더를 공유받은 사람도 더 이상 볼 수 없어요."
+    : "삭제된 링크는 30일 동안 보관돼요.";
+  return `링크 ${count}개도 함께 삭제돼요.\n${notice}`;
+}
+
+function folderDeletedMessage({ name, count }: ArchiveFolder) {
+  const shortName =
+    name.length > SNACKBAR_FOLDER_NAME_MAX
+      ? `${name.slice(0, SNACKBAR_FOLDER_NAME_MAX)}…`
+      : name;
+  return count === 0
+    ? `'${shortName}' 폴더를 삭제했어요`
+    : `'${shortName}' 폴더와 링크 ${count}개를 삭제했어요`;
+}
+
 export function ArchiveScreen() {
   const router = useRouter();
   const listBottomPadding = useTabScreenBottomPadding();
@@ -119,6 +139,8 @@ export function ArchiveScreen() {
       return;
     }
     deleteFolder(folderToDelete.id, {
+      onSuccess: () =>
+        show(snackbarPresets.success(folderDeletedMessage(folderToDelete))),
       onError: () =>
         show({ message: "폴더를 삭제하지 못했어요. 다시 시도해주세요." }),
     });
@@ -296,8 +318,10 @@ export function ArchiveScreen() {
       <AlertDialog
         isOpen={folderToDelete !== null}
         onClose={() => setFolderToDelete(null)}
-        title="폴더를 삭제하시겠어요?"
-        description="저장된 링크는 미분류 폴더로 이동돼요"
+        title="폴더를 삭제할까요?"
+        description={
+          folderToDelete ? folderDeleteDescription(folderToDelete) : undefined
+        }
         actions={
           <>
             <AlertDialogButton

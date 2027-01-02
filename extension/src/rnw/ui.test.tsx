@@ -31,18 +31,20 @@ describe("@promise9/ui 를 익스텐션(react-native-web)에서", () => {
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
   });
 
-  it("Toggle 트랙의 클래스가 값에 따라 바뀐다", () => {
-    const track = () =>
-      screen.getByRole("switch", { name: "알림" }).firstElementChild;
+  it("Toggle 켜짐 색(gray-50) 레이어가 값에 따라 나타나고 사라진다", () => {
+    const onLayer = () =>
+      screen
+        .getByRole("switch", { name: "알림" })
+        .querySelector<HTMLElement>(".bg-gray-50");
     const { rerender } = render(
       <Toggle value onChange={() => {}} accessibilityLabel="알림" />,
     );
-    expect(track()?.className).toContain("bg-gray-50");
+    expect(onLayer()).toHaveStyle({ opacity: "1" });
 
     rerender(
       <Toggle value={false} onChange={() => {}} accessibilityLabel="알림" />,
     );
-    expect(track()?.className).toContain("bg-gray-400");
+    expect(onLayer()).toHaveStyle({ opacity: "0" });
   });
 
   it("Toggle 은 켜짐 상태를 aria-checked 로 노출한다", () => {

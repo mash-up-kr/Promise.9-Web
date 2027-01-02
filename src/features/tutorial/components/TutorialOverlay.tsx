@@ -11,6 +11,7 @@ import Animated, {
 import Svg, { Path } from "react-native-svg";
 
 import { useAnalytics } from "@/components/analytics/AnalyticsContext";
+import { deferTitleEditHelp } from "@/features/link/titleEditHelpStorage";
 
 import {
   TUTORIAL_ROLLED_COPY,
@@ -28,8 +29,8 @@ import {
   useTutorialState,
 } from "../tutorialStore";
 import { getTutorialTarget } from "../tutorialTargets";
-import { HelpBubble } from "./HelpBubble";
 import { TargetProxy } from "./TargetProxy";
+import { TutorialHelpBubble } from "./TutorialHelpBubble";
 
 // 1·5단계는 홈 위(루트), 2~4단계는 iOS 네이티브 모달인 저장 시트 안에 그려야 보인다.
 const SCOPE_STEPS = { root: [1, 5], sheet: [2, 3, 4] } as const;
@@ -66,6 +67,8 @@ export function TutorialOverlay({ scope, onSkip }: TutorialOverlayProps) {
   useEffect(
     function finishWhenCardOpened() {
       if (scope === "root" && step === 5 && topRoute === "link") {
+        // 카드로 연 이 상세에는 제목 수정 도움말을 띄우지 않고 다음 진입에 띄운다.
+        deferTitleEditHelp();
         finishTutorial();
       }
     },
@@ -190,7 +193,7 @@ function Spotlight({ step, config, isRolled, onSkip }: SpotlightProps) {
               }
         }
       >
-        <HelpBubble
+        <TutorialHelpBubble
           key={`${step}-${isRolled}`}
           stepLabel={`${step}/${TUTORIAL_STEP_COUNT}`}
           title={copy.title}

@@ -233,6 +233,60 @@ describe("useUpdateLinkMutation", () => {
     );
   });
 
+  it("customTitle 은 null(해제)도 그대로 보낸다", async () => {
+    const { result } = await renderMutation(useUpdateLinkMutation);
+    result.current.mutate({ linkId: 42, customTitle: null });
+
+    await waitFor(() =>
+      expect(mockPatch).toHaveBeenCalledWith("/links/42", {
+        customTitle: null,
+      }),
+    );
+  });
+
+  // 해제(null)하면 돌아갈 수집 제목은 서버만 안다 — 다시 조회가 끝날 때까지 예전 제목이 남으면, 그 값을 기준으로 다시 고치게 된다.
+  it("제목을 바꾸면 응답의 확정 제목을 상세 캐시에 바로 싣는다", async () => {
+    mockPatch.mockResolvedValue({
+      data: {
+        success: true,
+        data: { linkId: 42, title: "수집한 제목", customTitle: null },
+      },
+    });
+    const { result, queryClient } = await renderMutation(useUpdateLinkMutation);
+    queryClient.setQueryData(linkKeys.detail("42"), {
+      linkId: 42,
+      title: "고친 제목",
+      customTitle: "고친 제목",
+      memo: "메모",
+    });
+    result.current.mutate({ linkId: 42, customTitle: null });
+
+    await waitFor(() =>
+      expect(queryClient.getQueryData(linkKeys.detail("42"))).toEqual({
+        linkId: 42,
+        title: "수집한 제목",
+        customTitle: null,
+        memo: "메모",
+      }),
+    );
+  });
+
+  it("제목을 보내지 않은 수정은 응답으로 상세의 제목을 덮지 않는다", async () => {
+    mockPatch.mockResolvedValue({
+      data: {
+        success: true,
+        data: { linkId: 42, title: "늦게 온 예전 제목", customTitle: null },
+      },
+    });
+    const { result, queryClient } = await renderMutation(useUpdateLinkMutation);
+    const cached = { linkId: 42, title: "고친 제목", customTitle: "고친 제목" };
+    queryClient.setQueryData(linkKeys.detail("42"), cached);
+    result.current.mutate({ linkId: 42, memo: "새 메모" });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryData(linkKeys.detail("42"))).toEqual(cached);
+  });
+
   it("성공 시 상세·폴더·홈 키워드 캐시를 무효화한다", async () => {
     const { result, invalidate } = await renderMutation(useUpdateLinkMutation);
     result.current.mutate({ linkId: 42, memo: "x" });

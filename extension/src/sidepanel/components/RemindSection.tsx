@@ -1,8 +1,8 @@
 import {
   ReminderDiceButton,
-  ReminderOffRow,
   ReminderOnCard,
 } from "@promise9/ui/reminder-card/ReminderCard";
+import { ReminderCardTransition } from "@promise9/ui/reminder-card/ReminderCardTransition";
 import { Toggle } from "@promise9/ui/toggle/Toggle";
 import { REMINDER_PRESETS } from "@shared/reminder/reminder.constants";
 
@@ -47,25 +47,25 @@ export function RemindSection({
       </header>
 
       <div className="mt-3">
-        {value === null ? (
-          <ReminderOffRow />
-        ) : (
-          <ReminderOnCard
-            presets={REMINDER_PRESETS}
-            selectedPresetDays={matchedPresetDays(value, now)}
-            onPreset={(days) => onChange(addDaysAtDefaultHour(days, now))}
-            diceButton={
-              <ReminderDiceButton
-                onPress={() => onChange(randomReminderDate(value, now))}
-              />
-            }
-            dateLabel={formatReminderDate(value)}
-            remainingLabel={relativeDayLabel(value, now)}
-            timeLabel={formatReminderTime(value)}
-            onOpenDate={onPickDate}
-            onOpenTime={onPickTime}
-          />
-        )}
+        <ReminderCardTransition>
+          {value && (
+            <ReminderOnCard
+              presets={REMINDER_PRESETS}
+              selectedPresetDays={matchedPresetDays(value, now)}
+              onPreset={(days) => onChange(addDaysAtDefaultHour(days, now))}
+              diceButton={
+                <ReminderDiceButton
+                  onPress={() => onChange(randomReminderDate(value, now))}
+                />
+              }
+              dateLabel={formatReminderDate(value)}
+              remainingLabel={relativeDayLabel(value, now)}
+              timeLabel={formatReminderTime(value)}
+              onOpenDate={onPickDate}
+              onOpenTime={onPickTime}
+            />
+          )}
+        </ReminderCardTransition>
       </div>
     </section>
   );

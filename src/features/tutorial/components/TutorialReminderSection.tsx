@@ -1,8 +1,8 @@
 import {
   ReminderDiceButton,
-  ReminderOffRow,
   ReminderOnCard,
 } from "@promise9/ui/reminder-card/ReminderCard";
+import { ReminderCardTransition } from "@promise9/ui/reminder-card/ReminderCardTransition";
 import { Text } from "@promise9/ui/text/Text";
 import { Toggle } from "@promise9/ui/toggle/Toggle";
 import { REMINDER_PRESETS } from "@shared/reminder/reminder.constants";
@@ -67,27 +67,27 @@ export function TutorialReminderSection({
           />
         </View>
       </View>
-      {value === null ? (
-        <ReminderOffRow />
-      ) : (
-        <View ref={tutorialTargetRef("reminderCard")} collapsable={false}>
-          <ReminderOnCard
-            presets={REMINDER_PRESETS}
-            selectedPresetDays={isPresetTomorrow ? 1 : null}
-            onPreset={noop}
-            diceButton={
-              <View ref={tutorialTargetRef("dice")} collapsable={false}>
-                <ReminderDiceButton onPress={handleRandom} />
-              </View>
-            }
-            dateLabel={formatReminderDate(value.date)}
-            remainingLabel={formatRemainingPeriod(value.date)}
-            timeLabel={formatReminderTime(value.hour, value.minute)}
-            onOpenDate={noop}
-            onOpenTime={noop}
-          />
-        </View>
-      )}
+      <ReminderCardTransition>
+        {value && (
+          <View ref={tutorialTargetRef("reminderCard")} collapsable={false}>
+            <ReminderOnCard
+              presets={REMINDER_PRESETS}
+              selectedPresetDays={isPresetTomorrow ? 1 : null}
+              onPreset={noop}
+              diceButton={
+                <View ref={tutorialTargetRef("dice")} collapsable={false}>
+                  <ReminderDiceButton onPress={handleRandom} />
+                </View>
+              }
+              dateLabel={formatReminderDate(value.date)}
+              remainingLabel={formatRemainingPeriod(value.date)}
+              timeLabel={formatReminderTime(value.hour, value.minute)}
+              onOpenDate={noop}
+              onOpenTime={noop}
+            />
+          </View>
+        )}
+      </ReminderCardTransition>
     </View>
   );
 }

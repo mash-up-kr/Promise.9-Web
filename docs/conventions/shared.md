@@ -21,6 +21,11 @@
 - 그룹 순서: ① 외부 라이브러리(`@promise9/ui/` 는 워크스페이스 패키지라 여기로 정렬된다) → ② `@shared/` → ③ `@/` → ④ 상대경로.
 - 저장 시 VSCode `organizeImports` 가 자동 정렬한다(.vscode/settings.json).
 
+## 아이콘
+- 아이콘 디자인의 원천은 **Figma**(`rk3ypU8WMoxC6spK7rKvY6` Component 섹션의 Icons · 각 컴포넌트)다. 글리프 · 크기 · 선 두께 · 색 토큰 · 채움 여부를 시안에 맞춘다.
+- lucide 에 같은 글리프가 있으면 `@promise9/ui/icon/Icon` 으로 쓴다. 선은 기본 1.5px 고정(`absoluteStrokeWidth`)이고, 시안이 다른 두께를 쓰는 곳만 `strokeWidth` 를 명시한다.
+- lucide 에 없는 커스텀 글리프는 Figma SVG 를 옮겨 `packages/ui/icon/` 에 컴포넌트로 둔다.
+
 ## 에러 / 비동기
 - async 는 try/catch 또는 react-query 의 에러 상태로 다룬다. **빈 catch 금지**.
 - 사용자에게 보이는 메시지와 개발 로깅을 구분한다.

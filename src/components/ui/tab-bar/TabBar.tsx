@@ -14,6 +14,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSnackbarBottomInset } from "@/components/ui/snackbar/SnackbarProvider";
 import { ROUTES } from "@/constants/routes.constants";
 import {
   tutorialTargetRef,
@@ -27,7 +28,7 @@ import {
   type TabGlyphProps,
   TabHomeGlyph,
 } from "./TabBarGlyphs";
-import { getTabBarBottom } from "./useTabScreenBottomPadding";
+import { getTabBarBottom, TAB_BAR_HEIGHT } from "./useTabScreenBottomPadding";
 
 // Figma Tab Bar: 화면 하단 중앙 gray-700 솔리드 pill(h60·px16·gap12).
 export const tabBarStyles = tv({
@@ -76,6 +77,7 @@ export function TabBar({ state, navigation }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const activeRouteName = state.routes[state.index]?.name;
+  useSnackbarBottomInset(getTabBarBottom(insets.bottom) + TAB_BAR_HEIGHT);
 
   const handleTabPress = (name: string) => {
     const route = state.routes.find((r) => r.name === name);

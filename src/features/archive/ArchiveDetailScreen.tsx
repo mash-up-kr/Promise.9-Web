@@ -33,7 +33,10 @@ import {
   LINK_GRID_ROW_GAP,
 } from "@/components/ui/link-card/link-grid.utils";
 import { useLinkGridLayout } from "@/components/ui/link-card/useLinkGridLayout";
-import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
+import {
+  useSnackbar,
+  useSnackbarBottomInset,
+} from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
 import {
   linkDetailHref,
@@ -276,7 +279,7 @@ export function ArchiveDetailScreen() {
         isOpen={idsToDelete !== null}
         onClose={() => setIdsToDelete(null)}
         title="링크를 삭제할까요?"
-        description="삭제된 링크는 최근 삭제된 항목으로 이동돼요"
+        description="최근 삭제된 링크에 30일 동안 보관돼요."
         actions={
           <>
             <AlertDialogButton
@@ -518,6 +521,9 @@ const SELECTION_BAR_GRADIENT = [
   "rgb(14, 14, 19)",
 ] as const;
 
+// ActionButton small 의 높이.
+const SELECTION_BUTTON_HEIGHT = 44;
+
 interface SelectionActionBarProps {
   /** 폴더마다 할 수 있는 동작이 달라 버튼은 호출부가 넣는다(기본: 이동·삭제 / 최근 삭제: 복구). */
   children: React.ReactNode;
@@ -525,11 +531,13 @@ interface SelectionActionBarProps {
 
 function SelectionActionBar({ children }: SelectionActionBarProps) {
   const insets = useSafeAreaInsets();
+  const paddingBottom = Math.max(insets.bottom, 20);
+  useSnackbarBottomInset(SELECTION_BUTTON_HEIGHT + paddingBottom);
 
   return (
     <View
       pointerEvents="box-none"
-      style={{ paddingBottom: Math.max(insets.bottom, 20) }}
+      style={{ paddingBottom }}
       className="absolute right-0 bottom-0 left-0 items-center pt-11"
     >
       {/* expo-linear-gradient 는 NativeWind className 을 받지 않아(무시된다) 배경만 style 로 채운다. */}

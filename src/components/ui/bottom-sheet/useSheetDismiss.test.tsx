@@ -1,7 +1,18 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
-import { Pressable, Text } from "react-native";
+import {
+  render,
+  screen,
+  userEvent,
+  within,
+} from "@testing-library/react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
+
+import {
+  SnackbarProvider,
+  SnackbarScreen,
+  useSnackbar,
+} from "@/components/ui/snackbar/SnackbarProvider";
 
 import { BottomSheet } from "./BottomSheet";
 import { useSheetDismiss } from "./useSheetDismiss";
@@ -34,5 +45,46 @@ describe("useSheetDismiss", () => {
     const user = userEvent.setup();
     await user.press(screen.getByText("닫기"));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // 저장 직후의 스낵바처럼 시트가 내려가는 동안 뜨는 것은 아래 화면에 그려야 위치가 튀지 않는다.
+  test("dismiss 한 뒤에 띄운 스낵바는 닫히는 시트가 아니라 아래 화면에 그린다", async () => {
+    function ShowButton() {
+      const { show } = useSnackbar();
+      return (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => show({ message: "링크를 저장했어요" })}
+        >
+          <Text>저장</Text>
+        </Pressable>
+      );
+    }
+    // 닫힘 애니메이션이 끝나기 전 — 라우트가 아직 남아 있다.
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <SnackbarProvider>
+          <View testID="sheet-route">
+            <SnackbarScreen isModal>
+              <BottomSheet onClose={jest.fn()}>
+                <DismissButton />
+                <ShowButton />
+              </BottomSheet>
+            </SnackbarScreen>
+          </View>
+        </SnackbarProvider>
+      </SafeAreaProvider>,
+    );
+
+    const user = userEvent.setup();
+    await user.press(screen.getByText("닫기"));
+    await user.press(screen.getByText("저장"));
+
+    expect(screen.getByText("링크를 저장했어요")).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId("sheet-route")).queryByText(
+        "링크를 저장했어요",
+      ),
+    ).toBeNull();
   });
 });

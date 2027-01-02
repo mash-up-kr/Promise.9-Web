@@ -29,7 +29,12 @@ export function MoreButton({
       onPress={onPress}
       className={moreButtonStyles({ class: className })}
     >
-      <Icon iconNode={Ellipsis} size={12} className="text-icon-normal" />
+      <Icon
+        iconNode={Ellipsis}
+        size={12}
+        strokeWidth={0.75}
+        className="text-icon-strong"
+      />
     </Pressable>
   );
 }

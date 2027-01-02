@@ -1,7 +1,10 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { Icon } from "@promise9/ui/icon/Icon";
 import { Text } from "@promise9/ui/text/Text";
-import { WheelPicker } from "@promise9/ui/wheel-picker/WheelPicker";
+import {
+  WheelPicker,
+  WheelPickerGroup,
+} from "@promise9/ui/wheel-picker/WheelPicker";
 import { clamp } from "es-toolkit";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useReducer } from "react";
@@ -134,42 +137,49 @@ export function DatePickerModal({
       onRequestClose={onClose}
     >
       <Dialog onDismiss={onClose}>
-        <View className="w-full max-w-[335px] gap-5 rounded-[36px] border border-opacity-white-05 bg-gray-800 p-5">
-          <Text variant="heading-2" className="text-center text-text-strong">
-            날짜 선택
-          </Text>
-          <SwitchCase
-            value={state.mode}
-            caseBy={{
-              calendar: () => (
-                <CalendarView
-                  viewMonth={state.viewMonth}
-                  draftDate={state.draftDate}
-                  today={today}
-                  isDisabledDate={isDisabledDate}
-                  onSelectDate={(date) =>
-                    dispatch({ type: "selectDate", date })
-                  }
-                  onPrevMonth={() => dispatch({ type: "moveMonth", delta: -1 })}
-                  onNextMonth={() => dispatch({ type: "moveMonth", delta: 1 })}
-                  onOpenWheel={() => dispatch({ type: "openWheel" })}
-                />
-              ),
-              wheel: () => (
-                <YearMonthWheel
-                  range={state.range}
-                  wheelYear={state.wheelYear}
-                  wheelMonth={state.wheelMonth}
-                  onChangeYear={(year) =>
-                    dispatch({ type: "setWheelYear", year })
-                  }
-                  onChangeMonth={(month) =>
-                    dispatch({ type: "setWheelMonth", month })
-                  }
-                />
-              ),
-            }}
-          />
+        {/* p-[19px]: 시안 여백 20 은 안쪽 테두리 1px 을 포함한다. */}
+        <View className="w-full max-w-[335px] gap-10 rounded-[36px] border border-opacity-white-05 bg-gray-800 p-[19px]">
+          <View className="gap-4">
+            <Text variant="heading-2" className="text-center text-text-strong">
+              날짜 선택
+            </Text>
+            <SwitchCase
+              value={state.mode}
+              caseBy={{
+                calendar: () => (
+                  <CalendarView
+                    viewMonth={state.viewMonth}
+                    draftDate={state.draftDate}
+                    today={today}
+                    isDisabledDate={isDisabledDate}
+                    onSelectDate={(date) =>
+                      dispatch({ type: "selectDate", date })
+                    }
+                    onPrevMonth={() =>
+                      dispatch({ type: "moveMonth", delta: -1 })
+                    }
+                    onNextMonth={() =>
+                      dispatch({ type: "moveMonth", delta: 1 })
+                    }
+                    onOpenWheel={() => dispatch({ type: "openWheel" })}
+                  />
+                ),
+                wheel: () => (
+                  <YearMonthWheel
+                    range={state.range}
+                    wheelYear={state.wheelYear}
+                    wheelMonth={state.wheelMonth}
+                    onChangeYear={(year) =>
+                      dispatch({ type: "setWheelYear", year })
+                    }
+                    onChangeMonth={(month) =>
+                      dispatch({ type: "setWheelMonth", month })
+                    }
+                  />
+                ),
+              }}
+            />
+          </View>
           <View className="flex-row gap-2">
             <ActionButton
               variant="assistive"
@@ -218,93 +228,103 @@ function CalendarView({
   const weeks = getCalendarWeeks(viewMonth);
 
   return (
-    <View className="gap-4">
+    <View className="gap-2">
       <View className="flex-row items-center justify-between">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="연/월 선택"
           onPress={onOpenWheel}
-          className="flex-row items-center gap-1"
+          className="flex-row items-center"
         >
-          <Text variant="heading-3" className="text-text-strong">
+          <Text variant="heading-3">
             {year}년 {month}월
           </Text>
-          <Icon
-            iconNode={ChevronRight}
-            className="text-text-strong"
-            size={16}
-          />
+          <View className="size-8 justify-center">
+            <Icon
+              iconNode={ChevronRight}
+              className="text-text-strong"
+              size={16}
+              strokeWidth={1}
+            />
+          </View>
         </Pressable>
         <View className="flex-row gap-2">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="이전 달"
             onPress={onPrevMonth}
+            className="size-8 items-center justify-center"
           >
-            <Icon iconNode={ChevronLeft} className="text-text-strong" />
+            <Icon
+              iconNode={ChevronLeft}
+              size={24}
+              strokeWidth={2}
+              className="text-icon-normal"
+            />
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="다음 달"
             onPress={onNextMonth}
+            className="size-8 items-center justify-center"
           >
-            <Icon iconNode={ChevronRight} className="text-text-strong" />
+            <Icon
+              iconNode={ChevronRight}
+              size={24}
+              strokeWidth={2}
+              className="text-icon-normal"
+            />
           </Pressable>
         </View>
       </View>
       <View className="flex-row">
         {WEEKDAY_LABELS.map((label) => (
           <View key={label} className="flex-1 items-center">
-            <Text variant="caption-2" className="text-text-assistive">
+            <Text variant="caption-1" className="text-gray-500">
               {label}
             </Text>
           </View>
         ))}
       </View>
-      {weeks.map((week, weekIndex) => (
-        <View key={`week-${weekIndex}`} className="flex-row">
-          {week.map((date, cellIndex) =>
-            date ? (
-              <DateCell
-                key={date}
-                date={date}
-                isSelected={date === draftDate}
-                isToday={date === today}
-                disabled={isDisabledDate(date)}
-                onPress={() => onSelectDate(date)}
-              />
-            ) : (
-              <View key={`empty-${cellIndex}`} className="h-11 flex-1" />
-            ),
-          )}
-        </View>
-      ))}
+      <View className="gap-0.5">
+        {weeks.map((week, weekIndex) => (
+          <View key={`week-${weekIndex}`} className="flex-row">
+            {week.map((date, cellIndex) =>
+              date ? (
+                <DateCell
+                  key={date}
+                  date={date}
+                  isSelected={date === draftDate}
+                  isToday={date === today}
+                  disabled={isDisabledDate(date)}
+                  onPress={() => onSelectDate(date)}
+                />
+              ) : (
+                <View key={`empty-${cellIndex}`} className="h-10 flex-1" />
+              ),
+            )}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
-const dateCellStyles = tv({
-  base: "size-9 items-center justify-center rounded-full",
+export const dateCellStyles = tv({
+  base: "h-10 flex-1 items-center justify-center rounded-full",
   variants: {
-    isSelected: { true: "bg-yellow-300", false: "" },
+    isSelected: { true: "bg-yellow-200", false: "" },
   },
 });
 
-const dateCellLabelStyles = tv({
+export const dateCellLabelStyles = tv({
   base: "",
   variants: {
     tone: {
-      selected: "text-gray-900",
-      disabled: "text-gray-600",
-      default: "text-text-strong",
+      selected: "font-pretendard-semibold font-semibold text-gray-900",
+      disabled: "text-gray-500",
+      default: "text-text-normal",
     },
-  },
-});
-
-const todayDotStyles = tv({
-  base: "size-1 rounded-full",
-  variants: {
-    isToday: { true: "bg-yellow-300", false: "bg-transparent" },
   },
 });
 
@@ -326,20 +346,20 @@ function DateCell({
   const day = Number(date.slice(8, 10));
   const tone = isSelected ? "selected" : disabled ? "disabled" : "default";
   return (
-    <View className="h-11 flex-1 items-center gap-1">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${day}일`}
-        disabled={disabled}
-        onPress={onPress}
-        className={dateCellStyles({ isSelected })}
-      >
-        <Text variant="body-2-normal" className={dateCellLabelStyles({ tone })}>
-          {day}
-        </Text>
-      </Pressable>
-      <View className={todayDotStyles({ isToday })} />
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${day}일`}
+      disabled={disabled}
+      onPress={onPress}
+      className={dateCellStyles({ isSelected })}
+    >
+      <Text variant="body-1" className={dateCellLabelStyles({ tone })}>
+        {day}
+      </Text>
+      {isToday && (
+        <View className="absolute bottom-0.5 size-1 rounded-full bg-yellow-300" />
+      )}
+    </Pressable>
   );
 }
 
@@ -373,15 +393,15 @@ function YearMonthWheel({
   });
 
   return (
-    <View className="gap-4">
-      <View className="flex-row items-center gap-1">
-        <Text variant="heading-3" className="text-text-strong">
+    <View className="gap-2">
+      <View className="h-8 flex-row items-center">
+        <Text variant="heading-3">
           {wheelYear}년 {wheelMonth}월
         </Text>
         <Icon iconNode={ChevronDown} className="text-text-strong" size={16} />
       </View>
-      <View className="flex-row gap-2">
-        <View className="flex-1">
+      <WheelPickerGroup>
+        <View className="w-20">
           <WheelPicker
             items={yearItems}
             selectedValue={wheelYear}
@@ -389,7 +409,7 @@ function YearMonthWheel({
             testID="wheel-year"
           />
         </View>
-        <View className="flex-1">
+        <View className="w-20">
           <WheelPicker
             items={monthItems}
             selectedValue={wheelMonth}
@@ -397,7 +417,7 @@ function YearMonthWheel({
             testID="wheel-month"
           />
         </View>
-      </View>
+      </WheelPickerGroup>
     </View>
   );
 }

@@ -199,9 +199,9 @@ describe("ArchiveScreen", () => {
   });
 
   describe("폴더 컨텍스트 메뉴", () => {
-    const openMenu = async () => {
+    const openMenu = async (folderName = "디자인") => {
       await renderScreen();
-      await fireEvent(await screen.findByLabelText("디자인"), "longPress");
+      await fireEvent(await screen.findByLabelText(folderName), "longPress");
     };
 
     // 메뉴에서 고른 동작은 팝오버 Modal 이 사라진 뒤에 실행된다(iOS Modal 중첩 회피).
@@ -230,19 +230,55 @@ describe("ArchiveScreen", () => {
       });
     });
 
-    test("삭제를 누르면 확인 다이얼로그를 먼저 보여준다", async () => {
+    const respondFolder = (folder: Record<string, unknown>) => {
+      const [base] = folderResponse.data.data.folders;
+      mockGet.mockResolvedValue({
+        data: {
+          success: true,
+          data: {
+            ...folderResponse.data.data,
+            folders: [{ ...base, ...folder }],
+          },
+        },
+      });
+    };
+
+    test("삭제를 누르면 링크도 함께 삭제된다는 확인 다이얼로그를 먼저 보여준다", async () => {
       await openMenu();
       await selectMenuItem("삭제");
 
-      expect(screen.getByText("폴더를 삭제하시겠어요?")).toBeOnTheScreen();
+      expect(screen.getByText("폴더를 삭제할까요?")).toBeOnTheScreen();
       expect(
-        screen.getByText("저장된 링크는 미분류 폴더로 이동돼요"),
+        screen.getByText(
+          "링크 5개도 함께 삭제돼요.\n삭제된 링크는 30일 동안 보관돼요.",
+        ),
       ).toBeOnTheScreen();
       // 확인 전에는 삭제 요청을 보내지 않는다.
       expect(mockDelete).not.toHaveBeenCalled();
     });
 
-    test("다이얼로그에서 폴더 삭제를 확인하면 삭제 요청을 보낸다", async () => {
+    test("공유 중인 폴더는 공유받은 사람도 볼 수 없다고 알린다", async () => {
+      respondFolder({ isShared: true });
+      await openMenu();
+      await selectMenuItem("삭제");
+
+      expect(
+        screen.getByText(
+          "링크 5개도 함께 삭제돼요.\n폴더를 공유받은 사람도 더 이상 볼 수 없어요.",
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    test("빈 폴더는 설명 없이 제목만 보여준다", async () => {
+      respondFolder({ linkCount: 0 });
+      await openMenu();
+      await selectMenuItem("삭제");
+
+      expect(screen.getByText("폴더를 삭제할까요?")).toBeOnTheScreen();
+      expect(screen.queryByText(/함께 삭제돼요/)).toBeNull();
+    });
+
+    test("다이얼로그에서 폴더 삭제를 확인하면 삭제 요청을 보내고 결과를 알린다", async () => {
       await openMenu();
       await selectMenuItem("삭제");
       await fireEvent.press(screen.getByText("폴더 삭제"));
@@ -250,6 +286,33 @@ describe("ArchiveScreen", () => {
       await waitFor(() => {
         expect(mockDelete).toHaveBeenCalledWith("/folders/1");
       });
+      expect(
+        await screen.findByText("'디자인' 폴더와 링크 5개를 삭제했어요"),
+      ).toBeOnTheScreen();
+    });
+
+    test("빈 폴더를 삭제하면 폴더만 삭제했다고 알린다", async () => {
+      respondFolder({ linkCount: 0 });
+      await openMenu();
+      await selectMenuItem("삭제");
+      await fireEvent.press(screen.getByText("폴더 삭제"));
+
+      expect(
+        await screen.findByText("'디자인' 폴더를 삭제했어요"),
+      ).toBeOnTheScreen();
+    });
+
+    test("긴 폴더 이름은 스낵바에서 말줄임한다", async () => {
+      respondFolder({ folderName: "아주아주긴폴더이름입니다정말로" });
+      await openMenu("아주아주긴폴더이름입니다정말로");
+      await selectMenuItem("삭제");
+      await fireEvent.press(screen.getByText("폴더 삭제"));
+
+      expect(
+        await screen.findByText(
+          "'아주아주긴폴더이름입…' 폴더와 링크 5개를 삭제했어요",
+        ),
+      ).toBeOnTheScreen();
     });
 
     test("다이얼로그에서 취소하면 삭제하지 않는다", async () => {

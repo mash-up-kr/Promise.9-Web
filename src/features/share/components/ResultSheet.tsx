@@ -17,7 +17,8 @@ const RESULT_GRAPHICS = {
   duplicate: require("@/assets/images/share/result-duplicate.png"),
   failed: require("@/assets/images/share/result-failed.png"),
   "retry-limit": require("@/assets/images/share/result-retry-limit.png"),
-  "invalid-url": require("@/assets/images/share/result-failed.png"),
+  // 전용 그림이 없어 크롬 익스텐션의 저장 불가(restricted)처럼 retry-limit 그림을 쓴다.
+  "invalid-url": require("@/assets/images/share/result-retry-limit.png"),
 } as const;
 
 const RESULT_CONTENT = {
