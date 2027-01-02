@@ -9,6 +9,16 @@ import { EMPTY_TITLE_PLACEHOLDER } from "../components/TitleField";
 import { normalizeCustomTitle, toCustomTitle } from "../link.utils";
 import { markTitleEditHelpDone } from "../titleEditHelpStorage";
 
+// 웹은 뒤로 버튼·링크를 누르는 순간 입력칸 blur 가 먼저 저장한다 — 이 시간 안에 화면을 떠나면 떠나며 저장한 것으로 본다.
+// ponytail: 시간으로 가른다. 완료 버튼·return 으로 끝내고 곧바로 떠나도 되돌리기가 뜬다.
+const LEAVE_AFTER_SAVE_MS = 1000;
+
+interface FinishedSave {
+  savedAt: number;
+  /** 저장 결과를 기다려 되돌리기 스낵바를 띄운다. */
+  offerUndo: () => void;
+}
+
 /** 링크 상세의 제목 수정 — 끝내면 바로 저장하고(시안 ⑤), 바꾼 게 없으면 요청하지 않는다. */
 export function useLinkTitleEdit(linkDetail: LinkDetail) {
   const { show } = useSnackbar();
@@ -22,6 +32,7 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
   // 완료(return)와 blur 가 한 번에 와도 한 번만 끝낸다.
   const isEditingRef = useRef(false);
   const latestSaveRef = useRef(0);
+  const lastFinishedRef = useRef<FinishedSave | null>(null);
 
   // 저장 중에만 보낸 제목을 앞서 보여 준다. 끝나면 서버 값을 따른다 — 성공하면 응답으로 갱신된 상세, 실패하면 수정 전 제목.
   // 같은 화면이 다른 링크를 그리게 되면, 앞 링크에 보낸 제목을 이 링크에 보여 주지 않는다.
@@ -40,19 +51,44 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
     markTitleEditHelpDone();
     latestSaveRef.current += 1;
     const saveId = latestSaveRef.current;
-    updateTitle({ linkId: linkDetail.linkId, customTitle: nextTitle }).catch(
-      () =>
+    const isSaved = updateTitle({
+      linkId: linkDetail.linkId,
+      customTitle: nextTitle,
+    }).then(
+      () => true,
+      () => {
         show(
           snackbarPresets.failed("제목을 저장하지 못했어요", () => {
             // 그 뒤에 다른 제목을 저장했으면 지난 '다시 시도'로 덮지 않는다.
             if (saveId === latestSaveRef.current) save(nextTitle);
           }),
-        ),
+        );
+        return false;
+      },
     );
+    return { saveId, isSaved };
   };
   const discard = () => {
     isEditingRef.current = false;
     setDraft(null);
+  };
+  const finish = () => {
+    if (!isEditingRef.current) return;
+    discard();
+    if (nextCustomTitle === customTitle) return;
+    const previousTitle = customTitle;
+    const { saveId, isSaved } = save(nextCustomTitle);
+    lastFinishedRef.current = {
+      savedAt: Date.now(),
+      offerUndo: async () => {
+        if (!(await isSaved)) return;
+        show(
+          snackbarPresets.undoable("제목을 바꿨어요", () => {
+            if (saveId === latestSaveRef.current) save(previousTitle);
+          }),
+        );
+      },
+    };
   };
 
   return {
@@ -62,7 +98,6 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
       customTitle !== null
         ? "비우면 원래 제목으로 돌아가요"
         : linkDetail.title.trim() || EMPTY_TITLE_PLACEHOLDER,
-    isDirty: nextCustomTitle !== customTitle,
     // 끝낸 뒤 늦게 온 입력 이벤트가 수정 상태를 되살리지 않게 한다.
     change: (value: string) => {
       if (isEditingRef.current) setDraft(value);
@@ -73,10 +108,20 @@ export function useLinkTitleEdit(linkDetail: LinkDetail) {
       isEditingRef.current = true;
       setDraft(customTitle ?? normalizeCustomTitle(linkDetail.title));
     },
-    finish: () => {
-      if (!isEditingRef.current) return;
-      discard();
-      if (nextCustomTitle !== customTitle) save(nextCustomTitle);
+    finish,
+    /** 시트·확인 창으로 이어지는 동작 — 저장만 하고, 그 위에 되돌리기 스낵바를 겹치지 않는다. */
+    finishWithoutUndo: () => {
+      finish();
+      lastFinishedRef.current = null;
+    },
+    /** 화면을 떠난다 — 묻지 않고 저장한 뒤 되돌릴 수 있게 한다. */
+    leave: () => {
+      finish();
+      const finished = lastFinishedRef.current;
+      lastFinishedRef.current = null;
+      if (finished && Date.now() - finished.savedAt < LEAVE_AFTER_SAVE_MS) {
+        finished.offerUndo();
+      }
     },
     discard,
   };

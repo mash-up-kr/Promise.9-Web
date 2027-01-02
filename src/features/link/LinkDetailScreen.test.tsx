@@ -33,12 +33,6 @@ const mockUpdate = jest.fn();
 const mockRoute = { id: String(mockLinkDetail.linkId) };
 // 상세 데이터 — useSuspenseQuery 목이 돌려준다. 테스트별로 current 를 바꿔 주입한다.
 const mockDetailData = { current: mockLinkDetail };
-const mockDispatch = jest.fn();
-// usePreventRemove 목이 받은 인자 — 막는 중인지와, 막았을 때 부르는 콜백.
-const mockPreventRemove: {
-  isPrevented: boolean;
-  onPrevented: (options: { data: { action: unknown } }) => void;
-} = { isPrevented: false, onPrevented: () => {} };
 const mockPlatform = { isWeb: false };
 // 제목 수정 도움말 기록 — 기본은 이미 띄운 것으로 두어 다른 테스트에 말풍선이 끼지 않게 한다.
 const mockTitleHelp = { isDone: true, isDeferred: false };
@@ -61,16 +55,6 @@ jest.mock("@/constants/platform.constants", () =>
     { get: () => mockPlatform?.isWeb ?? false },
   ),
 );
-jest.mock("expo-router/react-navigation", () => ({
-  usePreventRemove: (
-    isPrevented: boolean,
-    onPrevented: (typeof mockPreventRemove)["onPrevented"],
-  ) => {
-    mockPreventRemove.isPrevented = isPrevented;
-    mockPreventRemove.onPrevented = onPrevented;
-  },
-}));
-
 jest.mock("@tanstack/react-query", () => ({
   ...jest.requireActual("@tanstack/react-query"),
   useSuspenseQuery: () => ({ data: mockDetailData.current }),
@@ -87,7 +71,6 @@ jest.mock("expo-router", () => ({
   },
   useLocalSearchParams: () => ({ id: mockRoute.id }),
   useNavigation: () => ({
-    dispatch: mockDispatch,
     addListener: (
       type: string,
       listener: (typeof mockNavigationListeners)[string],
@@ -193,11 +176,11 @@ function deferred() {
   return { promise, resolve };
 }
 
-const screenTree = (client: QueryClient) => (
+const screenTree = (client: QueryClient, isScreenOpen = true) => (
   <QueryClientProvider client={client}>
     <SafeAreaProvider initialMetrics={metrics}>
       <SnackbarProvider>
-        <LinkDetailScreen />
+        {isScreenOpen && <LinkDetailScreen />}
       </SnackbarProvider>
     </SafeAreaProvider>
   </QueryClientProvider>
@@ -233,7 +216,6 @@ describe("LinkDetailScreen", () => {
     (openExternalUrl as jest.Mock).mockClear();
     mockRoute.id = String(mockLinkDetail.linkId);
     mockDetailData.current = mockLinkDetail;
-    mockDispatch.mockClear();
     mockPlatform.isWeb = false;
   });
 
@@ -858,15 +840,17 @@ describe("LinkDetailScreen — 제목 수정", () => {
     await userEvent.setup().press(titleHeading());
     return titleInput();
   };
-  const leaveAction = { type: "GO_BACK" };
-  const tryToLeave = () =>
-    act(async () =>
-      mockPreventRemove.onPrevented({ data: { action: leaveAction } }),
-    );
+  // 화면을 떠나면 포커스가 풀린다 — useFocusEffect 목은 언마운트로 재현한다. 스낵바는 화면 밖(Provider)에 남아야 한다.
+  const UNDO = "되돌리기";
+  const renderAndLeave = async (edit: () => Promise<void>) => {
+    const client = createClient();
+    const { rerender } = await render(screenTree(client));
+    await edit();
+    await rerender(screenTree(client, false));
+  };
 
   beforeEach(() => {
     mockUpdate.mockReset();
-    mockDispatch.mockClear();
     mockPlatform.isWeb = false;
     mockRoute.id = String(mockLinkDetail.linkId);
     mockDetailData.current = mockLinkDetail;
@@ -1079,7 +1063,6 @@ describe("LinkDetailScreen — 제목 수정", () => {
 
     const input = await startEditing();
     expect(input.props.value).toBe(mockLinkDetail.title);
-    expect(mockPreventRemove.isPrevented).toBe(false);
     await fireEvent(input, "blur");
     expect(mockUpdate).toHaveBeenCalledTimes(1);
   });
@@ -1099,7 +1082,6 @@ describe("LinkDetailScreen — 제목 수정", () => {
     await act(async () => {});
 
     await userEvent.setup().press(titleHeading("고친 제목"));
-    expect(mockPreventRemove.isPrevented).toBe(false);
     await fireEvent(titleInput(), "blur");
     expect(mockUpdate).toHaveBeenCalledTimes(1);
   });
@@ -1144,18 +1126,103 @@ describe("LinkDetailScreen — 제목 수정", () => {
     });
   });
 
-  test("바뀐 내용이 있을 때만 화면 이탈을 막는다", async () => {
-    await renderScreen();
-    expect(mockPreventRemove.isPrevented).toBe(false);
-    const input = await startEditing();
-    expect(mockPreventRemove.isPrevented).toBe(false);
+  test("고치던 중에 화면을 떠나면 저장하고, 되돌리기를 누르면 수정 전 제목으로 다시 저장한다", async () => {
+    await renderAndLeave(async () => {
+      await fireEvent.changeText(await startEditing(), "고친 제목");
+    });
+    expect(mockUpdate).toHaveBeenCalledWith({
+      linkId: mockLinkDetail.linkId,
+      customTitle: "고친 제목",
+    });
+    expect(await screen.findByText("제목을 바꿨어요")).toBeOnTheScreen();
 
-    await fireEvent.changeText(input, "고친 제목");
-    expect(mockPreventRemove.isPrevented).toBe(true);
+    await userEvent.setup().press(screen.getByText(UNDO));
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+    expect(mockUpdate).toHaveBeenLastCalledWith({
+      linkId: mockLinkDetail.linkId,
+      customTitle: null,
+    });
   });
 
-  // iOS 스와이프 뒤로는 화면을 떼어 냈다가 되붙여서, 막았다는 알림보다 입력칸 blur 가 먼저 온다(기기 확인).
-  test("화면이 닫히기 시작한 뒤의 blur 는 저장하지 않고 이탈 얼럿으로 묻는다", async () => {
+  test("이미 고친 제목이 있던 링크는 되돌리기가 그 제목으로 돌린다", async () => {
+    mockDetailData.current = {
+      ...mockLinkDetail,
+      title: "예전 제목",
+      customTitle: "예전 제목",
+    };
+    await renderAndLeave(async () => {
+      await userEvent.setup().press(titleHeading("예전 제목"));
+      await fireEvent.changeText(titleInput(), "고친 제목");
+    });
+    await userEvent.setup().press(await screen.findByText(UNDO));
+
+    expect(mockUpdate).toHaveBeenLastCalledWith({
+      linkId: mockLinkDetail.linkId,
+      customTitle: "예전 제목",
+    });
+  });
+
+  // 웹은 뒤로 버튼을 누르는 순간 입력칸이 먼저 blur 돼 저장된다 — 사용자에게는 떠난 것이다.
+  test("blur 로 저장된 직후 떠나도 되돌리기를 보여 주고 한 번만 저장한다", async () => {
+    await renderAndLeave(async () => {
+      await fireEvent.changeText(await startEditing(), "고친 제목");
+      await fireEvent(titleInput(), "blur");
+    });
+
+    expect(await screen.findByText(UNDO)).toBeOnTheScreen();
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  test("저장을 끝내고 한참 뒤에 떠나면 되돌리기를 보여 주지 않는다", async () => {
+    const now = jest.spyOn(Date, "now");
+    await renderAndLeave(async () => {
+      await fireEvent.changeText(await startEditing(), "고친 제목");
+      await fireEvent(titleInput(), "blur");
+      now.mockReturnValue(Date.now() + 5000);
+    });
+    await act(async () => {});
+    now.mockRestore();
+
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(UNDO)).toBeNull();
+  });
+
+  test("화면에 머문 채 끝내면 스낵바를 띄우지 않는다", async () => {
+    await renderScreen();
+    await fireEvent.changeText(await startEditing(), "고친 제목");
+    await fireEvent(titleInput(), "blur");
+    await act(async () => {});
+
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("제목을 바꿨어요")).toBeNull();
+  });
+
+  test("바꾼 게 없이 떠나면 저장도 스낵바도 없다", async () => {
+    await renderAndLeave(async () => {
+      await startEditing();
+    });
+    await act(async () => {});
+
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(screen.queryByText(UNDO)).toBeNull();
+  });
+
+  test("떠나며 저장에 실패하면 되돌리기 대신 다시 시도를 보여 준다", async () => {
+    mockUpdate.mockRejectedValueOnce(new Error("PATCH 실패"));
+    await renderAndLeave(async () => {
+      await fireEvent.changeText(await startEditing(), "고친 제목");
+    });
+
+    expect(
+      await screen.findByText("제목을 저장하지 못했어요"),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(UNDO)).toBeNull();
+    await userEvent.setup().press(screen.getByText("다시 시도"));
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  // iOS 스와이프 뒤로는 화면을 떼어 냈다가 되붙여서 입력칸이 blur 된다. 손을 되돌리면 계속 고칠 수 있어야 한다.
+  test("화면이 닫히는 중의 blur 는 저장하지 않고, 스와이프를 취소하면 다시 blur 로 저장한다", async () => {
     await renderScreen();
     await fireEvent.changeText(await startEditing(), "고친 제목");
     await act(async () =>
@@ -1164,80 +1231,30 @@ describe("LinkDetailScreen — 제목 수정", () => {
     await fireEvent(titleInput(), "blur");
     expect(mockUpdate).not.toHaveBeenCalled();
 
-    await tryToLeave();
-    await userEvent
-      .setup()
-      .press(screen.getByRole("button", { name: "계속 수정" }));
+    await act(async () =>
+      mockNavigationListeners.gestureCancel({ data: { closing: false } }),
+    );
     await fireEvent(titleInput(), "blur");
     expect(mockUpdate).toHaveBeenCalledTimes(1);
   });
 
-  test("이탈 얼럿에서 '저장'하면 저장한 뒤 막았던 이동을 이어 간다", async () => {
-    await renderScreen();
-    await fireEvent.changeText(await startEditing(), "고친 제목");
-    await tryToLeave();
-    expect(screen.getByText("바꾼 제목을 저장할까요?")).toBeOnTheScreen();
-    expect(
-      screen.getByText("저장하지 않으면 바꾼 내용이 사라져요."),
-    ).toBeOnTheScreen();
-
-    await userEvent.setup().press(screen.getByRole("button", { name: "저장" }));
-    expect(mockUpdate).toHaveBeenCalledWith({
-      linkId: mockLinkDetail.linkId,
-      customTitle: "고친 제목",
+  // 시트·삭제 확인 창 위에 되돌리기 스낵바가 겹치지 않게 조용히 저장한다.
+  test.each([
+    "mock-delete",
+    "mock-move",
+  ])("고치던 중 더보기에서 %s 를 고르면 저장만 하고 스낵바는 띄우지 않는다", async (label) => {
+    await renderAndLeave(async () => {
+      await fireEvent.changeText(await startEditing(), "고친 제목");
+      await userEvent.setup().press(screen.getByLabelText(label));
+      expect(mockUpdate).toHaveBeenCalledWith({
+        linkId: mockLinkDetail.linkId,
+        customTitle: "고친 제목",
+      });
     });
-    expect(mockDispatch).toHaveBeenCalledWith(leaveAction);
-  });
+    await act(async () => {});
 
-  test("이탈 얼럿에서 '저장하지 않음'이면 저장 없이 이동을 이어 간다", async () => {
-    await renderScreen();
-    await fireEvent.changeText(await startEditing(), "고친 제목");
-    await tryToLeave();
-    await userEvent
-      .setup()
-      .press(screen.getByRole("button", { name: "저장하지 않음" }));
-
-    expect(mockUpdate).not.toHaveBeenCalled();
-    expect(mockDispatch).toHaveBeenCalledWith(leaveAction);
-    expect(titleHeading()).toBeOnTheScreen();
-  });
-
-  test("이탈 얼럿에서 '계속 수정'이면 얼럿만 닫고 머문다", async () => {
-    await renderScreen();
-    await fireEvent.changeText(await startEditing(), "고친 제목");
-    await tryToLeave();
-    await userEvent
-      .setup()
-      .press(screen.getByRole("button", { name: "계속 수정" }));
-
-    expect(screen.queryByText("바꾼 제목을 저장할까요?")).toBeNull();
-    expect(titleInput().props.value).toBe("고친 제목");
-    expect(mockDispatch).not.toHaveBeenCalled();
-    expect(mockUpdate).not.toHaveBeenCalled();
-  });
-
-  // 앱에서는 헤더를 눌러도 입력칸이 blur 되지 않는다 — 삭제 뒤의 이동이 제목을 묻는 창에 막히면 안 된다.
-  test("제목을 고치던 중 삭제를 고르면 고친 제목부터 저장해 이탈을 막지 않는다", async () => {
-    await renderScreen();
-    await fireEvent.changeText(await startEditing(), "고친 제목");
-    await userEvent.setup().press(screen.getByLabelText("mock-delete"));
-
-    expect(mockUpdate).toHaveBeenCalledWith({
-      linkId: mockLinkDetail.linkId,
-      customTitle: "고친 제목",
-    });
-    expect(mockPreventRemove.isPrevented).toBe(false);
-    expect(screen.getByText("링크를 삭제할까요?")).toBeOnTheScreen();
-  });
-
-  test("이탈 얼럿이 떠 있는 동안의 blur 는 저장하지 않는다", async () => {
-    await renderScreen();
-    await fireEvent.changeText(await startEditing(), "고친 제목");
-    await tryToLeave();
-    await fireEvent(titleInput(), "blur");
-
-    expect(mockUpdate).not.toHaveBeenCalled();
-    expect(screen.getByText("바꾼 제목을 저장할까요?")).toBeOnTheScreen();
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(UNDO)).toBeNull();
   });
 
   describe("웹", () => {
@@ -1262,26 +1279,12 @@ describe("LinkDetailScreen — 제목 수정", () => {
       Reflect.deleteProperty(globalThis, "HTMLTextAreaElement");
     });
 
-    test("바뀐 내용이 있을 때 Esc 를 누르면 같은 얼럿으로 묻는다", async () => {
+    test("Esc 를 누르면 묻지 않고 수정을 취소한다", async () => {
       await renderScreen();
       await fireEvent.changeText(await startEditing(), "고친 제목");
       await pressEscape();
-      expect(screen.getByText("바꾼 제목을 저장할까요?")).toBeOnTheScreen();
 
-      await userEvent
-        .setup()
-        .press(screen.getByRole("button", { name: "저장하지 않음" }));
       expect(mockUpdate).not.toHaveBeenCalled();
-      expect(mockDispatch).not.toHaveBeenCalled();
-      expect(titleHeading()).toBeOnTheScreen();
-    });
-
-    test("바뀐 내용이 없으면 Esc 로 묻지 않고 수정을 끝낸다", async () => {
-      await renderScreen();
-      await startEditing();
-      await pressEscape();
-
-      expect(screen.queryByText("바꾼 제목을 저장할까요?")).toBeNull();
       expect(titleHeading()).toBeOnTheScreen();
     });
 

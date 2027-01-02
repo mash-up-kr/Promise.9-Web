@@ -20,13 +20,9 @@ import {
   useFocusEffect,
   useLocalSearchParams,
   useNavigation,
-  usePathname,
   useRouter,
 } from "expo-router";
-import {
-  type ParamListBase,
-  usePreventRemove,
-} from "expo-router/react-navigation";
+import type { ParamListBase } from "expo-router/react-navigation";
 import { Star } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -48,7 +44,6 @@ import { IconButton } from "@/components/ui/icon-button/IconButton";
 import { LoadError } from "@/components/ui/load-error/LoadError";
 import { useSnackbar } from "@/components/ui/snackbar/SnackbarProvider";
 import { snackbarPresets } from "@/components/ui/snackbar/snackbar.presets";
-import { isIOS, isWeb } from "@/constants/platform.constants";
 import {
   archiveDetailHref,
   moveLinksHref,
@@ -90,8 +85,6 @@ const URL_MAX_LINES = 3;
 const KEYBOARD_GAP = 16;
 // 더보기 메뉴(Modal)가 사라지는 애니메이션(웹 250ms)과 그 뒤 포커스 복원까지 기다리는 시간.
 const MENU_CLOSE_MS = 350;
-// iOS 에서 묻는 창(Modal)이 사라지는 애니메이션이 끝날 때까지 기다리는 시간.
-const ALERT_DISMISS_MS = 400;
 
 // 로딩·에러 상태에도 뒤로가기는 유지한다(즐겨찾기·더보기는 데이터가 있어야 해 콘텐츠 상태에서만).
 function LinkDetailBackHeader() {
@@ -154,7 +147,6 @@ function LinkDetailContent({ id }: { id: string }) {
 
   const router = useRouter();
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
-  const pathname = usePathname();
   const { show } = useSnackbar();
   const { mutateAsync: deleteLink } = useDeleteLinkMutation();
   const { mutate: updateLink, mutateAsync: updateLinkAsync } =
@@ -165,49 +157,32 @@ function LinkDetailContent({ id }: { id: string }) {
   const titleEdit = useLinkTitleEdit(linkDetail);
   const titleHelp = useTitleEditHelp();
   const titleInputRef = useRef<TextInput>(null);
-  // 고치던 제목을 어떻게 할지 묻는 동안 미뤄 둔 다음 동작(막은 화면 이동 등). null 이면 묻고 있지 않다.
-  const [continueAfterTitleConfirm, setContinueAfterTitleConfirm] = useState<
-    (() => void) | null
-  >(null);
-  const confirmUnsavedTitle = (continueAfter: () => void) =>
-    setContinueAfterTitleConfirm(() => continueAfter);
-  // iOS 스와이프 뒤로는 화면을 떼어 냈다가 되붙인다 — 그때 생긴 입력칸 blur 가 '막았다'는 알림보다 먼저 와서, 묻기도 전에 저장해 버린다.
-  // 화면이 닫히기 시작한 뒤의 blur 는 끝내기로 보지 않는다.
+  // iOS 스와이프 뒤로는 화면을 떼어 냈다가 되붙여 입력칸이 blur 된다 — 화면이 닫히기 시작한 뒤의 blur 는 끝내기로 보지 않는다.
+  // 그대로 떠나면 아래 leave 가 저장하고, 손을 되돌리면 이어서 고친다.
   const isScreenClosingRef = useRef(false);
-  useEffect(
-    () =>
-      navigation.addListener("transitionStart", ({ data }) => {
+  useEffect(() => {
+    const removeTransitionStart = navigation.addListener(
+      "transitionStart",
+      ({ data }) => {
         isScreenClosingRef.current = data.closing;
-      }),
-    [navigation],
-  );
-
-  const resolveTitleConfirm = (resolveTitle: () => void) => {
-    isScreenClosingRef.current = false;
-    setContinueAfterTitleConfirm(null);
-    resolveTitle();
-    continueAfterTitleConfirm?.();
-  };
-  const continueTitleEditing = () => {
-    isScreenClosingRef.current = false;
-    setContinueAfterTitleConfirm(null);
-    // iOS 스와이프 뒤로는 입력칸의 포커스를 풀어 놓는다. 묻는 창(Modal)이 사라지는 중에 잡은 포커스는 다시 풀려 blur(=저장)가 되므로, 사라진 뒤에 잡는다.
-    // ponytail: 시간으로 기다린다. AlertDialog 가 닫힘이 끝난 시점을 알려 주면 그때로 바꾼다.
-    if (isIOS) {
-      setTimeout(() => titleInputRef.current?.focus(), ALERT_DISMISS_MS);
-    } else {
+      },
+    );
+    const removeGestureCancel = navigation.addListener("gestureCancel", () => {
+      isScreenClosingRef.current = false;
       titleInputRef.current?.focus();
-    }
-    // 브라우저 '뒤로'는 주소를 먼저 바꾼 뒤에 막힌다 — 머물기로 했으니 주소를 이 화면으로 되돌린다.
-    // ponytail: '뒤로'만 되돌린다. 브라우저 '앞으로'로 떠나려던 경우는 주소가 어긋난 채 남는다.
-    if (isWeb && window.location.pathname !== pathname)
-      window.history.forward();
-  };
+    });
+    return () => {
+      removeTransitionStart();
+      removeGestureCancel();
+    };
+  }, [navigation]);
 
-  // 제목은 메모와 달리 떠날 때 자동 저장하지 않고 묻는다 — 화면이 스택에서 빠지는 이동(뒤로 · 교체)만 막는다.
-  usePreventRemove(titleEdit.isDirty, ({ data }) =>
-    confirmUnsavedTitle(() => navigation.dispatch(data.action)),
-  );
+  // 화면을 떠날 때(뒤로 · 다른 화면 열기) 고치던 제목을 묻지 않고 저장한다.
+  const leaveTitleEditRef = useRef(titleEdit.leave);
+  useEffect(() => {
+    leaveTitleEditRef.current = titleEdit.leave;
+  });
+  useFocusEffect(useCallback(() => () => leaveTitleEditRef.current(), []));
 
   const handleEditTitle = () => {
     const startEditing = () => {
@@ -220,8 +195,7 @@ function LinkDetailContent({ id }: { id: string }) {
     setTimeout(startEditing, MENU_CLOSE_MS);
   };
   const handleTitleFinish = () => {
-    // 묻는 창이 뜨거나 화면이 닫히면서 생긴 blur 는 끝내기로 보지 않는다.
-    if (continueAfterTitleConfirm || isScreenClosingRef.current) return;
+    if (isScreenClosingRef.current) return;
     titleEdit.finish();
   };
 
@@ -324,6 +298,7 @@ function LinkDetailContent({ id }: { id: string }) {
 
   // 미분류 "폴더선택" → 폴더 선택 시트(타이틀 "폴더 선택")
   const handleSelectFolder = () => {
+    titleEdit.finishWithoutUndo();
     router.push(moveLinksHref([linkDetail.linkId], undefined, "폴더 선택"));
   };
 
@@ -340,6 +315,7 @@ function LinkDetailContent({ id }: { id: string }) {
   };
 
   const handleMove = () => {
+    titleEdit.finishWithoutUndo();
     router.push(
       moveLinksHref(
         [linkDetail.linkId],
@@ -455,8 +431,7 @@ function LinkDetailContent({ id }: { id: string }) {
                       onMove={handleMove}
                       onShare={handleShare}
                       onDelete={() => {
-                        // 삭제 뒤의 이동이 제목을 묻는 창에 막히지 않게, 다른 곳을 누른 것처럼 고치던 제목부터 끝낸다.
-                        titleEdit.finish();
+                        titleEdit.finishWithoutUndo();
                         setIsDeleteOpen(true);
                       }}
                     />
@@ -537,10 +512,7 @@ function LinkDetailContent({ id }: { id: string }) {
                 }}
                 onChangeDraft={titleEdit.change}
                 onFinish={handleTitleFinish}
-                onCancel={() => {
-                  if (titleEdit.isDirty) confirmUnsavedTitle(() => {});
-                  else titleEdit.discard();
-                }}
+                onCancel={titleEdit.discard}
               />
               {titleHelp.isVisible && (
                 <TitleEditHelpBubble onClose={titleHelp.dismiss} />
@@ -626,32 +598,6 @@ function LinkDetailContent({ id }: { id: string }) {
               label="삭제"
               variant="destructive"
               onPress={handleDeleteConfirm}
-            />
-          </>
-        }
-      />
-      <AlertDialog
-        isOpen={continueAfterTitleConfirm !== null}
-        onClose={continueTitleEditing}
-        title="바꾼 제목을 저장할까요?"
-        description="저장하지 않으면 바꾼 내용이 사라져요."
-        actionsLayout="column"
-        actions={
-          <>
-            <AlertDialogButton
-              label="저장"
-              variant="primary"
-              onPress={() => resolveTitleConfirm(titleEdit.finish)}
-            />
-            <AlertDialogButton
-              label="저장하지 않음"
-              variant="secondary"
-              onPress={() => resolveTitleConfirm(titleEdit.discard)}
-            />
-            <AlertDialogButton
-              label="계속 수정"
-              variant="secondary"
-              onPress={continueTitleEditing}
             />
           </>
         }
