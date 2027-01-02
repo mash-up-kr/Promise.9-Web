@@ -7,8 +7,9 @@ import { ChevronRight } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import { tv } from "@/lib/tv";
 
+// 시안 1657:20752: 칩 높이 26(13/16 글자 + 위아래 5).
 const badgeStyles = tv({
-  base: "flex-row items-center gap-1.5 rounded-lg px-2 py-1",
+  base: "flex-row items-center gap-1.5 rounded-lg px-2 py-[5px]",
 });
 
 // 미분류 folder 아이콘 색 = folder/gray(#65656b), Figma 기준. 아이콘은 hex color prop 만 받아 리터럴로 둔다.
@@ -106,13 +107,13 @@ export function FolderBadge({
   onSelectFolder,
   onOpenFolder,
 }: FolderBadgeProps) {
-  // 미분류: 투명 배지("미분류") + 우측 "폴더선택"
+  // 미분류: gray-700 칩("미분류") + 우측 "폴더선택"
   if (folder == null) {
     return (
       <View className="w-full flex-row items-center justify-between">
-        <View className="flex-row items-center gap-1.5 py-1">
+        <View className={badgeStyles({ class: "bg-gray-700" })}>
           <FolderIcon color={UNCLASSIFIED_ICON_COLOR} />
-          <Text variant="label-2-medium" className="text-icon-alternative">
+          <Text variant="label-2-semibold" className="text-opacity-white-60">
             미분류
           </Text>
         </View>

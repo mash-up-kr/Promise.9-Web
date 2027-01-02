@@ -487,18 +487,21 @@ function LinkDetailContent({ id }: { id: string }) {
           </View>
 
           <View className="gap-2 px-5">
-            <Controller
-              control={control}
-              name="folder"
-              render={({ field }) => (
-                <FolderBadge
-                  folder={field.value}
-                  folderColor={linkDetail.folderColor}
-                  onSelectFolder={handleSelectFolder}
-                  onOpenFolder={handleOpenFolder}
-                />
-              )}
-            />
+            {/* 시안 1343:16852: 폴더 칩과 제목 사이는 12 — 제목·출처 줄 사이(8)보다 4 넓다. */}
+            <View className="mb-1">
+              <Controller
+                control={control}
+                name="folder"
+                render={({ field }) => (
+                  <FolderBadge
+                    folder={field.value}
+                    folderColor={linkDetail.folderColor}
+                    onSelectFolder={handleSelectFolder}
+                    onOpenFolder={handleOpenFolder}
+                  />
+                )}
+              />
+            </View>
             <LinkDetailTitle
               title={
                 titleEdit.customTitle ??
@@ -536,7 +539,7 @@ function LinkDetailContent({ id }: { id: string }) {
                   </Text>
                 </>
               ) : null}
-              {formatCalendarDate(linkDetail.savedAt)}
+              {`${formatCalendarDate(linkDetail.savedAt)} 저장`}
             </Text>
           </View>
 

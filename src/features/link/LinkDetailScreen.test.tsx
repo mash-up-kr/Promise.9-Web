@@ -428,11 +428,12 @@ describe("LinkDetailScreen", () => {
     );
   });
 
+  // #299 D16 — 시안 1343:16852 는 저장일 뒤에 '저장'을 붙인다('2026.06.19 저장').
   test("제목·폴더·출처/저장일을 렌더한다", async () => {
     await renderScreen();
     expect(screen.getByText(mockLinkDetail.title)).toBeOnTheScreen();
     expect(screen.getByText("디자인")).toBeOnTheScreen();
-    expect(screen.getByText("toss.tech · 2026.06.19")).toBeOnTheScreen();
+    expect(screen.getByText("toss.tech · 2026.06.19 저장")).toBeOnTheScreen();
   });
 
   // 앱 전용 링크는 서버가 제목을 만들지 못하고, 출처도 스킴 뒤 첫 조각("place")이라 오해를 부른다.
@@ -447,7 +448,7 @@ describe("LinkDetailScreen", () => {
 
     expect(screen.getByText("nmap://place?id=1")).toBeOnTheScreen();
     expect(screen.queryByText("place")).toBeNull();
-    expect(screen.getByText("2026.06.19")).toBeOnTheScreen();
+    expect(screen.getByText("2026.06.19 저장")).toBeOnTheScreen();
   });
 
   // 앱 링크 주소는 2,048자까지 길 수 있다 — 제목이 화면을 덮거나 확인 창 버튼이 밀려나지 않게 줄 수를 제한한다.
@@ -495,7 +496,7 @@ describe("LinkDetailScreen", () => {
     await renderScreen();
 
     expect(screen.queryByText(mockLinkDetail.url)).toBeNull();
-    expect(screen.getByText("toss.tech · 2026.06.19")).toBeOnTheScreen();
+    expect(screen.getByText("toss.tech · 2026.06.19 저장")).toBeOnTheScreen();
   });
 
   test("도메인 주소를 누르면 원문 링크를 연다", async () => {

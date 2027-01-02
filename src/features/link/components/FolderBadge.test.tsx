@@ -18,6 +18,16 @@ describe("FolderBadge", () => {
     expect(screen.getByText("폴더선택")).toBeOnTheScreen();
   });
 
+  // #299 D15 — 시안 1657:20752: 미분류도 칩 모양(r8 · gray-700 배경)이고 글자는 13/16 SemiBold white/60.
+  test("미분류는 배경 있는 칩으로 그린다", async () => {
+    await render(<FolderBadge folder={null} />);
+    const label = screen.getByText("미분류");
+    expect(label.props.className).toContain("text-label-2-semibold");
+    expect(label.props.className).toContain("text-opacity-white-60");
+    expect(label.parent?.props.className).toContain("bg-gray-700");
+    expect(label.parent?.props.className).toContain("rounded-lg");
+  });
+
   test("미분류 상태에서 '폴더선택'을 누르면 onSelectFolder 가 호출된다", async () => {
     const onSelectFolder = jest.fn();
     await render(<FolderBadge folder={null} onSelectFolder={onSelectFolder} />);
