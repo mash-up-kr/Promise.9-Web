@@ -84,5 +84,15 @@ describe("IconButton", () => {
       expect(classes).toContain("bg-gray-600");
       expect(classes).not.toContain("bg-gray-700");
     });
+
+    test("tone 이 dark 면 기본 배경이 gray-800 이고, active 면 똑같이 gray-600 으로 스왑한다", () => {
+      const resting = iconButtonStyles({ tone: "dark", active: false });
+      expect(resting).toContain("bg-gray-800");
+      expect(resting).not.toContain("bg-gray-700");
+
+      const active = iconButtonStyles({ tone: "dark", active: true });
+      expect(active).toContain("bg-gray-600");
+      expect(active).not.toContain("bg-gray-800");
+    });
   });
 });

@@ -82,12 +82,15 @@ export function ArchiveDetailPopover({
             label="정렬"
             isHighlighted={isSortExpanded}
             trailing={
-              <Icon
-                iconNode={isSortExpanded ? ChevronUp : ChevronDown}
-                size={20}
-                strokeWidth={1.3}
-                className="text-opacity-white-70"
-              />
+              // 시안 1:1824 · 1:1838: 화살표 중심이 메뉴 우측 끝에서 약 23 — 행의 pr-6 보다 20 더 붙인다.
+              <View className="-mr-5">
+                <Icon
+                  iconNode={isSortExpanded ? ChevronUp : ChevronDown}
+                  size={20}
+                  strokeWidth={1.3}
+                  className="text-opacity-white-70"
+                />
+              </View>
             }
             onPress={() => setIsSortExpanded((expanded) => !expanded)}
           />

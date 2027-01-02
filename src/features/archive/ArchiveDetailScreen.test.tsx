@@ -426,7 +426,7 @@ describe("ArchiveDetailScreen 최근 삭제된 링크", () => {
     await fireEvent.press(screen.getByLabelText("복구하기"));
 
     await screen.findByText("링크를 복구하지 못했어요. 다시 시도해주세요.");
-    // 버튼 44 + 바닥 여백 max(34, 20) + 16
+    // 버튼 44 + 바닥 여백 max(34, 28) + 16
     expect(
       StyleSheet.flatten(screen.getByTestId("snackbar-host").props.style)
         .bottom,
