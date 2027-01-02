@@ -357,6 +357,7 @@ function LinkDetailContent({ id }: { id: string }) {
     try {
       await deleteLink(linkDetail.linkId);
       draftMemo.current = null;
+      titleEdit.discard();
       // 공유 익스텐션 딥링크로 바로 들어오면 돌아갈 화면이 없다 — 홈으로 대체 이동한다.
       if (router.canGoBack()) {
         router.back();

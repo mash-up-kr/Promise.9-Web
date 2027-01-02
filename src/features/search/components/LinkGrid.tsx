@@ -26,7 +26,6 @@ export function LinkGrid({ links }: LinkGridProps) {
           key={link.linkId}
           link={link}
           width={tileWidth}
-          // 시안 Content Card 는 메타 라인을 끈 인스턴스를 쓴다(홈과 동일).
           onPress={() => router.push(linkDetailHref(String(link.linkId)))}
         />
       ))}
