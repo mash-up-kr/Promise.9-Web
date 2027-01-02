@@ -1,5 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { offsetToIndex, WheelPicker } from "./WheelPicker";
+import { StyleSheet } from "react-native";
+import {
+  offsetToIndex,
+  WheelPicker,
+  WheelPickerGroup,
+  wheelLabelStyles,
+} from "./WheelPicker";
 
 const ITEMS = [
   { value: 0, label: "00" },
@@ -53,5 +59,53 @@ describe("WheelPicker", () => {
       nativeEvent: { contentOffset: { y: 0 } },
     });
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test("첫 항목과 끝 항목도 휠 가운데에 설 수 있게 위아래를 비운다", async () => {
+    await render(
+      <WheelPicker
+        items={ITEMS}
+        selectedValue={0}
+        onChange={jest.fn()}
+        testID="wheel"
+      />,
+    );
+    const wheel = screen.getByTestId("wheel");
+    // 시안 106:11012: 높이 136 안에 44 행 — 위아래 (136 - 44) / 2
+    expect(StyleSheet.flatten(wheel.props.contentContainerStyle)).toEqual({
+      paddingVertical: 46,
+    });
+    expect(wheel.props.snapToInterval).toBe(44);
+  });
+
+  test("여러 휠을 묶어도 강조 막대는 하나다", async () => {
+    await render(
+      <WheelPickerGroup>
+        <WheelPicker items={ITEMS} selectedValue={0} onChange={jest.fn()} />
+        <WheelPicker items={ITEMS} selectedValue={15} onChange={jest.fn()} />
+      </WheelPickerGroup>,
+    );
+    expect(screen.getAllByTestId("wheel-highlight")).toHaveLength(1);
+  });
+});
+
+// jest 는 className 을 해석하지 않으므로 tv 매핑을 직접 단언한다(expo-pitfalls).
+// 시안 106:11012 · 106:10981: 숫자 22/20, 오전 · 오후 20/18, 모두 Regular.
+describe("wheelLabelStyles", () => {
+  test.each([
+    ["medium", true, "text-title", "text-text-strong"],
+    ["medium", false, "text-heading-1", "text-text-alternative"],
+    ["small", true, "text-heading-1", "text-text-strong"],
+    ["small", false, "text-heading-2", "text-text-alternative"],
+  ] as const)("%s · 선택 %s → %s %s", (size, isSelected, fontSize, color) => {
+    const classNames = wheelLabelStyles({ size, isSelected }).split(" ");
+    expect(classNames).toEqual(
+      expect.arrayContaining([
+        fontSize,
+        color,
+        "font-pretendard",
+        "font-normal",
+      ]),
+    );
   });
 });

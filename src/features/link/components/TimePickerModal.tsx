@@ -1,6 +1,9 @@
 import { ActionButton } from "@promise9/ui/action-button/ActionButton";
 import { Text } from "@promise9/ui/text/Text";
-import { WheelPicker } from "@promise9/ui/wheel-picker/WheelPicker";
+import {
+  WheelPicker,
+  WheelPickerGroup,
+} from "@promise9/ui/wheel-picker/WheelPicker";
 import { useState } from "react";
 import { Modal, View } from "react-native";
 import { Dialog } from "@/components/ui/dialog/Dialog";
@@ -48,35 +51,39 @@ export function TimePickerModal({
       onRequestClose={onClose}
     >
       <Dialog onDismiss={onClose}>
-        <View className="w-full max-w-[335px] gap-6 rounded-[36px] border border-opacity-white-05 bg-gray-800 p-5">
-          <Text variant="heading-2" className="text-center text-text-strong">
-            시간 선택
-          </Text>
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <WheelPicker
-                items={[...MERIDIEM_ITEMS]}
-                selectedValue={meridiem}
-                onChange={setMeridiem}
-                testID="wheel-meridiem"
-              />
-            </View>
-            <View className="flex-1">
-              <WheelPicker
-                items={HOUR_ITEMS}
-                selectedValue={hour12}
-                onChange={setHour12}
-                testID="wheel-hour"
-              />
-            </View>
-            <View className="flex-1">
-              <WheelPicker
-                items={MINUTE_ITEMS}
-                selectedValue={minute}
-                onChange={setMinute}
-                testID="wheel-minute"
-              />
-            </View>
+        {/* p-[19px]: 시안 여백 20 은 안쪽 테두리 1px 을 포함한다. */}
+        <View className="w-full max-w-[335px] gap-10 rounded-[36px] border border-opacity-white-05 bg-gray-800 p-[19px]">
+          <View className="gap-4">
+            <Text variant="heading-2" className="text-center text-text-strong">
+              시간 선택
+            </Text>
+            <WheelPickerGroup>
+              <View className="w-[60px]">
+                <WheelPicker
+                  items={[...MERIDIEM_ITEMS]}
+                  selectedValue={meridiem}
+                  onChange={setMeridiem}
+                  size="small"
+                  testID="wheel-meridiem"
+                />
+              </View>
+              <View className="w-[60px]">
+                <WheelPicker
+                  items={HOUR_ITEMS}
+                  selectedValue={hour12}
+                  onChange={setHour12}
+                  testID="wheel-hour"
+                />
+              </View>
+              <View className="w-[60px]">
+                <WheelPicker
+                  items={MINUTE_ITEMS}
+                  selectedValue={minute}
+                  onChange={setMinute}
+                  testID="wheel-minute"
+                />
+              </View>
+            </WheelPickerGroup>
           </View>
           <View className="flex-row gap-2">
             <ActionButton
