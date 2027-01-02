@@ -16,6 +16,11 @@ export const snackbarPresets = {
     icon: <CheckCircleIcon />,
     ...(onView && { action: { label: "보기", onPress: onView } }),
   }),
+  undoable: (message: string, onUndo: () => void): SnackbarOptions => ({
+    message,
+    icon: <CheckCircleIcon />,
+    action: { label: "되돌리기", onPress: onUndo },
+  }),
   duplicate: (message: string, onView?: () => void): SnackbarOptions => ({
     message,
     icon: <AlertCircleIcon />,
