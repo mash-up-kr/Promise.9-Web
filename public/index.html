@@ -23,6 +23,16 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="링띵동" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- iPhone Safari 의 앱 배너. 공유 폴더는 자체 [앱 열기]가 그 폴더를 열어 주고 Safari 도 "열기"를 띄우므로 뺀다.
+         모든 경로가 이 HTML 을 받고 Safari 는 처음 문서만 봐서, 문서를 읽는 동안 넣어야 한다. -->
+    <script>
+      if (!location.pathname.startsWith("/shared/")) {
+        document.head.insertAdjacentHTML(
+          "beforeend",
+          '<meta name="apple-itunes-app" content="app-id=6808223727" />',
+        );
+      }
+    </script>
     <!-- Pretendard 가변 폰트 동적 서브셋(scripts/sync-pretendard-web.js 생성). swap 이라 폰트를 기다리지 않는다. -->
     <link rel="stylesheet" href="/fonts/pretendard.css" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
