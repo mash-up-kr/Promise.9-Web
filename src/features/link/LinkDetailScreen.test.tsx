@@ -7,7 +7,7 @@ import {
   userEvent,
   waitFor,
 } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 import { type Metrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { SnackbarProvider } from "@/components/ui/snackbar/SnackbarProvider";
@@ -15,13 +15,13 @@ import { checkReminderDelivery } from "@/features/reminder-prompt/reminderDelive
 import { requestReminderPrompt } from "@/features/reminder-prompt/useReminderPromptGate";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import * as share from "@/utils/share";
-
 import { LinkDetailScreen } from "./LinkDetailScreen";
 import {
   mockLinkDetail,
   mockLinkDetailUnclassified,
   mockRelatedLinks,
 } from "./mock/mockLinkDetail";
+import { markTitleEditHelpDone } from "./titleEditHelpStorage";
 
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
@@ -40,6 +40,13 @@ const mockPreventRemove: {
   onPrevented: (options: { data: { action: unknown } }) => void;
 } = { isPrevented: false, onPrevented: () => {} };
 const mockPlatform = { isWeb: false };
+// 제목 수정 도움말 기록 — 기본은 이미 띄운 것으로 두어 다른 테스트에 말풍선이 끼지 않게 한다.
+const mockTitleHelp = { isDone: true, isDeferred: false };
+jest.mock("./titleEditHelpStorage", () => ({
+  hasDoneTitleEditHelp: jest.fn(() => Promise.resolve(mockTitleHelp.isDone)),
+  markTitleEditHelpDone: jest.fn(() => Promise.resolve()),
+  consumeTitleEditHelpDeferral: jest.fn(() => mockTitleHelp.isDeferred),
+}));
 // 화면이 내비게이터에 건 이벤트 리스너.
 const mockNavigationListeners: Record<
   string,
@@ -916,6 +923,17 @@ describe("LinkDetailScreen — 제목 수정", () => {
     await act(async () => patch.resolve());
   });
 
+  // 제목을 고쳐 본 사용자에게는 제목 수정 도움말을 띄우지 않는다(저장 시트와 같은 기록).
+  test("제목을 고쳐 저장하면 도움말을 다시 띄우지 않게 기록한다", async () => {
+    jest.mocked(markTitleEditHelpDone).mockClear();
+    await renderScreen();
+    const input = await startEditing();
+    await fireEvent.changeText(input, "고친 제목");
+    await fireEvent(input, "blur");
+
+    expect(markTitleEditHelpDone).toHaveBeenCalledTimes(1);
+  });
+
   test("완료 버튼을 눌러도 저장한다", async () => {
     await renderScreen();
     await fireEvent.changeText(await startEditing(), "고친 제목");
@@ -1303,5 +1321,110 @@ describe("LinkDetailScreen — 스크롤 영역", () => {
   test("다른 화면처럼 세로 스크롤바를 숨긴다", async () => {
     await renderScreen();
     expect(scroll().props.showsVerticalScrollIndicator).toBe(false);
+  });
+});
+
+describe("LinkDetailScreen — 제목 수정 도움말", () => {
+  const HELP_TEXT = "제목을 누르면 수정할 수 있어요";
+
+  beforeEach(() => {
+    mockTitleHelp.isDone = false;
+    mockTitleHelp.isDeferred = false;
+    mockRoute.id = String(mockLinkDetail.linkId);
+    mockDetailData.current = mockLinkDetail;
+    mockPlatform.isWeb = false;
+    jest.mocked(markTitleEditHelpDone).mockClear();
+    jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+  });
+
+  afterEach(() => {
+    mockTitleHelp.isDone = true;
+    jest.restoreAllMocks();
+  });
+
+  test("처음 연 상세에 도움말을 띄우고, 기록을 남기고, 화면 읽기에 한 번 알린다", async () => {
+    await renderScreen();
+
+    expect(await screen.findByText(HELP_TEXT)).toBeOnTheScreen();
+    expect(markTitleEditHelpDone).toHaveBeenCalledTimes(1);
+    // 화면의 다른 요소도 알림을 보내므로 도움말 문구만 센다.
+    expect(
+      jest
+        .mocked(AccessibilityInfo.announceForAccessibility)
+        .mock.calls.filter(([message]) => message === HELP_TEXT),
+    ).toHaveLength(1);
+  });
+
+  test("이미 띄웠거나 제목을 고친 적 있으면 띄우지 않는다", async () => {
+    mockTitleHelp.isDone = true;
+    await renderScreen();
+    await act(async () => {});
+
+    expect(screen.queryByText(HELP_TEXT)).toBeNull();
+  });
+
+  test("튜토리얼 5단계로 연 상세에는 띄우지 않는다", async () => {
+    mockTitleHelp.isDeferred = true;
+    await renderScreen();
+    await act(async () => {});
+
+    expect(screen.queryByText(HELP_TEXT)).toBeNull();
+    expect(markTitleEditHelpDone).not.toHaveBeenCalled();
+  });
+
+  test("닫기 버튼을 누르면 닫힌다", async () => {
+    await renderScreen();
+    await screen.findByText(HELP_TEXT);
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("button", { name: "도움말 닫기" }));
+
+    expect(screen.queryByText(HELP_TEXT)).toBeNull();
+  });
+
+  test("제목을 누르면 도움말이 닫히고 바로 수정 상태가 된다", async () => {
+    await renderScreen();
+    await screen.findByText(HELP_TEXT);
+
+    await userEvent
+      .setup()
+      .press(screen.getByRole("header", { name: mockLinkDetail.title }));
+
+    expect(screen.queryByText(HELP_TEXT)).toBeNull();
+    expect(screen.getByLabelText("제목")).toBeOnTheScreen();
+  });
+
+  test("화면 아무 곳이나 누르면 닫힌다", async () => {
+    await renderScreen();
+    await screen.findByText(HELP_TEXT);
+
+    await fireEvent(screen.getByText("메모"), "startShouldSetResponderCapture");
+
+    expect(screen.queryByText(HELP_TEXT)).toBeNull();
+  });
+
+  test("헤더를 눌러도 닫힌다", async () => {
+    await renderScreen();
+    await screen.findByText(HELP_TEXT);
+
+    await fireEvent(
+      screen.getByRole("button", { name: "즐겨찾기" }),
+      "startShouldSetResponderCapture",
+    );
+
+    expect(screen.queryByText(HELP_TEXT)).toBeNull();
+  });
+
+  test("스크롤하면 닫힌다", async () => {
+    await renderScreen();
+    await screen.findByText(HELP_TEXT);
+
+    await fireEvent(
+      screen.getByTestId("link-detail-scroll"),
+      "scrollBeginDrag",
+    );
+
+    expect(screen.queryByText(HELP_TEXT)).toBeNull();
   });
 });
